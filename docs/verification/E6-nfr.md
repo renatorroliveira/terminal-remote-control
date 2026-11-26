@@ -1,7 +1,8 @@
 # E6 NFR verification and soak, part 1 (ST-83)
 
 Measured on 2026-11-22 UTC from Windows 11 Pro (build 26300) on a 12th Gen Intel Core i9-12900K with 32 GiB, against
-the Linux test hosts in Docker Desktop 29.2.1's WSL 2 engine, by `pnpm test:nfr` on the tree committed as `a8e0098`
+the Linux test hosts in Docker Desktop 4.61.0's WSL 2 engine (Docker Engine 29.2.1), by `pnpm test:nfr` on the working
+tree that became `a8e0098`
 (its test build and daemon bundle). The app's test build opened unseen, and percentiles are by nearest rank. Apart
 from one type check of about a minute, nothing else of ours ran on the machine during the run. This computer has no
 measurements here: it arrives on Windows in 0.8.0 (P-85).
@@ -19,7 +20,8 @@ measurements here: it arrives on Windows in 0.8.0 (P-85).
 - **NFR-05's echo at scale misses P-35's budget on Windows.** With 101 sessions on `trc-ubuntu` the echo p99 was
   22.7 ms against 18.4 ms, and across 25 hosts 26.7 ms against 17.9 ms; an earlier run passed both. P-35 sets the
   budget from the median round trip, and Windows' round trip has a long tail of its own: plain `ssh.exe` to the same
-  container, with no TRC in the path, echoed 500 lines at 1.5 ms p50 and 15.0 to 22.1 ms p99 in two runs, and this
+  container, with no TRC in the path, echoed 500 lines at 1.5 ms p50 and 15.0 to 22.1 ms p99 in two runs of a
+  one-off Node script (`ssh.exe -T trc-ubuntu cat`, each line sent once the last came back, not kept in the repo), and this
   run's UI test sampled the link at 2.1 ms p50, 4.9 ms p95 and 31.8 ms p99. The median baseline therefore counts the
   link's tail as the app's. The single-host check meets the same rule, narrowly: 16.1 ms against 18.0 ms here, and
   17.2 and 17.8 ms against 17.8 ms in earlier runs. **Open:** P-35 is the owner's decision; the proposal is to

@@ -81,8 +81,10 @@ it gates (§11.6).
    each item is read with its shortcut where it has one; Escape returns focus to where it was.
 2. In the terminal, type `echo one two three`, then press Alt+B, Alt+F, Alt+E, Alt+V, Alt+T and Alt+H, the menus'
    own access keys among them. **Expect:** no menu opens, and readline handles each (Alt+B and Alt+F move by word).
-3. Press Alt+F1. **Expect:** the help dialog lists the Windows shortcuts, such as "Accessibility help Alt+F1".
-4. Press Ctrl+,. **Expect:** Settings opens with its search field focused; Escape returns.
+3. Run `htop` and press F10. **Expect:** htop quits; no menu opens. Then press Alt alone. **Expect:** the menu bar
+   takes focus, and Escape returns it to the terminal.
+4. Press Alt+F1. **Expect:** the help dialog lists the Windows shortcuts, such as "Accessibility help Alt+F1".
+5. Press Ctrl+,. **Expect:** Settings opens with its search field focused; Escape returns.
 
 ## 7. Commands, background events and notifications (US-5.2, US-5.3)
 
@@ -103,7 +105,8 @@ it gates (§11.6).
 ## 9. Magnifier follows the cursor and reads aloud (A11Y-04.2, A11Y-06.5, P-88)
 
 1. Turn on Magnifier at 300% and type in the terminal. **Expect:** the magnified view follows the cursor.
-2. Select a word and press Ctrl+Alt+Enter. **Expect:** Magnifier reads the selection.
+2. Select a word and press Ctrl+Alt+Enter, Magnifier's default. **Expect:** Magnifier starts reading at the
+   selection.
 3. Ctrl+Alt+click a line of output, in the terminal and in review mode. **Expect:** Magnifier reads from that point.
 
 ## 10. Keyboard only, contrast themes and text size (A11Y-05, A11Y-07, A11Y-08)

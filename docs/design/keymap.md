@@ -83,8 +83,8 @@ The rules above hold on Windows with Windows' keys:
    Ctrl+Shift with 2, 6 or minus, which make `@`, `^` and `_` with Control (NUL, RS and readline's undo).
    Ctrl+Shift with any other key is free, as Windows Terminal binds its commands there.
 4. **No Ctrl+Alt chord**: Ctrl+Alt is AltGr on many layouts, which types characters, and Magnifier's modifier
-   by default (Ctrl+Alt+Enter starts reading at the cursor or selection, Ctrl+Alt+click reads from the pointer). Alt with a printable key is
-   refused too (rule 1). NVDA's and JAWS' Insert and Caps Lock chords are never bindable. Reserved: Alt+F4, Alt+Tab,
+   by default (Ctrl+Alt+Enter starts reading at the cursor or selection, Ctrl+Alt+click reads from the pointer).
+   Alt with a printable key is refused too (rule 1). NVDA's and JAWS' Insert and Caps Lock chords are never bindable. Reserved: Alt+F4, Alt+Tab,
    Alt+Shift+Tab, Alt+Esc, Ctrl+Esc, Ctrl+Shift+Esc (Task Manager), F10 and Shift+F10 (the menu bar outside the
    terminal, and context menus), Alt+Shift+B and Alt+Shift+C (Voice Access's microphone), and the copy and paste keys.
 5. **Copy and paste are strict (P-86):** Ctrl+Shift+C and Ctrl+Insert copy, Ctrl+Shift+V and Shift+Insert paste;

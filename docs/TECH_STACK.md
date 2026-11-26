@@ -4,7 +4,7 @@
 | ------------ | ----------------------------------------------------------------------------------- |
 | Status       | Decisions accepted (v1.11). S1–S8, S11–S14 done (§11); S9 and S15 in E6; S10 later. |
 | Owner        | Renato Oliveira                                                                     |
-| Last updated | 2026-11-21                                                                          |
+| Last updated | 2026-11-26                                                                          |
 | Requirements | [PRD.md](PRD.md). It sets the scope: nothing beyond it is built.                    |
 
 This document records the technology choices for P0 and why each one was made.
@@ -1657,21 +1657,21 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 
 **Daemon (crates.io and toolchains).**
 
-| Crate or tool                      | Version | Crate or tool                      | Version           |
-| ---------------------------------- | ------- | ---------------------------------- | ----------------- |
-| Rust                               | 1.99.1  | serde / serde_json                 | 1.0.229 / 1.0.154 |
-| Zig (build only)                   | 0.17.1  | ts-rs                              | 12.0.1            |
-| minisign (dev only)                | 0.12    | colima (dev only)                  | 0.10.3            |
-| docker CLI (dev only)              | 29.8.1  | tart (dev only)                    | 2.42.0            |
-| cargo-zigbuild                     | 0.24.1  | sha2                               | 0.11.1            |
-| libghostty-vt                      | 1.0.1   | libc (macOS only)                  | 0.2.191           |
-| lima, `limactl usernet` (dev only) | 2.2.0   | Docker Desktop (dev only, Windows) | 29.2.1            |
-| alacritty_terminal (fallback)      | 0.26.0  | tracing                            | 0.1.44            |
-| tokio                              | 1.54.1  | tracing-subscriber                 | 0.3.23            |
-| tokio-util                         | 0.7.20  | tracing-appender                   | 0.2.5             |
-| rustix                             | 1.1.6   | thiserror                          | 2.0.21            |
-| windows-sys (E6)                   | 0.61.2  | bindgen (one-off)                  | 0.73.2            |
-| windows (uia-probe, dev only, E6)  | 0.62.2  | cargo-nextest                      | 0.9.151           |
+| Crate or tool                      | Version | Crate or tool                      | Version               |
+| ---------------------------------- | ------- | ---------------------------------- | --------------------- |
+| Rust                               | 1.99.1  | serde / serde_json                 | 1.0.229 / 1.0.154     |
+| Zig (build only)                   | 0.17.1  | ts-rs                              | 12.0.1                |
+| minisign (dev only)                | 0.12    | colima (dev only)                  | 0.10.3                |
+| docker CLI (dev only)              | 29.8.1  | tart (dev only)                    | 2.42.0                |
+| cargo-zigbuild                     | 0.24.1  | sha2                               | 0.11.1                |
+| libghostty-vt                      | 1.0.1   | libc (macOS only)                  | 0.2.191               |
+| lima, `limactl usernet` (dev only) | 2.2.0   | Docker Desktop (dev only, Windows) | 4.61.0, engine 29.2.1 |
+| alacritty_terminal (fallback)      | 0.26.0  | tracing                            | 0.1.44                |
+| tokio                              | 1.54.1  | tracing-subscriber                 | 0.3.23                |
+| tokio-util                         | 0.7.20  | tracing-appender                   | 0.2.5                 |
+| rustix                             | 1.1.6   | thiserror                          | 2.0.21                |
+| windows-sys (E6)                   | 0.61.2  | bindgen (one-off)                  | 0.73.2                |
+| windows (uia-probe, dev only, E6)  | 0.62.2  | cargo-nextest                      | 0.9.151               |
 
 ## 14. Not used, and why
 
