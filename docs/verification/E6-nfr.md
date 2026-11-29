@@ -91,10 +91,18 @@ connection and whose crashes kill Windows' `ssh.exe` with `TerminateProcess`, 1,
 and none restored twice. The flap soak needs to stop and continue `ssh`, which Windows can't do to a process, so it
 stays macOS's; the daemon, logout and reboot soaks change nothing on the host side in part 1 and keep E5's results.
 
-| ID     | Measurement                                                                                       | Value  | Target     |
-| ------ | ------------------------------------------------------------------------------------------------- | ------ | ---------- |
-| NFR-11 | app launches on trc-ubuntu: sessions lost in 50 quits and 50 crashes                              | 0      | 0          |
-| NFR-11 | app quit (ssh connection closed) on trc-alpine: sessions lost in 1000 cycles                      | 0      | 0          |
-| NFR-07 | app quit (ssh connection closed) on trc-alpine: connect again (ssh and daemon check), p95 of 1000 | 238 ms | ≤ 5,000 ms |
-| NFR-11 | app crash (ssh process killed) on trc-rocky: sessions lost in 1000 cycles                         | 0      | 0          |
-| NFR-07 | app crash (ssh process killed) on trc-rocky: connect again (ssh and daemon check), p95 of 1000    | 300 ms | ≤ 5,000 ms |
+The same soaks ran again on 2026-11-29 UTC on the released tree, v0.7.0 (`0c6ac80`), after both review rounds:
+no session lost or restored twice, and reconnects of 171 ms and 241 ms p95.
+
+| ID     | Measurement                                                                                               | Value  | Target     |
+| ------ | --------------------------------------------------------------------------------------------------------- | ------ | ---------- |
+| NFR-11 | app launches on trc-ubuntu: sessions lost in 50 quits and 50 crashes                                      | 0      | 0          |
+| NFR-11 | app quit (ssh connection closed) on trc-alpine: sessions lost in 1000 cycles                              | 0      | 0          |
+| NFR-07 | app quit (ssh connection closed) on trc-alpine: connect again (ssh and daemon check), p95 of 1000         | 238 ms | ≤ 5,000 ms |
+| NFR-11 | app crash (ssh process killed) on trc-rocky: sessions lost in 1000 cycles                                 | 0      | 0          |
+| NFR-07 | app crash (ssh process killed) on trc-rocky: connect again (ssh and daemon check), p95 of 1000            | 300 ms | ≤ 5,000 ms |
+| NFR-11 | v0.7.0: app launches on trc-ubuntu: sessions lost in 50 quits and 50 crashes                              | 0      | 0          |
+| NFR-11 | v0.7.0: app quit (ssh connection closed) on trc-alpine: sessions lost in 1000 cycles                      | 0      | 0          |
+| NFR-07 | v0.7.0: app quit (ssh connection closed) on trc-alpine: connect again (ssh and daemon check), p95 of 1000 | 171 ms | ≤ 5,000 ms |
+| NFR-11 | v0.7.0: app crash (ssh process killed) on trc-rocky: sessions lost in 1000 cycles                         | 0      | 0          |
+| NFR-07 | v0.7.0: app crash (ssh process killed) on trc-rocky: connect again (ssh and daemon check), p95 of 1000    | 241 ms | ≤ 5,000 ms |
