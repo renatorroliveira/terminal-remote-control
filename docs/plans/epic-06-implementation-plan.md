@@ -351,34 +351,36 @@ instead (P-103).
 
 ## 7. Status
 
-| Story | Status | Commit                             |
-| ----- | ------ | ---------------------------------- |
-| ST-74 | Done   | 5d4dfd1                            |
-| ST-75 | Done   | 47ba320, 874141e, 6231541          |
-| ST-76 | Done   | e1f262a, e763804, 0625166, 874141e |
-| ST-77 | Done   | 47ba320                            |
-| ST-78 | Done   | 14765f5                            |
-| ST-79 | Done   | 8bf0e69, 874141e, 3384789          |
-| ST-80 | Done   | 19d565e, 14765f5                   |
-| ST-81 | Done   | f18a947, 3d0c8a6, 379c78c          |
-| ST-82 | Done   | 6231541, 527ccbb                   |
-| ST-83 | Done   | a8e0098, 527ccbb, d2bc34b          |
-| ST-84 | Done   | 0c6ac80 (v0.7.0)                   |
-| ST-85 | To do  |                                    |
-| ST-86 | To do  |                                    |
-| ST-87 | To do  |                                    |
-| ST-88 | To do  |                                    |
-| ST-89 | To do  |                                    |
-| ST-90 | To do  |                                    |
-| ST-91 | To do  |                                    |
-| ST-92 | To do  |                                    |
-| ST-93 | To do  |                                    |
+| Story | Status                             | Commit                             |
+| ----- | ---------------------------------- | ---------------------------------- |
+| ST-74 | Done                               | 5d4dfd1                            |
+| ST-75 | Done, manual passes pending (P-88) | 47ba320, 874141e, 6231541          |
+| ST-76 | Done                               | e1f262a, e763804, 0625166, 874141e |
+| ST-77 | Done                               | 47ba320                            |
+| ST-78 | Done, manual passes pending (P-88) | 14765f5                            |
+| ST-79 | Done, manual passes pending (P-88) | 8bf0e69, 874141e, 3384789          |
+| ST-80 | Done                               | 19d565e, 14765f5                   |
+| ST-81 | Done                               | f18a947, 3d0c8a6, 379c78c          |
+| ST-82 | Done                               | 6231541, 527ccbb                   |
+| ST-83 | Done, manual passes pending (P-88) | a8e0098, 527ccbb, d2bc34b          |
+| ST-84 | Done                               | 0c6ac80 (v0.7.0)                   |
+| ST-85 | To do                              |                                    |
+| ST-86 | To do                              |                                    |
+| ST-87 | To do                              |                                    |
+| ST-88 | To do                              |                                    |
+| ST-89 | To do                              |                                    |
+| ST-90 | To do                              |                                    |
+| ST-91 | To do                              |                                    |
+| ST-92 | To do                              |                                    |
+| ST-93 | To do                              |                                    |
 
 Part 1's Done rows cover what the automated checks verify; by the owner's decisions, these parts were not done for
 0.7.0:
 
-- The manual accessibility passes 1 to 12 in `E6-manual-at.md` (ST-75, ST-76, ST-78, ST-79, ST-82, ST-83) were not
-  run: P-88 lets the automated checks gate the alpha, and the passes run before 1.0.0.
+- The manual accessibility passes 1 to 12 in `E6-manual-at.md` were not run: P-88 lets the automated checks gate the
+  alpha, and the passes run before 1.0.0. They check what ST-75 (Narrator, AltGr layouts and the IME in S9), ST-78
+  (the keys, menus and copy rules by ear) and ST-79 (Magnifier, text size, the IME and dictation) left to people, and
+  ST-83 wrote them; those rows say so.
 - NFR-04 with Narrator on (P-97) was not measured; the owner moved it to the same passes (2026-11-28).
 - NFR-05's two echo checks at scale miss P-35's budget on Windows and stay open, as the owner kept the median
   baseline (P-105 declined, 2026-11-28; `E6-nfr.md`).
