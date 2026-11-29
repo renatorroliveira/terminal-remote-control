@@ -360,7 +360,7 @@ instead (P-103).
 | ST-78 | Done   | 14765f5                            |
 | ST-79 | Done   | 8bf0e69, 874141e, 3384789          |
 | ST-80 | Done   | 19d565e, 14765f5                   |
-| ST-81 | Doing  | f18a947                            |
+| ST-81 | Done   | f18a947, 3d0c8a6, 379c78c          |
 | ST-82 | Done   | 6231541, 527ccbb                   |
 | ST-83 | Doing  | a8e0098, 527ccbb                   |
 | ST-84 | Doing  |                                    |

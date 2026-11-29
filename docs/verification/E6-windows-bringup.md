@@ -56,11 +56,11 @@ part 2 (0.8.0).
    emulator side already builds and passes on Windows. **Moved to part 2:** US-6.2, P-99 to P-101.
 7. Packaging (SEC-04, US-8.3): installer, Windows architectures (the PRD names none; arm64?), Authenticode. A Windows
    release also needs the macOS daemon, which only builds on macOS (D-61). **Done:** P-87, D-65: a per-user NSIS
-   installer and a zip for x64 and arm64, with the macOS daemon from the release's macOS job; Authenticode stays
-   E8's.
+   installer and a zip for x64 and arm64, with the macOS daemon from the release's macOS job, built and verified on
+   both Windows runners in the release dry run on `b514a48`; Authenticode stays E8's.
 8. CI: a Windows Rust job needs Zig and minisign on the runner; the live suites need Windows test hosts, as
    `tools/test-hosts` is sh and colima. **Done:** ST-81 and ST-76: CI's Windows job on both architectures, with Zig
-   and minisign; the test hosts in TypeScript on Docker Desktop (D-69).
+   and minisign, green on both from `aaaba8f`; the test hosts in TypeScript on Docker Desktop (D-69).
 9. `TRC_HOME` understands `~/` but not `~\`. **Done:** P-95.
 10. Saving state renames over the old file; on Windows, an antivirus or indexer holding it open can fail the rename.
     **Done:** P-95: the rename is retried for up to 1 s.
