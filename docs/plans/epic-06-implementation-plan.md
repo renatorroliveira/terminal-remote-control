@@ -363,7 +363,7 @@ instead (P-103).
 | ST-81 | Done   | f18a947, 3d0c8a6, 379c78c          |
 | ST-82 | Done   | 6231541, 527ccbb                   |
 | ST-83 | Done   | a8e0098, 527ccbb, d2bc34b          |
-| ST-84 | Doing  |                                    |
+| ST-84 | Done   | 0c6ac80 (v0.7.0)                   |
 | ST-85 | To do  |                                    |
 | ST-86 | To do  |                                    |
 | ST-87 | To do  |                                    |
