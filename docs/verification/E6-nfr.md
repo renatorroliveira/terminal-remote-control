@@ -17,17 +17,17 @@ measurements here: it arrives on Windows in 0.8.0 (P-85).
   restarting the host before the core had synced every session record, which Docker Desktop's slower disk exposed.
   The same run measured NFR-03's flood interrupt at 166 ms p95 while other work of ours ran beside it; run alone it
   passed, and the run below measured 84.3 ms.
-- **NFR-05's echo at scale misses P-35's budget on Windows.** With 101 sessions on `trc-ubuntu` the echo p99 was
-  22.7 ms against 18.4 ms, and across 25 hosts 26.7 ms against 17.9 ms; an earlier run passed both. P-35 sets the
-  budget from the median round trip, and Windows' round trip has a long tail of its own: plain `ssh.exe` to the same
-  container, with no TRC in the path, echoed 500 lines at 1.5 ms p50 and 15.0 to 22.1 ms p99 in two runs of a
-  one-off Node script (`ssh.exe -T trc-ubuntu cat`, each line sent once the last came back, not kept in the repo), and this
-  run's UI test sampled the link at 2.1 ms p50, 4.9 ms p95 and 31.8 ms p99. The median baseline therefore counts the
-  link's tail as the app's. The single-host check meets the same rule, narrowly: 16.1 ms against 18.0 ms here, and
-  17.2 and 17.8 ms against 17.8 ms in earlier runs. **Open:** P-35 is the owner's decision; the proposal is to
-  compare with the round trip's own p99 on Windows (P-105). Until it is decided, these two rows are not met.
-- **NFR-04** was measured with screen-reader mode on and no screen reader running; the run with Narrator on (P-97)
-  waits for the owner.
+- **NFR-05's echo at scale misses P-35's budget on Windows.** With 101 sessions on `trc-ubuntu` the echo p99 was 22.7 ms
+  against 18.4 ms, and across 25 hosts 26.7 ms against 17.9 ms; an earlier run passed both. P-35 sets the budget from
+  the median round trip, and Windows' round trip has a long tail of its own: plain `ssh.exe` to the same container, with
+  no TRC in the path, echoed 500 lines at 1.5 ms p50 and 15.0 to 22.1 ms p99 in two runs of a one-off Node script
+  (`ssh.exe -T trc-ubuntu cat`, each line sent once the last came back, not kept in the repo), and this run's UI test
+  sampled the link at 2.1 ms p50, 4.9 ms p95 and 31.8 ms p99. The median baseline therefore counts the link's tail as
+  the app's. The single-host check meets the same rule, narrowly: 16.1 ms against 18.0 ms here, and 17.2 and 17.8 ms
+  against 17.8 ms in earlier runs. **Open for 0.7.0:** the owner kept P-35's median on every platform (P-105 declined,
+  2026-11-28), so these two rows are not met.
+- **NFR-04** was measured with screen-reader mode on and no screen reader running. The owner left the run with
+  Narrator on (P-97) to the passes before 1.0.0 (2026-11-28, P-88).
 
 ## The test hosts (`pnpm test:nfr`)
 
