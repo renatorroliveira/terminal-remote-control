@@ -373,3 +373,12 @@ instead (P-103).
 | ST-91 | To do  |                                    |
 | ST-92 | To do  |                                    |
 | ST-93 | To do  |                                    |
+
+Part 1's Done rows cover what the automated checks verify; by the owner's decisions, these parts were not done for
+0.7.0:
+
+- The manual accessibility passes 1 to 12 in `E6-manual-at.md` (ST-75, ST-76, ST-78, ST-79, ST-82, ST-83) were not
+  run: P-88 lets the automated checks gate the alpha, and the passes run before 1.0.0.
+- NFR-04 with Narrator on (P-97) was not measured; the owner moved it to the same passes (2026-11-28).
+- NFR-05's two echo checks at scale miss P-35's budget on Windows and stay open, as the owner kept the median
+  baseline (P-105 declined, 2026-11-28; `E6-nfr.md`).
