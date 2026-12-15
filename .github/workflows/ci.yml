@@ -107,9 +107,13 @@ jobs:
                   version: 0.17.1
             - if: runner.os == 'Linux'
               run: sudo apt-get update && sudo apt-get install -y minisign
-            - if: runner.os == 'macOS'
+            # Homebrew no longer builds bottles for Intel macOS, where minisign would build cmake from source past the
+            # timeout; that runner checks libghostty-vt's pinned SHA-256 alone (D-14).
+            - if: runner.os == 'macOS' && runner.arch != 'X64'
               run: brew install minisign
             - run: tools/fetch-libghostty.sh
+              env:
+                  TRC_LIBGHOSTTY_HASH_ONLY: ${{ runner.os == 'macOS' && runner.arch == 'X64' && '1' || '' }}
             - if: runner.os == 'Linux'
               run: cargo fmt --all --check
             - run: cargo clippy --locked --workspace --all-targets -- -D warnings

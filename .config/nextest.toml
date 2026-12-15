@@ -1,3 +1,8 @@
+# Runs every test even after one fails, so a CI run reports all its failures at once; any failure still fails
+# the run.
+[profile.default]
+fail-fast = false
+
 # Shows the output of the LaunchAgent tests even when they pass, so a run
 # without a GUI login session says that they checked nothing (P-63).
 [[profile.default.overrides]]

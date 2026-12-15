@@ -17,7 +17,18 @@ if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$expected" ]; then
     exit 0
 fi
 
-command -v minisign >/dev/null 2>&1 || { echo "minisign is required (brew install minisign)" >&2; exit 1; }
+# TRC_LIBGHOSTTY_HASH_ONLY=1 checks the pinned SHA-256 alone where minisign cannot be had: CI's Intel macOS runner,
+# which Homebrew no longer serves; the other runners check the same pins' signatures in the same run (D-14).
+signatures=1
+if ! command -v minisign >/dev/null 2>&1; then
+    if [ "${TRC_LIBGHOSTTY_HASH_ONLY:-}" = 1 ]; then
+        echo "minisign is missing: checking the pinned SHA-256 alone (TRC_LIBGHOSTTY_HASH_ONLY)" >&2
+        signatures=0
+    else
+        echo "minisign is required (brew install minisign)" >&2
+        exit 1
+    fi
+fi
 command -v curl >/dev/null 2>&1 || { echo "curl is required" >&2; exit 1; }
 
 download="$cache/download"
@@ -31,8 +42,10 @@ sha256() {
 fetch() {
     name=$1 sum=$2
     curl -fsSL --proto '=https' --tlsv1.2 -o "$download/$name" "$base_url/$version/$name"
-    curl -fsSL --proto '=https' --tlsv1.2 -o "$download/$name.minisig" "$base_url/$version/$name.minisig"
-    minisign -Vq -P "$minisign_key" -m "$download/$name"
+    if [ "$signatures" = 1 ]; then
+        curl -fsSL --proto '=https' --tlsv1.2 -o "$download/$name.minisig" "$base_url/$version/$name.minisig"
+        minisign -Vq -P "$minisign_key" -m "$download/$name"
+    fi
     [ "$(sha256 "$download/$name")" = "$sum" ] || { echo "SHA-256 mismatch for $name" >&2; exit 1; }
 }
 

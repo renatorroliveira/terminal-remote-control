@@ -152,6 +152,8 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   server's SID before it sends or reads anything, as `win::pipe::connect` does.
 - The Windows runners' Git Bash has no `unzip`; unpack zips with PowerShell's
   `Expand-Archive` in CI steps.
+- Homebrew builds nothing for Intel macOS any more (`brew install` compiles from
+  source past CI's timeout); the `macos-15-intel` job installs no brew formula.
 - Start every child process with `windowsHide`, and give the test suites' own
   ssh calls `BatchMode=yes`: a hidden Windows ssh waits forever on its
   invisible console for a passphrase (S9).
