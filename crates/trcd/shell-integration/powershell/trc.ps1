@@ -11,7 +11,23 @@ if (-not $Global:__TrcHooked) {
     $Global:__TrcPrompted = $false
     $Global:__TrcBound = $false
     $Global:__TrcHistoryId = -1
+    $Global:__TrcError = $null
     $Global:__TrcPrompt = $function:prompt
+
+    # Whether the failed command was a cmdlet: it left an error record of its
+    # own, not one a program's exit code or error output makes. A cmdlet that
+    # fails after a program did would otherwise report the program's code.
+    function Global:__TrcCmdletFailed {
+        if ($Global:Error.Count -eq 0) {
+            return $false
+        }
+        $newest = $Global:Error[0]
+        if ([object]::ReferenceEquals($newest, $Global:__TrcError)) {
+            return $false
+        }
+        $id = [string]$newest.FullyQualifiedErrorId
+        -not ($id -like 'NativeCommandError*' -or $id -like 'ProgramExitedWithNonZeroCode*')
+    }
 
     function Global:__TrcUrl([string] $Path) {
         $builder = New-Object System.Text.StringBuilder
@@ -53,7 +69,7 @@ if (-not $Global:__TrcHooked) {
                 $status = 0
                 if (-not $succeeded) {
                     $status = 1
-                    if (($exitCode -is [int]) -and ($exitCode -ne 0)) {
+                    if (($exitCode -is [int]) -and ($exitCode -ne 0) -and -not (__TrcCmdletFailed)) {
                         $status = $exitCode
                     }
                 }
@@ -80,6 +96,9 @@ if (-not $Global:__TrcHooked) {
             $text = 'PS ' + $location + '> '
         }
         $Global:__TrcPrompted = $true
+        if ($Global:Error.Count -gt 0) {
+            $Global:__TrcError = $Global:Error[0]
+        }
         $marks + $text + $esc + ']133;B' + $bel
     }
 }

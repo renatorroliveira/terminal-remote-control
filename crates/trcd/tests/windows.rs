@@ -290,6 +290,27 @@ async fn cmd_session(client: &mut AppClient) -> (SessionId, u32) {
     (session.id, stream)
 }
 
+/// US-6.2.1: Windows names the startup entry by the program's description, which the warning about a turned-off
+/// entry tells the user to look for.
+#[test]
+fn describes_itself_as_trc_daemon_where_windows_lists_programs() {
+    let system_root = std::env::var("SystemRoot").unwrap();
+    let powershell = Path::new(&system_root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let script = format!(
+        "(Get-Item -LiteralPath '{}').VersionInfo | ForEach-Object {{ \"$($_.FileDescription)|$($_.ProductName)|$($_.FileMinorPart)\" }}",
+        env!("CARGO_BIN_EXE_trcd")
+    );
+    let output = Command::new(powershell)
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()
+        .unwrap();
+    let minor = env!("CARGO_PKG_VERSION_MINOR");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).trim(),
+        format!("TRC daemon|TRC|{minor}")
+    );
+}
+
 #[tokio::test]
 async fn greets_over_its_pipe_and_offers_the_windows_shells() {
     let installed = Installed::new();
@@ -366,6 +387,176 @@ async fn runs_a_session_in_conpty_with_input_resize_and_stop() {
     });
     let stopped = until_state(&mut client, &id, SessionState::Stopped).await;
     assert!(stopped.exit.is_some());
+}
+
+/// What a PowerShell session types to leave its pseudoconsole and keep running, as a program that ignores the close
+/// request would: it prints a marker the typed line does not hold, then detaches and sleeps.
+const DETACH_AND_SLEEP: &str = concat!(
+    "Add-Type -Name Detach -Namespace Trc -MemberDefinition ",
+    "'[DllImport(\"kernel32.dll\")] public static extern bool FreeConsole();'; ",
+    "Write-Host ('trc-det' + 'ached'); [void][Trc.Detach]::FreeConsole(); Start-Sleep 60\r",
+);
+
+/// US-6.2.4: Stop asks first, by closing the pseudoconsole, and ends the session's job once the grace period has
+/// passed, so a program that outlives the close request ends then, not before and not at Windows' own 5 s timeout.
+#[tokio::test]
+async fn stop_ends_a_program_that_outlives_the_close_request_once_the_grace_period_passed() {
+    const GRACE: Duration = Duration::from_millis(1_500);
+    let installed = Installed::new();
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let session = create(&mut client, 1, "login").await;
+    if session.state != SessionState::Running {
+        until_state(&mut client, &session.id, SessionState::Running).await;
+    }
+    let stream = attach(&mut client, 2, &session.id).await;
+    client.until(|c| marks(&c.text(stream), "B") >= 1).await;
+    client.input(stream, DETACH_AND_SLEEP);
+    client
+        .until(|c| visible(&c.text(stream)).contains("trc-detached"))
+        .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let sent = Instant::now();
+    client.send(&ClientMessage::Stop {
+        request_id: 3,
+        session: session.id.clone(),
+        grace_ms: Some(u32::try_from(GRACE.as_millis()).unwrap()),
+    });
+    let stopped = until_state(&mut client, &session.id, SessionState::Stopped).await;
+    let took = sent.elapsed();
+    assert!(
+        took >= GRACE - Duration::from_millis(100),
+        "the close request ended it, after {took:?}"
+    );
+    assert!(took < GRACE * 2, "only the last step ended it, after {took:?}");
+    assert!(stopped.exit.is_some());
+}
+
+/// Prints `marker` in a cmd session, as output only (the caret is in the typed line, not in what echo prints), and
+/// waits until the scrollback file holds it, so it is saved (NFR-08).
+async fn print_saved(client: &mut AppClient, installed: &Installed, stream: u32, id: &SessionId, marker: &str) {
+    let (head, tail) = marker.split_at(3);
+    client.input(stream, &format!("echo {head}^{tail}\r"));
+    let file = installed.root.join("sessions").join(&id.0).join("scrollback.log");
+    let started = Instant::now();
+    while !std::fs::read(&file).is_ok_and(|bytes| String::from_utf8_lossy(&bytes).contains(marker)) {
+        assert!(started.elapsed() < WAIT, "{marker} was not saved");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Ends every holder of the install, and with each its console host and shell, as a sign-out or a restart ends the
+/// user's processes, and waits until they are gone.
+fn kill_holders(installed: &Installed, core: Option<u32>) {
+    let holders: Vec<u32> = trcd::win::process::processes_under(&installed.root.join("versions"))
+        .into_iter()
+        .filter(|pid| Some(*pid) != core)
+        .collect();
+    assert!(!holders.is_empty(), "no holder runs");
+    for pid in &holders {
+        let _ = trcd::win::process::terminate(*pid, 1);
+    }
+    let started = Instant::now();
+    while holders.iter().any(|pid| trcd::win::process::is_running(*pid)) {
+        assert!(started.elapsed() < WAIT, "a killed holder kept running");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Checks a restored session: its saved output with the restore notice above a new shell, which runs what is typed.
+async fn shows_restored(client: &mut AppClient, request_id: u32, id: &SessionId, marker: &str) {
+    let stream = attach(client, request_id, id).await;
+    client.until(|c| c.text(stream).contains("trc> ")).await;
+    let text = visible(&client.text(stream));
+    assert!(text.contains(marker), "{text}");
+    assert!(text.contains("Sessionrestoredon"), "{text}");
+    client.input(stream, "echo TRC-AF^TER\r");
+    client.until(|c| c.text(stream).contains("TRC-AFTER")).await;
+}
+
+/// US-6.2.3 with US-3.1: a session whose holder was killed comes back in place, below its saved output.
+#[tokio::test]
+async fn restores_a_session_whose_holder_was_killed_below_its_saved_output() {
+    let installed = Installed::new();
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let (id, stream) = cmd_session(&mut client).await;
+    print_saved(&mut client, &installed, stream, &id, "TRC-BEFORE").await;
+    kill_holders(&installed, installed.core_pid());
+    let restored = client
+        .take(|m| {
+            matches!(m, ServerMessage::SessionEvent { change: SessionChange::Updated { session } }
+            if session.id == id && session.restored.is_some())
+        })
+        .await;
+    assert!(matches!(restored, ServerMessage::SessionEvent { .. }));
+    until_state(&mut client, &id, SessionState::Running).await;
+    shows_restored(&mut client, 3, &id, "TRC-BEFORE").await;
+}
+
+/// US-6.2.3 with US-3.1: a core that starts after every process of the install ended, as at the next sign-in after a
+/// sign-out or a restart, brings each session back below its saved output.
+#[tokio::test]
+async fn brings_sessions_back_when_the_core_starts_after_every_process_ended() {
+    let installed = Installed::new();
+    let mut core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let (id, stream) = cmd_session(&mut client).await;
+    print_saved(&mut client, &installed, stream, &id, "TRC-SAVED").await;
+    drop(client);
+    trcd::win::process::terminate(installed.core_pid().unwrap(), 9).unwrap();
+    core.ended();
+    kill_holders(&installed, None);
+    let _next = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    client.send(&ClientMessage::ListSessions { request_id: 1 });
+    let ServerMessage::Sessions { sessions, .. } = client.take(|m| matches!(m, ServerMessage::Sessions { .. })).await
+    else {
+        unreachable!()
+    };
+    let back = sessions.iter().find(|session| session.id == id).unwrap();
+    assert!(back.restored.is_some(), "{back:?}");
+    if back.state != SessionState::Running {
+        until_state(&mut client, &id, SessionState::Running).await;
+    }
+    shows_restored(&mut client, 2, &id, "TRC-SAVED").await;
+}
+
+/// US-6.2.2: a WSL distribution is offered as a profile and runs in ConPTY, in its home folder, and stops. Run by
+/// hand with `TRC_TEST_WSL_DISTRO` naming a distribution, such as one imported from a root filesystem for the test:
+/// CI's runners and most machines have none.
+#[tokio::test]
+#[ignore = "needs TRC_TEST_WSL_DISTRO, a WSL distribution to run"]
+async fn runs_a_wsl_distribution_in_its_home_folder() {
+    let distro = std::env::var("TRC_TEST_WSL_DISTRO").expect("TRC_TEST_WSL_DISTRO names a distribution");
+    let installed = Installed::new();
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let profile = format!("detected:wsl:{distro}");
+    let mut wsl = spec(&profile);
+    wsl.env.clear();
+    let session = create_with(&mut client, 1, wsl).await;
+    assert_eq!(session.profile.kind, ShellKind::Wsl);
+    if session.state != SessionState::Running {
+        until_state(&mut client, &session.id, SessionState::Running).await;
+    }
+    let stream = attach(&mut client, 2, &session.id).await;
+    client.input(stream, "echo trc-wsl-$((40+2)) $(uname -s) \"$PWD\" \"$HOME\" $TERM\r");
+    client.until(|c| c.text(stream).contains("trc-wsl-42 Linux \"")).await;
+    let text = visible(&client.text(stream));
+    let line = text.split("trc-wsl-42Linux").nth(1).unwrap_or_default();
+    let mut quoted = line.split('"').skip(1).step_by(2);
+    let (cwd, home) = (quoted.next().unwrap_or_default(), quoted.next().unwrap_or_default());
+    assert!(
+        !home.is_empty() && cwd == home,
+        "started in {cwd}, not the home folder {home}: {text}"
+    );
+    client.send(&ClientMessage::Stop {
+        request_id: 3,
+        session: session.id.clone(),
+        grace_ms: Some(500),
+    });
+    until_state(&mut client, &session.id, SessionState::Stopped).await;
 }
 
 #[tokio::test]
@@ -648,7 +839,8 @@ async fn powershell_marks_prompts_and_commands_with_their_status_under_every_exe
 }
 
 /// Checks that a PowerShell session under `policy` marks its prompts, says where it is, and ends each command with
-/// its status, 3 from a program and 0 from a cmdlet, which the app also hears about as a background event (US-5.3).
+/// its status: 3 from a program, which the app also hears about as a background event (US-5.3), 1 from a cmdlet that
+/// fails after it, not the program's 3 again, and 0 from one that succeeds.
 async fn marks_commands(client: &mut AppClient, stream: u32, policy: &str) {
     client.until(|c| marks(&c.text(stream), "B") >= 1).await;
     assert!(client.text(stream).contains("\u{1b}]7;file://"), "{policy}: no OSC 7");
@@ -669,6 +861,14 @@ async fn marks_commands(client: &mut AppClient, stream: u32, policy: &str) {
         .await;
     assert_eq!(
         marks(&client.text(stream), "C"),
+        1,
+        "{policy}: {:?}",
+        client.text(stream)
+    );
+    client.input(stream, "Get-Item 'C:\\trc-missing-item'\r");
+    client.until(|c| marks(&c.text(stream), "D;1") == 1).await;
+    assert_eq!(
+        marks(&client.text(stream), "D;3"),
         1,
         "{policy}: {:?}",
         client.text(stream)
