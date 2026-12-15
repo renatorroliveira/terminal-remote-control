@@ -71,6 +71,7 @@ mod tests {
     fn registers_once_and_unregisters() {
         let root = crate::test_support::temp_dir("autostart");
         let binary = root.join(r"versions\0a\trcd.exe");
+        let _guard = registry::tests::RunValueGuard(value_name(&root));
         assert!(!starts_at_sign_in(&root));
         register(&binary, &root).unwrap();
         assert!(starts_at_sign_in(&root));

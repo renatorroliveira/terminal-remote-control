@@ -192,12 +192,22 @@ fn subkeys(key: HKEY, path: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Deletes a test's Run value when the test ends, passed or failed, so no sign-in entry outlives it.
+    pub(crate) struct RunValueGuard(pub(crate) String);
+
+    impl Drop for RunValueGuard {
+        fn drop(&mut self) {
+            let _ = delete_run_value(&self.0);
+        }
+    }
 
     #[test]
     fn writes_reads_and_deletes_a_run_value() {
         let name = format!("trcd-test-{}", std::process::id());
+        let _guard = RunValueGuard(name.clone());
         assert_eq!(run_value(&name), None);
         set_run_value(&name, r#""C:\x\trcd.exe" core"#).unwrap();
         assert_eq!(run_value(&name).as_deref(), Some(r#""C:\x\trcd.exe" core"#));

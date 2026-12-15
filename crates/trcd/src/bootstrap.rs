@@ -664,9 +664,6 @@ mod tests {
         let mut output = Vec::new();
         let status = session(script.as_bytes(), &mut output);
         let text = String::from_utf8(output).unwrap();
-        if text.contains("root-unsafe") {
-            return;
-        }
         assert_eq!(status, 0, "{text}");
         assert!(text.starts_with("beef HELLO os=Windows arch="), "{text}");
         assert!(text.trim_end().ends_with("checksum=builtin installed=-"), "{text}");

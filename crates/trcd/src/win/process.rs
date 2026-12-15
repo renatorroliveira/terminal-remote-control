@@ -197,13 +197,17 @@ pub fn terminate(pid: u32, exit_code: u32) -> io::Result<()> {
     Ok(())
 }
 
-/// The exit code of a process that has ended, or `None` while it runs.
+/// The exit code of a process that has ended, or `None` while it runs. Whether it ended is asked of the process
+/// itself, as a program may exit with 259, which `GetExitCodeProcess` also reports for one that still runs.
 pub fn exit_code(process: &OwnedHandle) -> Option<u32> {
-    const STILL_ACTIVE: u32 = 259;
+    // SAFETY: `process` is an open process handle; a zero timeout only asks whether it has ended.
+    if unsafe { WaitForSingleObject(process.as_raw_handle(), 0) } != WAIT_OBJECT_0 {
+        return None;
+    }
     let mut code = 0_u32;
     // SAFETY: `process` is an open process handle and `code` a valid out-pointer.
     let ok = unsafe { GetExitCodeProcess(process.as_raw_handle(), &raw mut code) };
-    (ok != 0 && code != STILL_ACTIVE).then_some(code)
+    (ok != 0).then_some(code)
 }
 
 /// The IDs of every process whose executable lies under `folder`.
@@ -318,5 +322,21 @@ mod tests {
         assert!(wait(&started.process, 5_000));
         assert_eq!(exit_code(&started.process), Some(7));
         assert!(!is_running(started.pid));
+    }
+
+    /// 259 is also what Windows reports for a process that still runs; one that ended with it has still ended.
+    #[test]
+    fn tells_an_exit_with_259_from_a_running_process() {
+        let system_root = std::env::var("SystemRoot").unwrap();
+        let cmd = Path::new(&system_root).join(r"System32\cmd.exe");
+        let started = spawn_detached(
+            &cmd,
+            &[OsStr::new("/d"), OsStr::new("/c"), OsStr::new("exit 259")],
+            Some(&[("SystemRoot".into(), system_root.clone())]),
+            Path::new(&system_root),
+        )
+        .unwrap();
+        assert!(wait(&started.process, 5_000));
+        assert_eq!(exit_code(&started.process), Some(259));
     }
 }

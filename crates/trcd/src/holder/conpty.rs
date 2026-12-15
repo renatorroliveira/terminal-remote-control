@@ -250,6 +250,7 @@ impl Pty {
     /// Starts `spec.program` in a new pseudoconsole, inside a job of the session's own. Everything is set up before the
     /// program runs, so a failure never leaves a started program behind.
     pub fn spawn(spec: &SpawnSpec) -> Result<(Self, PtyOutput), SpawnError> {
+        let job = Job::new()?;
         let (input_read, input_write) = pipe()?;
         let (output_read, output_write) = pipe()?;
         let mut handle: HPCON = 0;
@@ -272,7 +273,6 @@ impl Pty {
         let console = Arc::new(Console {
             handle: Mutex::new(Some(handle)),
         });
-        let job = Job::new()?;
         let started = start_in(spec, handle, &job);
         let (process, pid) = match started {
             Ok(started) => started,
