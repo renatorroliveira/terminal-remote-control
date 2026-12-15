@@ -4,10 +4,10 @@
 # user's profile. It wraps the prompt to mark each prompt and the end of each
 # command with OSC 133 and to report the working folder with OSC 7, and marks
 # where each command starts: from PSReadLine's Enter once PSReadLine has
-# loaded, or, without it (pwsh leaves it out while a screen reader runs and
-# under the Restricted policy), as PowerShell looks up the line's commands,
-# or, should something replace that hook, at the next prompt. It changes no
-# file, and marks never make TRC act (SEC-06).
+# loaded, or, without it (pwsh 7.5 and earlier leave it out while a screen
+# reader runs, and pwsh 7 may under the Restricted policy), as PowerShell
+# looks up the line's commands, or, should something replace that hook, at
+# the next prompt. It changes no file, and marks never make TRC act (SEC-06).
 
 if (-not $Global:__TrcHooked) {
     $Global:__TrcHooked = $true

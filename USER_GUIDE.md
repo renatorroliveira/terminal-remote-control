@@ -401,7 +401,9 @@ already marks its commands, as iTerm2's integration makes it, works too.
 PowerShell 7 (`pwsh`), on Windows and on hosts, and Windows PowerShell 5.1 run TRC's script after your profile. TRC
 passes it on the command line rather than as a file, so it runs under every execution policy, Windows' default,
 Restricted, included, and changes none. TRC also marks where each command starts, with PSReadLine or without it, as
-when PowerShell 7 leaves PSReadLine out because a screen reader is running.
+when PowerShell 7.5 or earlier leaves PSReadLine out because a screen reader is running. Under the AllSigned policy,
+PowerShell 7 itself asks whether to run Microsoft's signed module files, PSReadLine's as it starts and others as it
+first loads them; that question comes from PowerShell, as in any terminal, and TRC answers nothing for you.
 
 Other shells, such as `sh`, `dash`, busybox `ash`, cmd and the shells of WSL distributions, get no marks; commands then can't be moved between, and TRC
 says why when you try. To start a host's shells without shell integration, turn off that host's switch in
