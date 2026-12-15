@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type FileTarget, inspectPath } from './file-links';
+import { type FileTarget, followLocalLinks, inspectPath, type LinkReader } from './file-links';
 import { LinkService } from './link-service';
 
 /** Windows has no POSIX modes; the user profile's ACL keeps these files private there (SEC-02, E6). */
@@ -71,7 +71,9 @@ describe('LinkService: file links open documents and folders only (SEC-06, P-113
         await links.open(`${DOWNLOADS}/setup.cmd%5C`, false);
         expect([...opened, ...revealed, ...inspected]).toEqual([]);
     });
+});
 
+describe('LinkService: file links follow what their path leads to (SEC-06, P-106, P-113)', () => {
     it('opens what a link leads to, so a document named like one but linking to a program is shown instead', async () => {
         const { links, opened, revealed } = service(undefined, 'darwin', {
             '/home/me/readme.md': { kind: 'directory', path: '/Applications/Installer.app' },
@@ -97,6 +99,36 @@ describe('LinkService: file links open documents and folders only (SEC-06, P-113
         expect(opened).toEqual(['file:///home/me/project', 'https://example.com/setup.exe']);
     });
 
+    it('does nothing for a link whose path leads to another computer through a link on the way (P-106)', async () => {
+        const { links, opened, revealed } = service(undefined, 'win32', {
+            [`${FOLDER}\\readme.txt`]: { kind: 'remote', path: `${FOLDER}\\readme.txt` },
+        });
+        await links.open(`${DOWNLOADS}/readme.txt`, false);
+        expect([...opened, ...revealed]).toEqual([]);
+    });
+
+    it('shows HTML, SVG and XML in their folder, as a browser runs their scripts', async () => {
+        const { links, opened, revealed } = service(undefined, 'win32');
+        for (const name of ['index.html', 'page.htm', 'logo.svg', 'feed.xml']) {
+            await links.open(`${DOWNLOADS}/${name}`, false);
+        }
+        expect(opened).toEqual([]);
+        expect(revealed).toHaveLength(4);
+    });
+
+    it('opens folders with a dot on Linux, and shows a Windows folder named for a shell object', async () => {
+        const linux = service(undefined, 'linux', {
+            '/opt/release-1.2': { kind: 'directory', path: '/opt/release-1.2' },
+        });
+        await linux.links.open('file:///opt/release-1.2/', false);
+        expect(linux.opened).toEqual(['file:///opt/release-1.2']);
+        const clsid = `${FOLDER}\\x.{645FF040-5081-101B-9F08-00AA002F954E}`;
+        const windows = service(undefined, 'win32', { [clsid]: { kind: 'directory', path: clsid } });
+        await windows.links.open(`${DOWNLOADS}/x.%7B645FF040-5081-101B-9F08-00AA002F954E%7D`, false);
+        expect(windows.opened).toEqual([]);
+        expect(windows.revealed).toEqual([clsid]);
+    });
+
     it('opens a link naming a host on macOS as this computer’s file, as ls --hyperlink names it (P-106)', async () => {
         const { links, opened } = service();
         await links.open('file://my-mac.local/home/me/notes.txt', false);
@@ -104,9 +136,55 @@ describe('LinkService: file links open documents and folders only (SEC-06, P-113
     });
 });
 
+/** A Windows file system of plain folders and the links `links` names, for following paths without the network. */
+function reader(links: Readonly<Record<string, string>>): LinkReader & { readonly read: string[] } {
+    const read: string[] = [];
+    return {
+        read,
+        lstat: async (path) => {
+            read.push(path);
+            return { isSymbolicLink: () => path in links };
+        },
+        readlink: async (path) => links[path] ?? '',
+    };
+}
+
+describe('followLocalLinks: Windows links followed without reaching another computer (P-106)', () => {
+    it('replaces each link with what it names, absolute or relative to its folder', async () => {
+        const links = reader({
+            'C:\\repo\\node_modules\\pkg': '..\\.pnpm\\pkg@1\\node_modules\\pkg',
+            'C:\\repo\\docs': 'D:\\shared\\docs',
+        });
+        expect(await followLocalLinks('C:\\repo\\node_modules\\pkg\\README.md', links)).toBe(
+            'C:\\repo\\.pnpm\\pkg@1\\node_modules\\pkg\\README.md',
+        );
+        expect(await followLocalLinks('C:\\repo\\docs\\notes.md', links)).toBe('D:\\shared\\docs\\notes.md');
+    });
+
+    it('stops at a link to a share or a device path, before reading anything past it', async () => {
+        for (const target of [
+            '\\\\server\\share',
+            '//server/share',
+            '\\??\\UNC\\server\\share',
+            '\\\\?\\UNC\\server\\share',
+        ]) {
+            const links = reader({ 'C:\\repo\\docs': target });
+            expect(await followLocalLinks('C:\\repo\\docs\\notes.md', links), target).toBe('remote');
+            expect(links.read).toEqual(['C:\\repo', 'C:\\repo\\docs']);
+        }
+        const device = reader({ 'C:\\repo\\docs': '\\\\?\\C:\\real\\docs' });
+        expect(await followLocalLinks('C:\\repo\\docs\\notes.md', device)).toBe('C:\\real\\docs\\notes.md');
+    });
+
+    it('gives up on a loop of links', async () => {
+        const links = reader({ 'C:\\a': 'C:\\b', 'C:\\b': 'C:\\a' });
+        expect(await followLocalLinks('C:\\a\\notes.md', links)).toBe('remote');
+    });
+});
+
 describe('inspectPath: what a path leads to', () => {
     it('follows a path to a file, a folder or nothing', async () => {
-        const folder = realpathSync(mkdtempSync(join(tmpdir(), 'trc-inspect-')));
+        const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'trc-inspect-')));
         const file = join(folder, 'notes.txt');
         writeFileSync(file, '');
         expect(await inspectPath(file)).toEqual({ kind: 'file', path: file });
@@ -114,8 +192,20 @@ describe('inspectPath: what a path leads to', () => {
         expect(await inspectPath(join(folder, 'missing'))).toEqual({ kind: 'missing', path: join(folder, 'missing') });
     });
 
+    it.runIf(process.platform === 'win32')('follows a junction on Windows to what it names', async () => {
+        const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'trc-inspect-')));
+        const real = join(folder, 'real');
+        mkdirSync(real);
+        writeFileSync(join(real, 'notes.md'), '');
+        symlinkSync(real, join(folder, 'junction'), 'junction');
+        expect(await inspectPath(join(folder, 'junction', 'notes.md'))).toEqual({
+            kind: 'file',
+            path: join(real, 'notes.md'),
+        });
+    });
+
     it.skipIf(process.platform === 'win32')('follows a symbolic link to what it names', async () => {
-        const folder = realpathSync(mkdtempSync(join(tmpdir(), 'trc-inspect-')));
+        const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'trc-inspect-')));
         const program = join(folder, 'program');
         writeFileSync(program, '');
         symlinkSync(program, join(folder, 'notes.md'));
