@@ -163,7 +163,15 @@ mod tests {
         let root = base.join("mine");
         ensure_private_dir(&root, &user).unwrap();
         let system = Sid::parse(crate::win::sid::LOCAL_SYSTEM).unwrap();
-        let error = verify_private_dir(&root, &system).unwrap_err();
-        assert!(error.to_string().contains("is owned by"), "{error}");
+        let error = verify_private_dir(&root, &system).unwrap_err().to_string();
+        // Checked as the system: refused as another account's folder, or, where an elevated administrator made it and
+        // Administrators owns it, which the check trusts, because its creator may still use it (as on CI's runners).
+        let owner = crate::win::security::FileSecurity::of(&root).unwrap().owner;
+        let expected = if owner == user {
+            "is owned by".to_owned()
+        } else {
+            format!("lets {user} in")
+        };
+        assert!(error.contains(&expected), "{error}");
     }
 }
