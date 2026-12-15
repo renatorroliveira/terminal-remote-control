@@ -1261,8 +1261,9 @@ shell start (create, restart, restore) without editing dotfiles.
   reports OSC 7 natively, so the script only fills in what fish 3 lacks.
 - **PowerShell (E6):** pwsh and Windows PowerShell start with
   `-NoExit -EncodedCommand <script>`, the script inline, which no execution
-  policy refuses; it wraps the user's `prompt` and PSReadLine's Enter after
-  the user's profile has run (P-102, S15).
+  policy refuses; it wraps the user's `prompt` and PSReadLine's Enter, or
+  without PSReadLine PowerShell's command lookup, after the user's profile has
+  run (P-102, S15).
 - **cmd and WSL (E6)** get nothing in 0.8.0, and command navigation says why.
 - **Other shells** (sh, ash, dash) get nothing, and command navigation says
   why.

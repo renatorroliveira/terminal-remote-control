@@ -400,8 +400,8 @@ already marks its commands, as iTerm2's integration makes it, works too.
 
 PowerShell 7 (`pwsh`), on Windows and on hosts, and Windows PowerShell 5.1 run TRC's script after your profile. TRC
 passes it on the command line rather than as a file, so it runs under every execution policy, Windows' default,
-Restricted, included, and changes none. With PSReadLine, which PowerShell loads by default, TRC also marks where each
-command starts; without it, prompts and results are still marked.
+Restricted, included, and changes none. TRC also marks where each command starts, with PSReadLine or without it, as
+when PowerShell 7 leaves PSReadLine out because a screen reader is running.
 
 Other shells, such as `sh`, `dash`, busybox `ash`, cmd and the shells of WSL distributions, get no marks; commands then can't be moved between, and TRC
 says why when you try. To start a host's shells without shell integration, turn off that host's switch in

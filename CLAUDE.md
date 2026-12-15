@@ -154,6 +154,10 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   `Expand-Archive` in CI steps.
 - Homebrew builds nothing for Intel macOS any more (`brew install` compiles from
   source past CI's timeout); the `macos-15-intel` job installs no brew formula.
+- CI's Windows temporary folder is an 8.3 short path (`RUNNER~1`): canonicalize
+  a path before comparing it with one Windows reports, such as a process's.
+- pwsh 7 runs without PSReadLine under Restricted and while a screen reader
+  runs; nothing in `trc.ps1` may depend on PSReadLine alone.
 - Start every child process with `windowsHide`, and give the test suites' own
   ssh calls `BatchMode=yes`: a hidden Windows ssh waits forever on its
   invisible console for a passphrase (S9).
