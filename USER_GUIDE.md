@@ -1,11 +1,11 @@
 # Terminal Remote Control user guide
 
-Terminal Remote Control (TRC) runs terminal sessions on your Mac and on your Linux and macOS hosts, and shows them
-in one accessible window, on macOS or Windows. The sessions belong to a small daemon, `trcd`, that the app installs for your user
+Terminal Remote Control (TRC) runs terminal sessions on your Mac or Windows PC and on your Linux and macOS hosts, and
+shows them in one accessible window, on macOS or Windows. The sessions belong to a small daemon, `trcd`, that the app installs for your user
 on each computer, so a session keeps running when you quit the app or lose the network.
 
-This guide covers version 0.7, the first release for Windows. It gives the macOS keys; [On Windows](#on-windows)
-has the Windows app's requirements, install and keys. [What's not there yet](#whats-not-there-yet) lists what later
+This guide covers version 0.8, which brings sessions on the Windows PC itself. It gives the macOS keys;
+[On Windows](#on-windows) has the Windows app's requirements, install, keys and This computer. [What's not there yet](#whats-not-there-yet) lists what later
 releases add.
 
 ## Contents
@@ -92,8 +92,9 @@ VO below means the VoiceOver keys: Control-Option, or Caps Lock if you set Voice
 
 ## This computer
 
-On Windows, This computer arrives in version 0.8. On a Mac, This computer, first in the sidebar, is the Mac itself: its sessions run on the Mac, with no SSH, and work like
-any host's, from New session (your login shell) to restore and sharing.
+On a Mac, This computer, first in the sidebar, is the Mac itself: its sessions run on the Mac, with no SSH, and work
+like any host's, from New session (your login shell) to restore and sharing. On Windows, see
+[This computer on Windows](#this-computer-on-windows).
 
 - **Setup.** At first launch, and whenever its daemon is missing, TRC installs the daemon in the TRC home, `~/.trc`,
   and registers it as a LaunchAgent, `~/Library/LaunchAgents/dev.trc.trcd-<8 hexadecimal digits>.plist`, which
@@ -372,6 +373,10 @@ Command-click a web address in the terminal, or a link a program prints (such as
 with the app macOS assigns to it, such as your browser. Shift-Command-O lists the links on the screen, so you can
 open one from the keyboard.
 
+In This computer's sessions, TRC also finds file paths that start from the root, such as `/opt/notes/todo.md`, or
+from a drive on Windows, such as `D:\Projects\notes.txt`, and opens them with the app your system assigns to the file.
+Paths in a host's sessions name files on that host, so TRC leaves them alone.
+
 Programs decide what links say, so TRC first shows the full address and asks. When the link's text differs from
 its address, the dialog says so. Choose "Always open links that start with https://example.com" to trust that
 site: from then on its links open without asking. TRC keeps the trusted prefixes in `accept_urls.json` (see
@@ -380,14 +385,19 @@ TRC never opens `javascript:` or `data:` links.
 
 ### Shell integration
 
-In bash, zsh and fish, TRC marks where each prompt, command and output begins and how each command ended, so you
-can move between commands and hear when one fails. It works without any change to your
+In bash, zsh, fish and PowerShell, TRC marks where each prompt, command and output begins and how each command
+ended, so you can move between commands and hear when one fails. It works without any change to your
 shell's files: when a shell starts, TRC has it read a short script of TRC's first, which then runs your own startup
 files as the shell would (`.bash_profile` or `.bashrc`, `.zshrc`, `config.fish`), on Linux and on Macs, including
 the bash 3.2 that comes with macOS. fish 4 marks its commands itself, so TRC adds nothing there. A shell that
 already marks its commands, as iTerm2's integration makes it, works too.
 
-Other shells, such as `sh`, `dash` or busybox `ash`, get no marks; commands then can't be moved between, and TRC
+PowerShell 7 (`pwsh`), on Windows and on hosts, and Windows PowerShell 5.1 run TRC's script after your profile. TRC
+passes it on the command line rather than as a file, so it runs under every execution policy, Windows' default,
+Restricted, included, and changes none. With PSReadLine, which PowerShell loads by default, TRC also marks where each
+command starts; without it, prompts and results are still marked.
+
+Other shells, such as `sh`, `dash`, busybox `ash`, cmd and the shells of WSL distributions, get no marks; commands then can't be moved between, and TRC
 says why when you try. To start a host's shells without shell integration, turn off that host's switch in
 Settings, under Hosts, Shell integration; the change applies to new sessions, and to each session of a connected
 host the next time its shell starts; a session of a host that isn't connected keeps its setting.
@@ -619,9 +629,9 @@ If the app doesn't open after you download it, see [Install](#install), step 3.
 
 ## On Windows
 
-Version 0.7 brings the app to Windows 11, on x64 and arm64. It reaches the same Linux and macOS hosts through
-Windows' own OpenSSH, and everything above works the same, with Windows keys. Sessions on the Windows PC itself,
-This computer, arrive in version 0.8; until then the sidebar says so where This computer will be.
+Version 0.7 brought the app to Windows 11, on x64 and arm64. It reaches the same Linux and macOS hosts through
+Windows' own OpenSSH, and everything above works the same, with Windows keys. Version 0.8 adds sessions on the
+Windows PC itself: [This computer on Windows](#this-computer-on-windows).
 
 ### Requirements and install on Windows
 
@@ -644,7 +654,31 @@ This computer, arrive in version 0.8; until then the sidebar says so where This 
    shows TRC's notifications only for the installed app, whose Start menu shortcut carries its identity.
 
 To remove the installed app, choose Uninstall for Terminal Remote Control in Settings, Apps, Installed apps. The
-daemons on your hosts stay; Remove daemon, in each host's details, removes them first.
+daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each host's details and in This
+computer's, removes them first.
+
+### This computer on Windows
+
+This computer, first in the sidebar, is the PC itself: its sessions run in Windows' pseudoconsole, with no SSH, and
+work like any host's, from restore to sharing and command navigation.
+
+- **Setup.** At first launch, and whenever its daemon is missing, TRC installs it in the TRC home,
+  `%USERPROFILE%\.trc`, with Microsoft's pseudoconsole beside it, and adds it to your startup apps, so it starts when
+  you sign in. Nothing asks for an administrator. It appears in Settings, Apps, Startup, and in Task Manager's
+  Startup apps; leave it on. When it is off, TRC says so and lists it in Notifications: turn it on there, then choose
+  Restart daemon in This computer's details.
+- **Shells.** New session starts PowerShell 7 when it is installed, otherwise Windows PowerShell. New session with
+  options (Ctrl+Shift+Space) also offers Windows PowerShell, Command Prompt and each of your WSL distributions;
+  Docker Desktop's own distribution is left out. Each shell starts with your own Windows environment, as a new
+  Windows Terminal tab does.
+- **What survives.** Sessions keep running when you quit the app, when it crashes, when Task Manager ends it or its
+  whole process tree, and when the daemon is ended or updated. Signing out of Windows or restarting the PC ends
+  their programs; the daemon starts again when you sign in, and your sessions come back when TRC next connects,
+  below their saved scrollback, each in a new shell, as on any host [after a restart](#after-a-restart).
+- **Stop.** Stop session asks the shell to close, as closing its window does, and ends it after the grace period.
+
+This computer can't be forgotten, and its install location can't be moved. Remove daemon, in its details, ends its
+sessions, removes it from your startup apps and deletes what it wrote; Connect installs it again.
 
 ### Quick start with NVDA, JAWS or Narrator
 
@@ -723,6 +757,21 @@ The TRC home is `%USERPROFILE%\.trc`, with the same files as on a Mac; `TRC_HOME
 leading `~\` means your profile folder. TRC's logs and Chromium's data are in `%APPDATA%\Terminal Remote Control`.
 TRC limits both folders to your account alone and keeps Windows Search from indexing them.
 
+This computer's daemon keeps its binaries, logs, sessions and shell integration scripts in the TRC home as on a host.
+It listens on no network port: the app reaches it through named pipes, `\\.\pipe\trc-<16 hexadecimal digits>-core` and one
+per session, that only your account may open. Its startup entry is a value named `TRC daemon <8 hexadecimal digits>`
+under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Without the app, in PowerShell, this removes
+it all, sessions included:
+
+```powershell
+$run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+(Get-Item $run).Property | Where-Object { $_ -like 'TRC daemon *' } | ForEach-Object { Remove-ItemProperty $run -Name $_ }
+Get-Process trcd, OpenConsole -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -like "$env:USERPROFILE\.trc\versions\*" } | Stop-Process -Force
+'versions', 'sessions', 'run', 'logs', 'shell-integration' |
+    ForEach-Object { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$env:USERPROFILE\.trc\$_" }
+```
+
 ### Troubleshooting on Windows
 
 | What happens                                           | What to do                                                                                                                                    |
@@ -730,9 +779,11 @@ TRC limits both folders to your account alone and keeps Windows Search from inde
 | Windows' OpenSSH Authentication Agent isn't running    | Have an administrator turn it on, as in [Requirements and install on Windows](#requirements-and-install-on-windows), then `ssh-add` your key. |
 | "Windows protected your PC" when you run the installer | Choose More info, then Run anyway; 0.x builds aren't signed.                                                                                  |
 | ssh says your key file is unprotected                  | Windows OpenSSH refuses a key other accounts can read. Give your account alone access to it, from its Properties, Security, Advanced.         |
+| TRC says This computer's daemon won't start at sign-in | Turn TRC's daemon on in Settings, Apps, Startup, then choose Restart daemon in This computer's details.                                       |
+| A session's programs ended when you signed out         | Windows ends them at sign-out. The sessions come back, each in a new shell, when TRC next connects to This computer.                          |
 
 ## What's not there yet
 
-Version 0.8 adds sessions on the Windows PC itself: This computer on Windows, with PowerShell, cmd and WSL shells.
-Later epics add the Linux app and shell integration for PowerShell. [The PRD](docs/PRD.md) has the
+Later releases add the Linux app, and shell integration for the shells of WSL distributions on This computer on
+Windows. [The PRD](docs/PRD.md) has the
 full plan.

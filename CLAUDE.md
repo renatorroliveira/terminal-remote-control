@@ -132,9 +132,22 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   literals, and gate POSIX file-mode assertions off Windows.
 - xterm.js joins selected rows with CRLF on Windows, so selection tests compare
   with the platform line break.
-- On Windows `trcd` builds only its SSH helpers and `private-dir` until US-6.2
-  (D-66, D-68), and `pnpm rust:check` also lints its Unix code for Linux musl
-  (D-62). Gate new daemon modules with `cfg(unix)`.
+- On Windows `trcd` is the full daemon (US-6.2); `pnpm rust:check` still lints
+  its Unix code for Linux musl (D-62) and stages the pinned ConPTY in
+  `TRC_TEST_CONPTY` for `tests/windows.rs`. Gate platform code with
+  `cfg(unix)` or `cfg(windows)`.
+- Windows ends a process tree by parent ID, whatever the job: a long-lived
+  daemon process must start through `core --detach` so its parent has exited
+  (P-108).
+- `sessionsEndAtLogout` means sessions end when the app's last connection
+  closes (systemd without lingering), not at OS sign-out; Windows and macOS
+  cores report false, or the app asks before every local session.
+- ConPTY output differs from a Unix PTY's: the redistributable ends OSC with ST,
+  the inbox one with BEL and spaces as `ESC[nC`, and PSReadLine redraws the
+  typed line per key; Windows tests strip escapes and wait for text only the
+  output holds.
+- Where Windows PowerShell is the default, `detected:powershell` is not listed
+  (the `login` profile is it); tests pick Windows profiles by kind.
 - Start every child process with `windowsHide`, and give the test suites' own
   ssh calls `BatchMode=yes`: a hidden Windows ssh waits forever on its
   invisible console for a passphrase (S9).

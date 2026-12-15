@@ -15,11 +15,12 @@ An accessible desktop terminal manager whose sessions outlive the app, the netwo
 > and keyboard support. Sessions outlive the app, its crashes, network loss and daemon upgrades: the app reconnects
 > by itself, restores every host at launch, and several Macs can share a session. Sessions come back after a reboot
 > with their scrollback, the Mac's own sessions also survive a logout, and each daemon can be inspected, restarted,
-> upgraded and removed from the app. In bash, zsh and fish, with no change to their files, the terminal knows each
-> command: it moves between them, reads their output, and says when one fails or when something happens in another
-> session, and Command-P reaches any session by name. Version 0.7 adds the Windows 11 app, which reaches the same
-> hosts through Windows' OpenSSH with NVDA, JAWS, Narrator, Magnifier and Windows keys; sessions on the Windows PC
-> itself follow in 0.8. 0.x releases are experimental builds, ad-hoc-signed on macOS and unsigned on Windows; 1.0.0
+> upgraded and removed from the app. In bash, zsh, fish and PowerShell, with no change to their files, the terminal
+> knows each command: it moves between them, reads their output, and says when one fails or when something happens in
+> another session, and Command-P reaches any session by name. Version 0.7 adds the Windows 11 app, which reaches the
+> same hosts through Windows' OpenSSH with NVDA, JAWS, Narrator, Magnifier and Windows keys, and 0.8 its sessions on
+> the Windows PC itself, in PowerShell, cmd and WSL, which outlive the app as a host's do. 0.x releases are
+> experimental builds, ad-hoc-signed on macOS and unsigned on Windows; 1.0.0
 > is the first official release. The [E1](docs/plans/epic-01-implementation-plan.md),
 > [E2](docs/plans/epic-02-implementation-plan.md), [E3](docs/plans/epic-03-implementation-plan.md),
 > [E4](docs/plans/epic-04-implementation-plan.md), [E5](docs/plans/epic-05-implementation-plan.md) and
@@ -125,7 +126,8 @@ the app does today.
 - `cargo install --locked cargo-nextest cargo-zigbuild`, Zig 0.17 and minisign (`brew install zig minisign`), then
   `tools/fetch-libghostty.sh` once to download and verify libghostty-vt.
 - On Windows: Git for Windows, whose Git Bash runs `tools/fetch-libghostty.sh`, and Zig and minisign from winget
-  (`winget install zig.zig --version 0.17.1`, `winget install jedisct1.minisign --version 0.12`).
+  (`winget install zig.zig --version 0.17.1`, `winget install jedisct1.minisign --version 0.12`). `pnpm rust:check` and
+  `pnpm build:daemon` download and verify the pinned ConPTY (`tools/fetch-conpty`) the first time.
 - For the Linux test hosts: colima and the docker CLI (`brew install colima docker`), or Docker Desktop with its WSL 2
   engine on Windows.
 - For the accessibility probes: Xcode command-line tools (Swift), and the Accessibility permission for your terminal,
