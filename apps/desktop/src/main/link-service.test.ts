@@ -176,6 +176,27 @@ describe('followLocalLinks: Windows links followed without reaching another comp
         expect(await followLocalLinks('C:\\repo\\docs\\notes.md', device)).toBe('C:\\real\\docs\\notes.md');
     });
 
+    it('takes only a path from a drive or one relative to the link, so an NT path counts as another computer', async () => {
+        const raw = [
+            '\\Device\\Mup\\server\\share',
+            '\\GLOBAL??\\UNC\\server\\share',
+            '\\DosDevices\\UNC\\server\\share',
+            '\\Device\\HarddiskVolume3\\Windows',
+            'C:relative',
+        ];
+        for (const target of raw) {
+            const links = reader({ 'C:\\repo\\docs': target });
+            expect(await followLocalLinks('C:\\repo\\docs\\notes.md', links), target).toBe('remote');
+        }
+        const unreadable: LinkReader = {
+            lstat: async () => ({ isSymbolicLink: () => true }),
+            readlink: async () => {
+                throw new Error('EINVAL');
+            },
+        };
+        expect(await followLocalLinks('C:\\repo\\notes.md', unreadable)).toBe('remote');
+    });
+
     it('gives up on a loop of links', async () => {
         const links = reader({ 'C:\\a': 'C:\\b', 'C:\\b': 'C:\\a' });
         expect(await followLocalLinks('C:\\a\\notes.md', links)).toBe('remote');

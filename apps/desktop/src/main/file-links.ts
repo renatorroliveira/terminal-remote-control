@@ -142,8 +142,10 @@ export async function followLocalLinks(path: string, reader: LinkReader): Promis
 }
 
 /**
- * What the link at `path` names, without a device prefix such as `\\?\` before a drive: 'remote' when that is a
- * share on another computer or a device path, or when the link cannot be read.
+ * What the link at `path` names, without a device prefix such as `\\?\` before a drive, when that is a path from a
+ * drive or relative to the link's folder; anything else is 'remote': a share on another computer, a device or NT path
+ * such as `\Device\Mup\server\share`, which Windows' own calls never write but a link's raw data can hold, or a link
+ * that cannot be read.
  */
 async function localTarget(path: string, reader: LinkReader): Promise<string | 'remote'> {
     const target = await reader.readlink(path).catch(() => undefined);
@@ -151,7 +153,9 @@ async function localTarget(path: string, reader: LinkReader): Promise<string | '
         return 'remote';
     }
     const local = target.replace(/^\\\\[?.]\\(?=[a-z]:)/i, '').replace(/^\\\?\?\\(?=[a-z]:)/i, '');
-    return isUncPath(local) || local.startsWith('\\??\\') ? 'remote' : local;
+    const drivePath = /^[a-z]:[\\/]/i.test(local);
+    const relative = !/^([\\/]|[a-z]:)/i.test(local);
+    return drivePath || relative ? local : 'remote';
 }
 
 /** A Windows path's root, such as `C:\\`, then its names. */

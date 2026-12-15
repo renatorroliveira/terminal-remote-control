@@ -378,7 +378,7 @@ from a drive on Windows, such as `D:\Projects\notes.txt`, and opens them with th
 Paths in a host's sessions name files on that host, so TRC leaves them alone. A file link opens only a folder or a
 document, such as text, a PDF, an image, a video or source code; anything else, such as a program, a script, a web
 page, a shortcut or a type TRC doesn't list, could run if opened, so TRC shows it in its folder instead. On Windows,
-a link whose path leads through a link to another computer does nothing; on a Mac, a folder whose name has an
+a link whose path leads to another computer, through a link or a drive mapped to a share, does nothing; on a Mac, a folder whose name has an
 extension, such as an app, is shown in its folder too.
 
 Programs decide what links say, so TRC first shows the full address and asks. When the link's text differs from
