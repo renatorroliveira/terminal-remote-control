@@ -1,11 +1,11 @@
 # Terminal Remote Control — Tech Stack
 
-| Field        | Value                                                                               |
-| ------------ | ----------------------------------------------------------------------------------- |
-| Status       | Decisions accepted (v1.11). S1–S8, S11–S14 done (§11); S9 and S15 in E6; S10 later. |
-| Owner        | Renato Oliveira                                                                     |
-| Last updated | 2026-11-26                                                                          |
-| Requirements | [PRD.md](PRD.md). It sets the scope: nothing beyond it is built.                    |
+| Field        | Value                                                                |
+| ------------ | -------------------------------------------------------------------- |
+| Status       | Decisions accepted (v1.12). S1–S9 and S11–S15 done (§11); S10 later. |
+| Owner        | Renato Oliveira                                                      |
+| Last updated | 2026-12-14                                                           |
+| Requirements | [PRD.md](PRD.md). It sets the scope: nothing beyond it is built.     |
 
 This document records the technology choices for P0 and why each one was made.
 Versions were checked against the npm registry and crates.io on 2026-11-11.
@@ -720,10 +720,23 @@ outside the install root.
       when the core never comes up.
     - Remove daemon boots the agent out and deletes its plist before deleting
       the install.
-- **Windows (E6).**
-    - Each holder owns its pseudoconsole and starts with
-      `CREATE_BREAKAWAY_FROM_JOB | DETACHED_PROCESS`.
-    - Microsoft's redistributable `conpty.dll` (MIT) ships next to the binary.
+- **Windows (E6, D-70, D-71).**
+    - The core and each holder start with
+      `CREATE_BREAKAWAY_FROM_JOB | DETACHED_PROCESS`; a job that refuses
+      breakaway gets them started inside it, and the log says their sessions
+      end with it (S15).
+    - The bridge starts the core through `trcd.exe core --detach`, which
+      starts it and exits, so no process tree the app is in holds the core:
+      tools that end a tree follow parent IDs, not jobs.
+    - Each holder owns its pseudoconsole: Microsoft's redistributable
+      `conpty.dll` and the `OpenConsole.exe` it runs (MIT, pinned, D-70) ship
+      next to the binary and load only from its folder; without them, Windows'
+      own ConPTY. Stop closes the pseudoconsole, then terminates the session's
+      job object after the grace period.
+    - At sign-in the user's `HKCU\…\Run` value starts the newest installed
+      core; the user sees and switches it in Settings' startup apps.
+    - Upgrades stop an older core by asking it to restart over its pipe, then
+      `TerminateProcess` only while that process still holds the lock.
 
 **Upgrade without session loss (US-2.5, D-46).**
 
@@ -1196,8 +1209,13 @@ probe for bash, zsh, fish and pwsh. The login shell starts as a login shell
 - pwsh: `%ProgramFiles%\PowerShell\7\pwsh.exe`, then PATH.
 - Windows PowerShell: `System32\WindowsPowerShell\v1.0\powershell.exe`.
 - cmd: `%ComSpec%`.
-- WSL distributions: read from `HKCU\…\Lxss` and started with `wsl.exe -d`
-  by absolute path, as Windows Terminal does.
+- WSL distributions: read from `HKCU\…\Lxss`, the default first, and started
+  with `wsl.exe -d <name> --cd ~` by absolute path, as Windows Terminal does;
+  like it, the distributions tools run for themselves (`docker-desktop*`,
+  `rancher-desktop*`) are left out.
+- The default profile is pwsh when installed, else Windows PowerShell.
+- Each shell starts in the environment `CreateEnvironmentBlock` gives the
+  user, never the daemon's, with the variables below.
 - Anything else, such as Git Bash, is a user profile. The app warns when a
   shell path is writable by other users.
 
@@ -1230,7 +1248,11 @@ shell start (create, restart, restore) without editing dotfiles.
   sources their `.zshenv` and adds the hooks at the first prompt.
 - **fish:** `XDG_DATA_DIRS` adds our `vendor_conf.d`; fish 4 marks prompts and
   reports OSC 7 natively, so the script only fills in what fish 3 lacks.
-- **pwsh (E6):** `-NoExit -Command ". '<script>'"`.
+- **PowerShell (E6):** pwsh and Windows PowerShell start with
+  `-NoExit -EncodedCommand <script>`, the script inline, which no execution
+  policy refuses; it wraps the user's `prompt` and PSReadLine's Enter after
+  the user's profile has run (P-102, S15).
+- **cmd and WSL (E6)** get nothing in 0.8.0, and command navigation says why.
 - **Other shells** (sh, ash, dash) get nothing, and command navigation says
   why.
 
@@ -1554,7 +1576,7 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 | S8  | E4   | Done ([S8](spikes/S8.md)): `setsid` + `AbandonProcessGroup`; LaunchAgent registration with `launchctl`; detached core on remote Macs                                                                                                                                                                                        | R4, R5, R7 (macOS)                   |
 | S14 | E5   | Shell-integration injection in bash 3.2 to 5, zsh and fish 3 and 4 on every host OS; marks through snapshots and restore; OS notifications from an ad-hoc-signed app; what makes macOS ask for `trcd`'s access to protected folders                                                                                         | US-5.1, US-5.2, US-5.3               |
 | S9  | E6   | 0.7.0: how Windows OpenSSH starts the helpers, their quoting and console windows, `ssh -G` for `NUL`, the agent's errors; the ATS through UI Automation (selection, caret, `RangeFromPoint`, text events) with Narrator; contrast themes, text size, animation effects, AltGr and the IME; the test hosts on Docker Desktop | R1, R2 (Windows), US-6.1             |
-| S15 | E6   | 0.8.0: a ConPTY holder outside the core's and the app's job objects; per-user auto-start; pipe peer checks; ConPTY repaints with the announcer; PowerShell injection under each execution policy; WSL injection; a Hyper-V test VM                                                                                          | R4, R5, R8 (Windows), US-6.2, US-6.3 |
+| S15 | E6   | [Results](spikes/S15.md). 0.8.0: a ConPTY holder outside the core's and the app's job objects; per-user auto-start; pipe peer checks; ConPTY repaints with the announcer; PowerShell injection under each execution policy; WSL injection; a Hyper-V test VM                                                                | R4, R5, R8 (Windows), US-6.2, US-6.3 |
 | S10 | E7   | Chromium AT detection and Orca on Wayland and X11; re-verify the ATS                                                                                                                                                                                                                                                        | R1, R2, R3 (Linux)                   |
 
 ## 12. Decision log
@@ -1622,7 +1644,7 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 | D-59 | Every text file is LF in the index and in every checkout (`.gitattributes`: `* text=auto eol=lf`); byte-exact captures (`*.vt`, `*.snapshot`, the `docs/spikes/s4` ssh captures, `*.bin`) are `-text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Git for Windows and GitHub's Windows runners default to `core.autocrlf=true`, which would give `bootstrap.sh` CRLF line ends that a remote `sh` rejects, and fail Prettier                                                                                                         | US-1.4 from Windows (E6)                                                                                                                      |
 | D-60 | Package scripts and tools run unchanged under cmd.exe: no POSIX syntax (`VAR=x cmd`, `sh`, `$(...)`) in `package.json`, a `tools/*.ts` script wherever a step differs by OS, Node CLIs started as `process.execPath` with the package's JavaScript entry rather than a `node_modules/.bin` shim, and test builds as `electron-vite build --mode test`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | pnpm runs scripts through cmd.exe on Windows, where `sh` may be missing, and `execFileSync` cannot start the `.cmd` shims that stand in for `.bin` scripts and `pnpm`                                                                                                              | E6                                                                                                                                            |
 | D-61 | Off macOS, `pnpm build:daemon` builds only the Linux daemons, with a warning; releases still build every daemon on `macos-15` (D-54)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `lipo` and `codesign` exist only on macOS                                                                                                                                                                                                                                          | A Windows development build cannot install on macOS hosts (US-4.5)                                                                            |
-| D-62 | Until the Windows daemon exists (US-6.2), the Rust gate on Windows (`tools/rust-check`) lints `trcd` with clippy for `x86_64-unknown-linux-musl`, without linking, and lints and tests every crate natively, `trcd` with only its SSH helpers and `private-dir` from 0.7.0 (D-66, D-68); libghostty-vt builds for `x86_64-windows-msvc` from the same verified source (D-14), as `ghostty-vt-static.lib`                                                                                                                                                                                                                                                                                                                                                                                                       | `trcd` is built on Unix sockets, PTYs and signals; the emulator crates already pass their tests on Windows, where the Windows holder needs them (R4)                                                                                                                               | US-6.2 (E6)                                                                                                                                   |
+| D-62 | **Amended for 0.8.0 (E6 plan P-114):** the musl clippy run stays now that the Windows daemon exists, as the Unix tests need Docker, and `tools/rust-check` stages the pinned ConPTY in `TRC_TEST_CONPTY` for the Windows daemon tests. Until the Windows daemon exists (US-6.2), the Rust gate on Windows (`tools/rust-check`) lints `trcd` with clippy for `x86_64-unknown-linux-musl`, without linking, and lints and tests every crate natively, `trcd` with only its SSH helpers and `private-dir` from 0.7.0 (D-66, D-68); libghostty-vt builds for `x86_64-windows-msvc` from the same verified source (D-14), as `ghostty-vt-static.lib`                                                                                                                                                                | `trcd` is built on Unix sockets, PTYs and signals; the emulator crates already pass their tests on Windows, where the Windows holder needs them (R4)                                                                                                                               | US-6.2 (E6)                                                                                                                                   |
 | D-63 | `pnpm dist` builds for the OS it runs on: on Windows an unsigned x64 zip until the E6 plan picks the installer, the architectures and signing (D-65 does)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | electron-builder targets the host OS without a platform flag, so the macOS release is unchanged                                                                                                                                                                                    | SEC-04 and US-8.3 stay open for Windows                                                                                                       |
 | D-64 | macOS-only package scripts end in `:mac` (`test:ax:mac`, `icons:mac`) and stop with a message on other OSes; unit tests of POSIX-only features (the sh SSH helpers, the `/bin/sh` local transport, file modes) skip or narrow on Windows, naming the E6 story that replaces them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Every default script runs on Windows; the macOS accessibility probe and `iconutil` cannot, and stay local gates on a Mac (owner, 2026-11-20)                                                                                                                                       | A11Y verification on macOS stays a local gate                                                                                                 |
 | D-65 | Windows packages are a per-user NSIS installer (no elevation, `%LOCALAPPDATA%\Programs\TRC`, a Start menu shortcut with the app's AppUserModelID) and a zip, for x64 and arm64, built and checked by `pnpm verify:artifact` in GitHub Actions on `windows-2025` and `windows-11-arm`; unsigned until E8                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Owner's choice (2026-11-21, E6 plan P-87): no administrator rights (SEC-07); NSIS is a format E8's updater can drive; Windows notifications need the shortcut's AppUserModelID; GitHub's arm64 runner tests what no local machine can                                              | SEC-04.1; US-8.3 and US-8.5 in E8                                                                                                             |
@@ -1630,6 +1652,9 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 | D-67 | Windows conventions: strict copy and paste (Ctrl+Shift+C and Ctrl+Insert copy, Ctrl+Shift+V and Shift+Insert paste, Ctrl+C copying a selection only as an opt-in setting); CRLF line breaks in every copy; native File, Edit, View, Terminal and Help menus; default shortcuts with Control+Shift where macOS uses Command, and never Control+Alt, Alt+letter, the Windows key or a screen reader's keys                                                                                                                                                                                                                                                                                                                                                                                                       | Owner's choice for copy and paste (2026-11-21, P-86); Windows Terminal binds its commands to Control+Shift; Control+Alt is AltGr on many layouts and Magnifier's modifier; Alt+letter is the shell's Meta                                                                          | A11Y-04.6, A11Y-05, US-1.12, US-6.1.3 (P-92, P-93)                                                                                            |
 | D-68 | On Windows, the TRC home and the app's log folder get a protected DACL that grants only the user's SID, set by the bundled `trcd.exe` at creation and checked at launch, and are marked not content indexed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | SEC-05 asks for user-only ACLs on Windows; the profile's inherited ACL also grants others, and Windows Search would otherwise index state files and, from 0.8.0, scrollback                                                                                                        | SEC-02, SEC-05 (P-94)                                                                                                                         |
 | D-69 | The test-host tools are TypeScript (`tools/test-hosts/*.ts`) driving colima on macOS and Docker Desktop's WSL 2 engine on Windows from one compose file; the Windows accessibility tree is read by `tools/uia-probe`, a Rust CLI on the `windows` crate's UI Automation bindings, run by `pnpm test:ax:win`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | D-60 puts per-OS steps in TypeScript; Swift's `ax-probe` is macOS-only, and a Rust CLI adds no language to the project                                                                                                                                                             | PRD §11.2 on Windows (P-96, P-97)                                                                                                             |
+| D-70 | The Windows daemon's pseudoconsole is Microsoft's redistributable ConPTY, NuGet `Microsoft.Windows.Console.ConPTY` 1.25.261109001 (MIT): `tools/fetch-conpty` downloads it, checks the package's SHA-256 and each shipped file's, `pnpm build:daemon` puts `conpty.dll` and `OpenConsole.exe` beside each `trcd.exe`, and the daemon's bootstrap checks them again against the hashes pinned in `bootstrap.rs` before installing them; the holder loads them only from its own folder, else uses Windows' own ConPTY                                                                                                                                                                                                                                                                                           | P-99; the inbox ConPTY lags Windows Terminal's by years and differs per Windows build, while the redistributable passes output through more faithfully (S15); a DLL loaded from the binary's folder only cannot be planted on PATH                                                 | US-6.2.2, R8 (E6 plan P-99, S15)                                                                                                              |
+| D-71 | On Windows, `trcd.exe` is a Windows-subsystem program and is its own local bootstrap (`trcd.exe bootstrap`, speaking `bootstrap.sh`'s lines); the core starts at sign-in from the user's `HKCU\…\Run` value, and the bridge starts it through `core --detach` so it has no live parent; IPC is named pipes `\\.\pipe\trc-<hash of the user's SID and the root>-core` and `-holder-<id>`; ServiceManager `windowsRun`                                                                                                                                                                                                                                                                                                                                                                                           | Windows has no `/bin/sh`; a console program started at sign-in opens a window; tools that end a process tree follow parent IDs; P-100's Run value is visible and switchable in Settings                                                                                            | US-6.2.1, US-6.2.5 (E6 plan P-100, P-108 to P-111)                                                                                            |
+| D-72 | `pnpm test:daemon`'s Ubuntu image adds PowerShell 7.6.10 from its release tarball, checked against its pinned SHA-256 for each architecture, so the shell-integration tests cover pwsh on a remote host                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | US-6.3.1 asks for PowerShell integration on remote hosts; the image is test-only and never ships                                                                                                                                                                                   | US-6.3.1 (E6 plan P-114)                                                                                                                      |
 
 ## 13. Versions (verified 2026-11-11)
 
@@ -1657,21 +1682,22 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 
 **Daemon (crates.io and toolchains).**
 
-| Crate or tool                      | Version | Crate or tool                      | Version               |
-| ---------------------------------- | ------- | ---------------------------------- | --------------------- |
-| Rust                               | 1.99.1  | serde / serde_json                 | 1.0.229 / 1.0.154     |
-| Zig (build only)                   | 0.17.1  | ts-rs                              | 12.0.1                |
-| minisign (dev only)                | 0.12    | colima (dev only)                  | 0.10.3                |
-| docker CLI (dev only)              | 29.8.1  | tart (dev only)                    | 2.42.0                |
-| cargo-zigbuild                     | 0.24.1  | sha2                               | 0.11.1                |
-| libghostty-vt                      | 1.0.1   | libc (macOS only)                  | 0.2.191               |
-| lima, `limactl usernet` (dev only) | 2.2.0   | Docker Desktop (dev only, Windows) | 4.61.0, engine 29.2.1 |
-| alacritty_terminal (fallback)      | 0.26.0  | tracing                            | 0.1.44                |
-| tokio                              | 1.54.1  | tracing-subscriber                 | 0.3.23                |
-| tokio-util                         | 0.7.20  | tracing-appender                   | 0.2.5                 |
-| rustix                             | 1.1.6   | thiserror                          | 2.0.21                |
-| windows-sys (E6)                   | 0.61.2  | bindgen (one-off)                  | 0.73.2                |
-| windows (uia-probe, dev only, E6)  | 0.62.2  | cargo-nextest                      | 0.9.151               |
+| Crate or tool                      | Version        | Crate or tool                      | Version               |
+| ---------------------------------- | -------------- | ---------------------------------- | --------------------- |
+| Rust                               | 1.99.1         | serde / serde_json                 | 1.0.229 / 1.0.154     |
+| Zig (build only)                   | 0.17.1         | ts-rs                              | 12.0.1                |
+| minisign (dev only)                | 0.12           | colima (dev only)                  | 0.10.3                |
+| docker CLI (dev only)              | 29.8.1         | tart (dev only)                    | 2.42.0                |
+| cargo-zigbuild                     | 0.24.1         | sha2                               | 0.11.1                |
+| libghostty-vt                      | 1.0.1          | libc (macOS only)                  | 0.2.191               |
+| lima, `limactl usernet` (dev only) | 2.2.0          | Docker Desktop (dev only, Windows) | 4.61.0, engine 29.2.1 |
+| alacritty_terminal (fallback)      | 0.26.0         | tracing                            | 0.1.44                |
+| tokio                              | 1.54.1         | tracing-subscriber                 | 0.3.23                |
+| tokio-util                         | 0.7.20         | tracing-appender                   | 0.2.5                 |
+| rustix                             | 1.1.6          | thiserror                          | 2.0.21                |
+| windows-sys (E6)                   | 0.61.2         | bindgen (one-off)                  | 0.73.2                |
+| windows (uia-probe, dev only, E6)  | 0.62.2         | cargo-nextest                      | 0.9.151               |
+| ConPTY redistributable (E6, D-70)  | 1.25.261109001 | PowerShell (test image only, D-72) | 7.6.10                |
 
 ## 14. Not used, and why
 
