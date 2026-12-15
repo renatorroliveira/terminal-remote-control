@@ -77,7 +77,7 @@ E8's signed build.
 ## 6. Why commands can't be reached (US-5.2.3)
 
 1. In a session whose shell is `sh` (New session with options, Shell: sh), press Option-Command-Up. **Expect:**
-   "Moving between commands needs shell integration, which bash, zsh and fish have and sh doesn't."; typing and
+   "Moving between commands needs shell integration, which bash, zsh, fish and PowerShell have and sh doesn't."; typing and
    every other command still work.
 2. Run `vim`, press Option-Command-Up, then quit vim. **Expect:** "Commands can't be reached while a full-screen
    program runs."; Option-Command-R reads the output of the command before `vim`.

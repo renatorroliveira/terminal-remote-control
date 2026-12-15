@@ -148,6 +148,10 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   output holds.
 - Where Windows PowerShell is the default, `detected:powershell` is not listed
   (the `login` profile is it); tests pick Windows profiles by kind.
+- Windows' pipe namespace is shared by every account: a client must check the
+  server's SID before it sends or reads anything, as `win::pipe::connect` does.
+- The Windows runners' Git Bash has no `unzip`; unpack zips with PowerShell's
+  `Expand-Archive` in CI steps.
 - Start every child process with `windowsHide`, and give the test suites' own
   ssh calls `BatchMode=yes`: a hidden Windows ssh waits forever on its
   invisible console for a passphrase (S9).

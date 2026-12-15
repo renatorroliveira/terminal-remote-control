@@ -2,7 +2,7 @@
 
 | Field        | Value                                                                |
 | ------------ | -------------------------------------------------------------------- |
-| Status       | Decisions accepted (v1.12). S1–S9 and S11–S15 done (§11); S10 later. |
+| Status       | Decisions accepted (v1.13). S1–S9 and S11–S15 done (§11); S10 later. |
 | Owner        | Renato Oliveira                                                      |
 | Last updated | 2026-12-14                                                           |
 | Requirements | [PRD.md](PRD.md). It sets the scope: nothing beyond it is built.     |
@@ -342,7 +342,10 @@ of each terminal. Spike S2 verified it on macOS ([S2](spikes/S2.md)).
   modifier+click. The main process normalizes every target, refuses
   `javascript:`, `vbscript:`, `data:`, `blob:` and the app's scheme, and opens
   the rest with `shell.openExternal` only after a confirmation, unless the
-  target starts with a prefix in `accept_urls.json` in the TRC home.
+  target starts with a prefix in `accept_urls.json` in the TRC home. A
+  `file:` link opens only a plain folder or a file of a listed document
+  type, once its path is resolved; anything else, which opening might run,
+  is shown in its folder with `shell.showItemInFolder` instead (P-113).
 - **Always on.** The ATS and the DOM selection stay active without a screen
   reader, so Speak Selection and Look Up always work. Announcements depend on
   Chromium reporting AT, or on the manual screen-reader setting (A11Y-10).
@@ -820,7 +823,11 @@ matches its own. Clients `lstat` the directory and check its owner and mode.
   only the user's SID. Remote clients are rejected by default.
 - The server checks `GetNamedPipeClientProcessId` and that process's token
   user SID.
-- The bridge, as the client, checks `GetNamedPipeServerProcessId` the same way.
+- Every client checks `GetNamedPipeServerProcessId` the same way as it
+  connects, before it sends or reads anything: the bridge, a bridge stopping
+  an older core, and the core reaching its holders. The pipe namespace is
+  shared by every account, so another one may have taken a name first; that
+  can keep the core from starting, but never reaches the user's sessions.
 
 **No TCP or UDP socket exists anywhere.** CI asserts this on a running daemon
 and on the signed app.
@@ -1213,17 +1220,21 @@ probe for bash, zsh, fish and pwsh. The login shell starts as a login shell
   with `wsl.exe -d <name> --cd ~` by absolute path, as Windows Terminal does;
   like it, the distributions tools run for themselves (`docker-desktop*`,
   `rancher-desktop*`) are left out.
-- The default profile is pwsh when installed, else Windows PowerShell.
+- The default profile is pwsh when installed, else Windows PowerShell. The
+  shells are looked for in the user's environment from
+  `CreateEnvironmentBlock` (`ProgramFiles`, `PATH`), not the core's own.
 - Each shell starts in the environment `CreateEnvironmentBlock` gives the
   user, never the daemon's, with the variables below.
-- Anything else, such as Git Bash, is a user profile. The app warns when a
-  shell path is writable by other users.
+- Anything else, such as Git Bash, is a user profile.
 
 **Environment.**
 
 - The daemon sets `TERM=xterm-256color`, `COLORTERM=truecolor`,
   `TERM_PROGRAM=trc` and `TERM_PROGRAM_VERSION`, plus `HOME`, `USER`,
   `LOGNAME` and `SHELL` from the account.
+- On macOS, also `TMPDIR`, the user's temporary folder from
+  `confstr(_CS_DARWIN_USER_TEMP_DIR)`, as launchd gives every login session;
+  .NET's named locks, and so PowerShell's line editor, need it.
 - Defaults that a login shell's startup files normally replace:
   `PATH=/usr/local/bin:/usr/bin:/bin` and `LANG=C.UTF-8`.
 - Profile and then session overrides apply last; an override can also remove
@@ -1653,10 +1664,10 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 | D-68 | On Windows, the TRC home and the app's log folder get a protected DACL that grants only the user's SID, set by the bundled `trcd.exe` at creation and checked at launch, and are marked not content indexed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | SEC-05 asks for user-only ACLs on Windows; the profile's inherited ACL also grants others, and Windows Search would otherwise index state files and, from 0.8.0, scrollback                                                                                                        | SEC-02, SEC-05 (P-94)                                                                                                                         |
 | D-69 | The test-host tools are TypeScript (`tools/test-hosts/*.ts`) driving colima on macOS and Docker Desktop's WSL 2 engine on Windows from one compose file; the Windows accessibility tree is read by `tools/uia-probe`, a Rust CLI on the `windows` crate's UI Automation bindings, run by `pnpm test:ax:win`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | D-60 puts per-OS steps in TypeScript; Swift's `ax-probe` is macOS-only, and a Rust CLI adds no language to the project                                                                                                                                                             | PRD §11.2 on Windows (P-96, P-97)                                                                                                             |
 | D-70 | The Windows daemon's pseudoconsole is Microsoft's redistributable ConPTY, NuGet `Microsoft.Windows.Console.ConPTY` 1.25.261109001 (MIT): `tools/fetch-conpty` downloads it, checks the package's SHA-256 and each shipped file's, `pnpm build:daemon` puts `conpty.dll` and `OpenConsole.exe` beside each `trcd.exe`, and the daemon's bootstrap checks them again against the hashes pinned in `bootstrap.rs` before installing them; the holder loads them only from its own folder, else uses Windows' own ConPTY                                                                                                                                                                                                                                                                                           | P-99; the inbox ConPTY lags Windows Terminal's by years and differs per Windows build, while the redistributable passes output through more faithfully (S15); a DLL loaded from the binary's folder only cannot be planted on PATH                                                 | US-6.2.2, R8 (E6 plan P-99, S15)                                                                                                              |
-| D-71 | On Windows, `trcd.exe` is a Windows-subsystem program and is its own local bootstrap (`trcd.exe bootstrap`, speaking `bootstrap.sh`'s lines); the core starts at sign-in from the user's `HKCU\…\Run` value, and the bridge starts it through `core --detach` so it has no live parent; IPC is named pipes `\\.\pipe\trc-<hash of the user's SID and the root>-core` and `-holder-<id>`; ServiceManager `windowsRun`                                                                                                                                                                                                                                                                                                                                                                                           | Windows has no `/bin/sh`; a console program started at sign-in opens a window; tools that end a process tree follow parent IDs; P-100's Run value is visible and switchable in Settings                                                                                            | US-6.2.1, US-6.2.5 (E6 plan P-100, P-108 to P-111)                                                                                            |
+| D-71 | On Windows, `trcd.exe` is a Windows-subsystem program and is its own local bootstrap (`trcd.exe bootstrap`, speaking `bootstrap.sh`'s lines); the core starts at sign-in from the user's `HKCU\…\Run` value, and the bridge starts it through `core --detach` so it has no live parent; IPC is named pipes `\\.\pipe\trc-<hash of the user's SID and the root>-core` and `-holder-<id>`; ServiceManager `windowsRun`; a version resource names it "TRC daemon" in the startup apps (P-116)                                                                                                                                                                                                                                                                                                                     | Windows has no `/bin/sh`; a console program started at sign-in opens a window; tools that end a process tree follow parent IDs; P-100's Run value is visible and switchable in Settings                                                                                            | US-6.2.1, US-6.2.5 (E6 plan P-100, P-108 to P-111)                                                                                            |
 | D-72 | `pnpm test:daemon`'s Ubuntu image adds PowerShell 7.6.10 from its release tarball, checked against its pinned SHA-256 for each architecture, so the shell-integration tests cover pwsh on a remote host                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | US-6.3.1 asks for PowerShell integration on remote hosts; the image is test-only and never ships                                                                                                                                                                                   | US-6.3.1 (E6 plan P-114)                                                                                                                      |
 
-## 13. Versions (verified 2026-11-11)
+## 13. Versions (verified 2026-11-11; ConPTY and pwsh pins 2026-12-14)
 
 **App and tooling (npm).**
 

@@ -375,7 +375,9 @@ open one from the keyboard.
 
 In This computer's sessions, TRC also finds file paths that start from the root, such as `/opt/notes/todo.md`, or
 from a drive on Windows, such as `D:\Projects\notes.txt`, and opens them with the app your system assigns to the file.
-Paths in a host's sessions name files on that host, so TRC leaves them alone.
+Paths in a host's sessions name files on that host, so TRC leaves them alone. A file link opens only a folder or a
+document, such as text, a PDF, an image, a video or source code; anything else, such as a program, a script, a
+shortcut or a type TRC doesn't list, could run if opened, so TRC shows it in its folder instead.
 
 Programs decide what links say, so TRC first shows the full address and asks. When the link's text differs from
 its address, the dialog says so. Choose "Always open links that start with https://example.com" to trust that
@@ -664,16 +666,17 @@ work like any host's, from restore to sharing and command navigation.
 
 - **Setup.** At first launch, and whenever its daemon is missing, TRC installs it in the TRC home,
   `%USERPROFILE%\.trc`, with Microsoft's pseudoconsole beside it, and adds it to your startup apps, so it starts when
-  you sign in. Nothing asks for an administrator. It appears in Settings, Apps, Startup, and in Task Manager's
-  Startup apps; leave it on. When it is off, TRC says so and lists it in Notifications: turn it on there, then choose
+  you sign in. Nothing asks for an administrator. It appears as TRC daemon in Settings, Apps, Startup, and in Task
+  Manager's Startup apps; leave it on. When it is off, TRC says so and lists it in Notifications: turn it on there, then choose
   Restart daemon in This computer's details.
 - **Shells.** New session starts PowerShell 7 when it is installed, otherwise Windows PowerShell. New session with
   options (Ctrl+Shift+Space) also offers Windows PowerShell, Command Prompt and each of your WSL distributions;
   Docker Desktop's own distribution is left out. Each shell starts with your own Windows environment, as a new
   Windows Terminal tab does.
 - **What survives.** Sessions keep running when you quit the app, when it crashes, when Task Manager ends it or its
-  whole process tree, and when the daemon is ended or updated. Signing out of Windows or restarting the PC ends
-  their programs; the daemon starts again when you sign in, and your sessions come back when TRC next connects,
+  whole process tree, and when the daemon is updated or ends, as when it crashes. Ending the daemon's own process
+  tree in Task Manager ends its sessions' programs too, which then come back as after a sign-out. Signing out of
+  Windows or restarting the PC ends their programs; the daemon starts again when you sign in, and your sessions come back when TRC next connects,
   below their saved scrollback, each in a new shell, as on any host [after a restart](#after-a-restart).
 - **Stop.** Stop session asks the shell to close, as closing its window does, and ends it after the grace period.
 
@@ -761,15 +764,18 @@ This computer's daemon keeps its binaries, logs, sessions and shell integration 
 It listens on no network port: the app reaches it through named pipes, `\\.\pipe\trc-<16 hexadecimal digits>-core` and one
 per session, that only your account may open. Its startup entry is a value named `TRC daemon <8 hexadecimal digits>`
 under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Without the app, in PowerShell, this removes
-it all, sessions included:
+the daemon, its startup entry and its sessions' files; set `$trc` to your TRC home first if `TRC_HOME` names another folder. A
+program a session started may keep running; end it in Task Manager.
 
 ```powershell
+$trc = "$env:USERPROFILE\.trc"
 $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 (Get-Item $run).Property | Where-Object { $_ -like 'TRC daemon *' } | ForEach-Object { Remove-ItemProperty $run -Name $_ }
-Get-Process trcd, OpenConsole -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like "$env:USERPROFILE\.trc\versions\*" } | Stop-Process -Force
-'versions', 'sessions', 'run', 'logs', 'shell-integration' |
-    ForEach-Object { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$env:USERPROFILE\.trc\$_" }
+$daemon = Get-Process trcd, OpenConsole -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$trc\versions\*" }
+$daemon | Stop-Process -Force
+$daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
+'versions', 'sessions', 'run', 'logs', 'shell-integration', 'install.lock' | ForEach-Object { Join-Path $trc $_ } |
+    Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force }
 ```
 
 ### Troubleshooting on Windows
@@ -779,7 +785,7 @@ Get-Process trcd, OpenConsole -ErrorAction SilentlyContinue |
 | Windows' OpenSSH Authentication Agent isn't running    | Have an administrator turn it on, as in [Requirements and install on Windows](#requirements-and-install-on-windows), then `ssh-add` your key. |
 | "Windows protected your PC" when you run the installer | Choose More info, then Run anyway; 0.x builds aren't signed.                                                                                  |
 | ssh says your key file is unprotected                  | Windows OpenSSH refuses a key other accounts can read. Give your account alone access to it, from its Properties, Security, Advanced.         |
-| TRC says This computer's daemon won't start at sign-in | Turn TRC's daemon on in Settings, Apps, Startup, then choose Restart daemon in This computer's details.                                       |
+| TRC says This computer's daemon won't start at sign-in | Turn TRC daemon on in Settings, Apps, Startup, then choose Restart daemon in This computer's details.                                         |
 | A session's programs ended when you signed out         | Windows ends them at sign-out. The sessions come back, each in a new shell, when TRC next connects to This computer.                          |
 
 ## What's not there yet

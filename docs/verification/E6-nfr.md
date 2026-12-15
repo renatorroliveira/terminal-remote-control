@@ -1,11 +1,11 @@
-# E6 NFR verification and soak, part 1 (ST-83)
+# E6 NFR verification and soak (ST-83, ST-92)
 
 Measured on 2026-11-22 UTC from Windows 11 Pro (build 26300) on a 12th Gen Intel Core i9-12900K with 32 GiB, against
 the Linux test hosts in Docker Desktop 4.61.0's WSL 2 engine (Docker Engine 29.2.1), by `pnpm test:nfr` on the working
 tree that became `a8e0098`
 (its test build and daemon bundle). The app's test build opened unseen, and percentiles are by nearest rank. Apart
-from one type check of about a minute, nothing else of ours ran on the machine during the run. This computer has no
-measurements here: it arrives on Windows in 0.8.0 (P-85).
+from one type check of about a minute, nothing else of ours ran on the machine during the run. This computer is measured
+in [part 2](#part-2-this-computer-on-windows-080-st-92), for 0.8.0.
 
 ## What part 1 measures from Windows
 
@@ -106,3 +106,80 @@ no session lost or restored twice, and reconnects of 171 ms and 241 ms p95.
 | NFR-07 | v0.7.0: app quit (ssh connection closed) on trc-alpine: connect again (ssh and daemon check), p95 of 1000 | 171 ms | ≤ 5,000 ms |
 | NFR-11 | v0.7.0: app crash (ssh process killed) on trc-rocky: sessions lost in 1000 cycles                         | 0      | 0          |
 | NFR-07 | v0.7.0: app crash (ssh process killed) on trc-rocky: connect again (ssh and daemon check), p95 of 1000    | 241 ms | ≤ 5,000 ms |
+
+## Part 2: This computer on Windows (0.8.0, ST-92)
+
+Measured on 2026-12-15 UTC on the same PC, Windows 11 Pro (build 26300), on This computer: the daemon bundle and test
+build of the tree that became `c4ef43f`, with Microsoft's redistributable ConPTY 1.25.261109001 beside `trcd.exe`,
+each run installing in scratch folders, with the Linux test hosts idle in Docker Desktop. `windows-local.nfr.test.ts`
+measures the daemon with Windows' own process data, `ui.spec.ts` the app, and the soaks ran last. Later commits change
+only the status PowerShell's command marks report (P-117), file links and tests, which none of these measure.
+
+- **NFR-09 per session: met by private memory, not by working set (P-115, to confirm).** Ten idle cmd sessions cost
+  5.4 MiB each in private memory, the largest holder's and its `OpenConsole.exe`'s plus the core's growth, but 22.6
+  MiB each in working set, over the PRD's 10 MB: a holder's working set is about 11 MiB and its `OpenConsole.exe`'s
+  as much, most of it the system DLL pages every Windows process maps and shares. Linux and macOS measure RSS, which
+  counts shared libraries too, but there the same sum is 3.8 MiB. **Open:** the owner decides which figure NFR-09
+  holds on Windows. The idle core meets the 30 MB by working set.
+- **NFR-01.** The echo is parsed in the app within the frame, 11.0 ms p99. On the text surface it lands with the
+  next frame Chromium draws, 31.7 ms p99, two 60 Hz frames, as part 1 measured 25.9 ms over SSH.
+- **NFR-05 and NFR-09 use cmd,** the lightest Windows shell; PowerShell's memory is the shell's own, as bash's is on a
+  host.
+- **NFR-06's third target, local sessions listed within 1 s of the window,** is measured here for the first time on
+  any platform: 105 ms at worst of 5, from the window's first interactive field to This computer's session listed as
+  running.
+- **NFR-10 was not measured on Windows.** The holder's scrollback is the same libghostty-vt code on every platform;
+  its bounds are measured on `trc-ubuntu` above.
+- **SEC-08.** A canary typed, printed and set in a local session's environment is in no file of the daemon's logs or
+  run folder.
+
+| ID     | Measurement                                                                                                                              | Value    | Target     |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------- |
+| NFR-09 | This computer (Windows): idle core, no sessions: working set                                                                             | 10.8 MiB | ≤ 30 MB    |
+| NFR-09 | This computer (Windows): idle core: CPU over 10 s                                                                                        | 0.0 %    | ≤ 0.5%     |
+| NFR-09 | This computer (Windows): per session, private memory (largest holder with its OpenConsole, plus the core's growth), 10 idle cmd sessions | 5.4 MiB  | ≤ 10 MB    |
+| NFR-09 | This computer (Windows): per session, working set, shared system pages counted in each process, 10 idle cmd sessions                     | 22.6 MiB | —          |
+| NFR-05 | This computer (Windows): create a cmd session, with up to 100 running, p95                                                               | 31.8 ms  | —          |
+| NFR-05 | This computer (Windows): rename to session event, 100 sessions, p95                                                                      | 0.4 ms   | ≤ 250 ms   |
+| NFR-05 | This computer (Windows): keystroke to echo with 101 sessions, p99                                                                        | 1.3 ms   | ≤ 17.0 ms  |
+| NFR-08 | This computer (Windows): output to its flushed copy on disk, largest of 40 markers over a 1.2 MB flood                                   | 2.1 s    | ≤ 5 s      |
+| SEC-08 | This computer (Windows): daemon log and run files holding a typed, printed or environment canary                                         | 0 files  | 0          |
+| NFR-01 | This computer: keystroke to its echo parsed in the app, p50                                                                              | 2.6 ms   | —          |
+| NFR-01 | This computer: keystroke to its echo parsed in the app, p95                                                                              | 7.4 ms   | —          |
+| NFR-01 | This computer: keystroke to its echo parsed in the app, p99                                                                              | 11.0 ms  | ≤ 16.7 ms  |
+| NFR-01 | This computer: keystroke to its echo on the text surface (next frame), p99                                                               | 31.7 ms  | next frame |
+| NFR-06 | This computer: interactive window to its sessions listed as running, worst of 5                                                          | 105 ms   | ≤ 1,000 ms |
+| NFR-06 | launch to an interactive window (test build, Playwright included), worst of 5                                                            | 917 ms   | ≤ 2,000 ms |
+
+### Soak on This computer (NFR-11)
+
+The daemon-kill soak killed This computer's core with `TerminateProcess` 1,000 times, three PowerShell sessions
+watched, and the app soak quit the app 50 times and crashed it 50 times with a local session open. No session was
+lost or restored twice. They ran on the daemon of `c4ef43f`'s tree, after a first run on the tree before the
+reviews' fixes, which gave the same result (0 lost, 150 ms p95).
+
+- **Daemon upgrade:** not soaked on Windows. 0.8.0 is the first Windows daemon, so there is no older one to upgrade
+  from; `a_newer_bridge_replaces_an_older_core_and_keeps_its_sessions` checks the path with a core made to look older.
+- **Sign-out and restart:** not soaked, as there is no Windows VM (P-103).
+  `brings_sessions_back_when_the_core_starts_after_every_process_ended` checks what a core does once every process
+  has ended, as after either.
+
+| ID     | Measurement                                                                                       | Value  | Target     |
+| ------ | ------------------------------------------------------------------------------------------------- | ------ | ---------- |
+| NFR-11 | daemon kill, This computer on Windows on local: sessions lost in 1000 cycles                      | 0      | 0          |
+| NFR-07 | daemon kill, This computer on Windows on local: connect again (ssh and daemon check), p95 of 1000 | 150 ms | ≤ 5,000 ms |
+| NFR-11 | app launches on This computer: sessions lost in 50 quits and 50 crashes                           | 0      | 0          |
+
+### Open manual checks for 0.8.0
+
+These need a person, the owner's Windows session or another account, which P-103 leaves to manual checks:
+
+1. Sign out of Windows and back in: the core starts from the Run value, and the sessions come back below their saved
+   scrollback when TRC connects.
+2. Restart the PC: the same.
+3. With a second Windows account, made by an administrator: its processes cannot open this account's pipes, and this
+   account's core refuses a pipe it serves.
+4. A session in a WSL distribution, on a computer with one (`TRC_TEST_WSL_DISTRO` runs
+   `runs_a_wsl_distribution_in_its_home_folder`).
+5. PowerShell 7 on Windows as the default profile, with its marks.
+6. Settings, Apps, Startup and Task Manager's Startup apps show the entry as TRC daemon.
