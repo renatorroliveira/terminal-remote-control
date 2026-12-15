@@ -1,17 +1,42 @@
 //! Working directories reported with OSC 7 (`file://host/path`, percent-encoded).
 
-/// Returns the path of an OSC 7 `file://` URL, or `None` for anything else.
+/// Returns the path of an OSC 7 `file://` URL, or `None` for anything else. On Windows a drive path,
+/// `file://host/C:/Accounts/me`, becomes `C:\Accounts\me`.
 pub fn path_from_file_url(url: &str) -> Option<String> {
     let rest = url.strip_prefix("file://")?;
-    let path = &rest[rest.find('/')?..];
-    percent_decode(path)
+    let path = percent_decode(&rest[rest.find('/')?..])?;
+    if cfg!(windows) {
+        return Some(windows_path(&path));
+    }
+    Some(path)
+}
+
+/// A URL path on a drive, `/C:/Accounts/me`, as Windows writes it; any other path as it is.
+fn windows_path(path: &str) -> String {
+    let bytes = path.as_bytes();
+    let on_drive = bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b':';
+    if !on_drive {
+        return path.to_owned();
+    }
+    let rest = path[1..].replace('/', "\\");
+    if rest.len() == 2 { format!("{rest}\\") } else { rest }
 }
 
 /// Whether a folder reported with iTerm2's `RemoteHost` (`user@host`) is on this host: none named, `localhost`, or this
 /// host's name with or without its domain (OQ-6). A folder on another host, after `ssh`, must not become the session's.
+#[cfg(unix)]
 pub fn reported_here(remote_host: Option<&str>) -> bool {
     let nodename = rustix::system::uname().nodename().to_string_lossy().into_owned();
     is_this_host(remote_host, &nodename)
+}
+
+/// Whether a folder reported with iTerm2's `RemoteHost` is on this computer, by its DNS or its NetBIOS name.
+#[cfg(windows)]
+pub fn reported_here(remote_host: Option<&str>) -> bool {
+    remote_host.is_none()
+        || crate::win::account::computer_names()
+            .iter()
+            .any(|name| is_this_host(remote_host, name))
 }
 
 fn is_this_host(remote_host: Option<&str>, nodename: &str) -> bool {
@@ -43,6 +68,13 @@ fn percent_decode(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn turns_a_drive_path_into_a_windows_path() {
+        assert_eq!(windows_path("/C:/Accounts/me/my dir"), r"C:\Accounts\me\my dir");
+        assert_eq!(windows_path("/D:"), r"D:\");
+        assert_eq!(windows_path("/home/me"), "/home/me");
+    }
 
     #[test]
     fn extracts_and_decodes_the_path() {

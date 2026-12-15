@@ -97,7 +97,7 @@ impl Core {
             let _ = tokio::time::timeout_at(deadline, writer).await;
         }
         self.context.store.flush();
-        let _ = std::fs::remove_file(self.context.run.core_socket());
+        let _ = crate::ipc::remove_endpoint(&self.context.run.core_socket());
         tracing::info!("core stopped");
     }
 }

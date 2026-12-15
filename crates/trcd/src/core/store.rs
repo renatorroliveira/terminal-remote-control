@@ -4,9 +4,7 @@
 //! own does the writing and deleting, in the order asked, so the core's event loop never waits for the disk.
 
 use std::collections::BTreeMap;
-use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel, sync_channel};
 use std::thread::JoinHandle;
@@ -18,6 +16,7 @@ use trc_protocol::{SessionId, SessionInfo};
 use crate::holder::protocol::HolderSpec;
 use crate::private_dir::ensure_private_dir;
 use crate::session_id::is_session_id;
+use crate::user::UserId;
 
 /// The file's name in a session's data folder.
 pub const META_FILE: &str = "meta.json";
@@ -60,7 +59,7 @@ impl SessionMeta {
 /// The `meta.json` files under `<root>/sessions`.
 pub struct SessionStore {
     dir: PathBuf,
-    uid: u32,
+    uid: UserId,
     jobs: Option<Sender<Job>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -74,16 +73,16 @@ enum Job {
 
 impl SessionStore {
     /// The store of the sessions folder `dir`, whose folders belong to `uid`, with its writing thread.
-    pub fn new(dir: PathBuf, uid: u32) -> Self {
+    pub fn new(dir: PathBuf, uid: UserId) -> Self {
         Self::retrying_after(dir, uid, RETRY_AFTER)
     }
 
     /// The store, trying a write that failed again after `retry_after`.
-    fn retrying_after(dir: PathBuf, uid: u32, retry_after: Duration) -> Self {
+    fn retrying_after(dir: PathBuf, uid: UserId, retry_after: Duration) -> Self {
         let (jobs, receiver) = channel();
         let mut disk = Disk {
             dir: dir.clone(),
-            uid,
+            uid: crate::user::copy_of(&uid),
             failed: BTreeMap::new(),
             retry_after,
             retry_at: None,
@@ -105,7 +104,7 @@ impl SessionStore {
     /// Creates a session's data folder, private (SEC-05.1), and returns it.
     pub fn prepare(&self, session: &SessionId) -> io::Result<PathBuf> {
         let dir = self.session_dir(session);
-        ensure_private_dir(&dir, self.uid)?;
+        ensure_private_dir(&dir, &self.uid)?;
         Ok(dir)
     }
 
@@ -175,7 +174,7 @@ impl Drop for SessionStore {
 /// a record only when it changes.
 struct Disk {
     dir: PathBuf,
-    uid: u32,
+    uid: UserId,
     failed: BTreeMap<SessionId, SessionMeta>,
     retry_after: Duration,
     /// When the failed records are tried again, however many other jobs arrive meanwhile.
@@ -227,7 +226,7 @@ impl Disk {
     /// Writes a record; one that fails is logged the first time and kept to try again.
     fn write(&mut self, meta: SessionMeta) {
         let session = meta.info.id.clone();
-        match write_record(&self.dir.join(&session.0), self.uid, &meta) {
+        match write_record(&self.dir.join(&session.0), &self.uid, &meta) {
             Ok(()) => {
                 self.failed.remove(&session);
             }
@@ -242,21 +241,16 @@ impl Disk {
     }
 }
 
-fn write_record(dir: &Path, uid: u32, meta: &SessionMeta) -> io::Result<()> {
+fn write_record(dir: &Path, uid: &UserId, meta: &SessionMeta) -> io::Result<()> {
     ensure_private_dir(dir, uid)?;
     let encoded = serde_json::to_vec(meta).map_err(io::Error::other)?;
     let temporary = dir.join(format!("{META_FILE}.new"));
-    let mut file = OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(true)
-        .mode(0o600)
-        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
-        .open(&temporary)?;
+    let mut file = crate::fsx::open_private(&temporary, false, true)?;
     file.write_all(&encoded)?;
     file.sync_all()?;
-    std::fs::rename(&temporary, dir.join(META_FILE))?;
-    File::open(dir)?.sync_all()
+    drop(file);
+    crate::fsx::replace(&temporary, &dir.join(META_FILE))?;
+    crate::fsx::sync_dir(dir)
 }
 
 fn remove_folder(dir: &Path, session: &SessionId) {
@@ -308,9 +302,10 @@ fn read_boot_id() -> Option<String> {
         .map(str::to_owned)
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+/// Windows' boot ID, which every boot counts up and a sign-out keeps.
+#[cfg(windows)]
 fn read_boot_id() -> Option<String> {
-    None
+    crate::win::registry::boot_id().map(|id| id.to_string())
 }
 
 fn read_meta(dir: &Path) -> Option<SessionMeta> {
@@ -415,14 +410,12 @@ pub(crate) fn sample_meta(id: &str, order: u32, state: trc_protocol::SessionStat
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
     use crate::test_support::temp_dir;
 
     fn store(label: &str) -> SessionStore {
         let dir = temp_dir(label);
-        SessionStore::new(dir, rustix::process::geteuid().as_raw())
+        SessionStore::new(dir, crate::user::current().unwrap())
     }
 
     fn sample(id: &str, order: u32) -> SessionMeta {
@@ -439,9 +432,14 @@ mod tests {
         let mut read = store.read_all();
         read.sort_by_key(|meta| meta.info.order);
         assert_eq!(read, vec![a.clone(), b]);
-        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
         let folder = store.session_dir(&a.info.id);
-        assert_eq!((mode(&folder), mode(&folder.join(META_FILE))), (0o700, 0o600));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+            assert_eq!((mode(&folder), mode(&folder.join(META_FILE))), (0o700, 0o600));
+        }
+        crate::private_dir::verify_private_dir(&folder, &crate::user::current().unwrap()).unwrap();
         assert!(!folder.join(format!("{META_FILE}.new")).exists());
     }
 
@@ -478,11 +476,8 @@ mod tests {
     #[test]
     fn writes_a_record_again_once_its_folder_can_be_written() {
         let dir = temp_dir("store-retry");
-        let store = SessionStore::retrying_after(
-            dir.clone(),
-            rustix::process::geteuid().as_raw(),
-            Duration::from_millis(20),
-        );
+        let store =
+            SessionStore::retrying_after(dir.clone(), crate::user::current().unwrap(), Duration::from_millis(20));
         let meta = sample("0123456789abcdef", 0);
         let blocker = dir.join(&meta.info.id.0);
         std::fs::write(&blocker, b"not a folder").unwrap();
@@ -504,11 +499,8 @@ mod tests {
     #[test]
     fn writes_a_failed_record_again_while_other_records_keep_arriving() {
         let dir = temp_dir("store-retry-busy");
-        let store = SessionStore::retrying_after(
-            dir.clone(),
-            rustix::process::geteuid().as_raw(),
-            Duration::from_millis(100),
-        );
+        let store =
+            SessionStore::retrying_after(dir.clone(), crate::user::current().unwrap(), Duration::from_millis(100));
         let failed = sample("0123456789abcdef", 0);
         let blocker = dir.join(&failed.info.id.0);
         std::fs::write(&blocker, b"not a folder").unwrap();
@@ -531,7 +523,11 @@ mod tests {
     #[test]
     fn reads_the_id_of_this_boot_from_the_os() {
         let id = boot_id().unwrap_or_default();
-        assert_eq!(id.len(), 36, "{id:?}");
+        if cfg!(windows) {
+            assert!(id.parse::<u32>().is_ok(), "{id:?}");
+        } else {
+            assert_eq!(id.len(), 36, "{id:?}");
+        }
         assert_eq!(boot_id().as_deref(), Some(id.as_str()));
     }
 

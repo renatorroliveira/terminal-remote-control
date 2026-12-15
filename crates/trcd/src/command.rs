@@ -31,6 +31,8 @@ pub enum Command {
         /// The tokens ssh expanded.
         args: Vec<String>,
     },
+    /// Installs and reaches the daemon on This computer on Windows, as `bootstrap.sh` does over SSH (US-6.2.1).
+    Bootstrap,
     /// Gives a folder a user-only ACL on Windows (D-68).
     PrivateDir {
         /// The folder.
@@ -89,6 +91,7 @@ impl Command {
             Some("known-hosts") => Ok(Self::KnownHosts {
                 args: args[1..].to_vec(),
             }),
+            Some("bootstrap") if args.len() == 1 => Ok(Self::Bootstrap),
             Some("private-dir") => match &args[1..] {
                 [path] => Ok(Self::PrivateDir { path: path.into() }),
                 _ => Err("private-dir needs <folder>".into()),
@@ -178,6 +181,7 @@ mod tests {
             Ok(Command::PrivateDir { path: "C:/x".into() })
         );
         assert_eq!(parse(&["private-dir"]), Err("private-dir needs <folder>".to_owned()));
+        assert_eq!(parse(&["bootstrap"]), Ok(Command::Bootstrap));
     }
 
     #[test]

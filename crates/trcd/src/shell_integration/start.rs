@@ -1,6 +1,8 @@
 //! How a shell starts so that it reads TRC's script before its own startup files (P-73): bash 4 and later in POSIX
 //! mode with `ENV`, which keeps a login shell one; bash 3.2, which ignores `ENV` once interactive, with `--rcfile`;
 //! zsh with `ZDOTDIR`; fish with `XDG_DATA_DIRS`. Each script puts back what it borrowed before the user's files run.
+//! PowerShell, pwsh and Windows PowerShell alike, runs its script after the user's profile, passed inline as an
+//! encoded command, which no execution policy refuses (P-102).
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -41,6 +43,9 @@ pub struct Shell<'a> {
 /// Changes `start` so the shell reads TRC's script first, and says whether it does. A shell started with arguments of
 /// its own is left alone, as they could change how it reads its startup files.
 pub fn integrated(shell: Shell<'_>, start: ShellStart) -> (ShellStart, ShellIntegration) {
+    if matches!(shell.kind, ShellKind::Pwsh | ShellKind::Powershell) && start.args.is_empty() {
+        return (powershell(start), ShellIntegration::Injected);
+    }
     let Some(scripts) = shell.scripts.filter(|_| start.args.is_empty()) else {
         return (start, ShellIntegration::Unsupported);
     };
@@ -146,6 +151,45 @@ fn fish(scripts: &Path, mut start: ShellStart) -> ShellStart {
     with_folder(scripts, start)
 }
 
+/// TRC's PowerShell script, which the holder passes inline rather than as a file (P-102).
+pub const POWERSHELL_SCRIPT: &str = include_str!("../../shell-integration/powershell/trc.ps1");
+
+/// Starts PowerShell with `-NoExit` and TRC's script as an encoded command: it runs after the user's profile, and
+/// Windows PowerShell's default policy, Restricted, refuses only script files (P-102).
+fn powershell(mut start: ShellStart) -> ShellStart {
+    start.args = vec![
+        "-NoExit".into(),
+        "-EncodedCommand".into(),
+        encoded_command(POWERSHELL_SCRIPT),
+    ];
+    start
+}
+
+/// A script as `-EncodedCommand` takes it: UTF-16LE in base64.
+pub fn encoded_command(script: &str) -> String {
+    let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    base64(&bytes)
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let triple = chunk
+            .iter()
+            .enumerate()
+            .fold(0_u32, |acc, (index, byte)| acc | u32::from(*byte) << (16 - 8 * index));
+        for index in 0..4 {
+            if index <= chunk.len() {
+                text.push(char::from(ALPHABET[(triple >> (18 - 6 * index) & 0x3f) as usize]));
+            } else {
+                text.push('=');
+            }
+        }
+    }
+    text
+}
+
 fn with_folder(scripts: &Path, mut start: ShellStart) -> ShellStart {
     start.env.insert(
         "TRC_SHELL_INTEGRATION_DIR".into(),
@@ -159,6 +203,49 @@ fn script(scripts: &Path, name: &str) -> String {
 }
 
 #[cfg(test)]
+mod powershell_tests {
+    use super::*;
+
+    #[test]
+    fn encodes_a_script_as_powershell_reads_it() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        assert_eq!(encoded_command("dir"), "ZABpAHIA");
+    }
+
+    #[test]
+    fn starts_powershell_with_its_script_inline_and_leaves_a_profile_with_arguments_alone() {
+        let shell = |kind| Shell {
+            kind,
+            bash_major: None,
+            scripts: None,
+        };
+        let start = ShellStart {
+            args: vec![],
+            login: false,
+            env: BTreeMap::new(),
+        };
+        for kind in [ShellKind::Pwsh, ShellKind::Powershell] {
+            let (started, state) = integrated(shell(kind), start.clone());
+            assert_eq!(state, ShellIntegration::Injected);
+            assert_eq!(started.args[..2], ["-NoExit", "-EncodedCommand"]);
+            assert_eq!(started.args[2], encoded_command(POWERSHELL_SCRIPT));
+        }
+        let own = ShellStart {
+            args: vec!["-NoProfile".into()],
+            ..start.clone()
+        };
+        assert_eq!(integrated(shell(ShellKind::Pwsh), own).1, ShellIntegration::Unsupported);
+        for kind in [ShellKind::Cmd, ShellKind::Wsl] {
+            assert_eq!(integrated(shell(kind), start.clone()).1, ShellIntegration::Unsupported);
+        }
+    }
+}
+
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

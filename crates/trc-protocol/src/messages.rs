@@ -103,6 +103,9 @@ pub enum ServiceManager {
     Systemd,
     /// A launchd LaunchAgent, which starts the daemon at login and restarts it after a crash (US-4.4.1, US-4.3.2).
     Launchd,
+    /// The user's Run value on Windows, which starts the daemon at sign-in; the app starts it again after a crash
+    /// (US-6.2.1, P-100).
+    WindowsRun,
     /// Nothing: the daemon runs detached, and the app starts it again when it finds it stopped.
     Detached,
     /// A manager this version does not know.

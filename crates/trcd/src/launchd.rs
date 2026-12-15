@@ -176,7 +176,7 @@ pub fn has_gui_session(uid: u32) -> bool {
 pub fn start_agent(binary: &Path, root: &Path, umask: Mode, home: &Path) -> io::Result<()> {
     let uid = rustix::process::geteuid().as_raw();
     let logs = root.join("logs");
-    ensure_private_dir(&logs, uid)?;
+    ensure_private_dir(&logs, &uid)?;
     create_private_log(&logs.join(LOG_FILE))?;
     let spec = AgentSpec {
         label: agent_label(root),

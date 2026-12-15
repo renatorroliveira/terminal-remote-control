@@ -7,8 +7,6 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant as StdInstant};
 
-use tokio::net::unix::OwnedReadHalf;
-use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, Interval, MissedTickBehavior, interval, sleep_until};
@@ -32,7 +30,7 @@ use super::scrollback_writer::Retired;
 use super::stop_plan::{DEFAULT_GRACE, StopSignal, stop_plan};
 use crate::accept_backoff::AcceptBackoff;
 use crate::frame_io::{FrameReader, FrameSender};
-use crate::peer::is_same_user;
+use crate::ipc::{Listener, ReadHalf, Stream, is_same_user};
 use crate::shell_integration::start::{Shell, ShellStart, integrated, probe_bash_major};
 use crate::time::{format_utc, now_millis};
 
@@ -53,7 +51,7 @@ pub struct Holder {
     pty: Option<Pty>,
     output: Option<mpsc::Receiver<Vec<u8>>>,
     exit: Option<oneshot::Receiver<ExitStatus>>,
-    reader: Option<FrameReader<OwnedReadHalf>>,
+    reader: Option<FrameReader<ReadHalf>>,
     sender: Option<FrameSender>,
     writer: Option<JoinHandle<()>>,
     log: OutputLog,
@@ -152,7 +150,7 @@ impl Holder {
 
     /// Serves cores connecting on `listener` until the session is shut down. The scrollback writer finishes before the
     /// core's connection closes, as the core then deletes a closed session's folder.
-    pub async fn run(mut self, listener: UnixListener) {
+    pub async fn run(mut self, mut listener: Listener) {
         let mut ticks = Ticks {
             status: interval(STATUS_INTERVAL),
             save: interval(SAVE_INTERVAL),
@@ -160,7 +158,7 @@ impl Holder {
         ticks.status.set_missed_tick_behavior(MissedTickBehavior::Delay);
         ticks.save.set_missed_tick_behavior(MissedTickBehavior::Delay);
         while !self.finished {
-            self.step(&listener, &mut ticks).await;
+            self.step(&mut listener, &mut ticks).await;
             self.flush_output();
         }
         drop(self.persistence.take());
@@ -171,13 +169,11 @@ impl Holder {
         }
     }
 
-    async fn step(&mut self, listener: &UnixListener, ticks: &mut Ticks) {
+    async fn step(&mut self, listener: &mut Listener, ticks: &mut Ticks) {
         tokio::select! {
             biased;
             frame = next_frame(&mut self.reader) => self.on_frame(frame),
-            accepted = listener.accept(), if self.accepting.ready() => {
-                self.on_accept(accepted.map(|(stream, _)| stream));
-            }
+            accepted = listener.accept(), if self.accepting.ready() => self.on_accept(accepted),
             () = self.accepting.rested() => self.accepting.resume(),
             status = wait_exit(&mut self.exit) => self.on_exit(status),
             () = stop_deadline(&self.stopping) => self.escalate(),
@@ -193,7 +189,7 @@ impl Holder {
         }
     }
 
-    fn on_accept(&mut self, accepted: io::Result<UnixStream>) {
+    fn on_accept(&mut self, accepted: io::Result<Stream>) {
         match accepted {
             Ok(stream) if is_same_user(&stream) => self.connect(stream),
             Ok(_) => {}
@@ -203,7 +199,7 @@ impl Holder {
 
     /// Takes a core's connection and introduces the session; a holder not yet given one reports no state, so the core
     /// never takes its placeholder for the state of the session it is about to start.
-    fn connect(&mut self, stream: UnixStream) {
+    fn connect(&mut self, stream: Stream) {
         let (read, write) = stream.into_split();
         self.attachments.detach(None);
         let (sender, writer) = FrameSender::spawn(write);
@@ -644,7 +640,7 @@ fn integrated_start(spec: &HolderSpec, start: ShellStart) -> (ShellStart, ShellI
     integrated(shell, start)
 }
 
-async fn next_frame(reader: &mut Option<FrameReader<OwnedReadHalf>>) -> io::Result<Option<Frame>> {
+async fn next_frame(reader: &mut Option<FrameReader<ReadHalf>>) -> io::Result<Option<Frame>> {
     match reader {
         Some(reader) => reader.next().await,
         None => std::future::pending().await,

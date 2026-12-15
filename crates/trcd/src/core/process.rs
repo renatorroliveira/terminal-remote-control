@@ -2,14 +2,10 @@
 
 use std::fs::File;
 use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
-use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use rustix::fs::{FlockOperation, Mode};
 use thiserror::Error;
-use tokio::net::UnixListener;
 use trc_protocol::{DaemonDetails, ServiceInfo, ServiceManager};
 
 use super::account::current_account;
@@ -19,11 +15,11 @@ use super::store::{SessionStore, boot_id};
 use crate::command::Supervisor;
 use crate::digest::sha256_file;
 use crate::install::InstallLayout;
+use crate::ipc::{Listener, remove_endpoint};
 use crate::private_dir::ensure_private_dir;
 use crate::run_dir::RunDir;
-use crate::service::{ScopeLauncher, read_host_facts};
-use crate::socket::bind_private;
 use crate::upgrade::lock_contents;
+use crate::user::UserId;
 
 /// How long a starting core waits for the core lock, which a core exiting after Restart daemon holds for moments.
 const LOCK_WAIT: Duration = Duration::from_secs(5);
@@ -47,11 +43,20 @@ impl StartError {
         let Self::Io(error) = self else {
             return false;
         };
-        let short_of_files = [rustix::io::Errno::MFILE, rustix::io::Errno::NFILE]
-            .iter()
-            .any(|errno| error.raw_os_error() == Some(errno.raw_os_error()));
-        short_of_files || TRANSIENT.contains(&error.kind())
+        short_of_files(error) || TRANSIENT.contains(&error.kind())
     }
+}
+
+#[cfg(unix)]
+fn short_of_files(error: &io::Error) -> bool {
+    [rustix::io::Errno::MFILE, rustix::io::Errno::NFILE]
+        .iter()
+        .any(|errno| error.raw_os_error() == Some(errno.raw_os_error()))
+}
+
+#[cfg(windows)]
+fn short_of_files(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(windows_sys::Win32::Foundation::ERROR_TOO_MANY_OPEN_FILES as i32)
 }
 
 /// The kinds of OS errors that pass by themselves, a network home that is not up yet at login among them.
@@ -71,34 +76,29 @@ const TRANSIENT: [io::ErrorKind; 11] = [
 
 /// Runs the core in the foreground until an app asks it to end or SIGTERM ends it, and says which. Under systemd,
 /// holders start in their own transient scopes, outside the unit's control group (US-2.5.2); under launchd they
-/// already run in sessions of their own (D-50).
+/// already run in sessions of their own (D-50); on Windows each starts outside the core's job (P-99).
 ///
-/// The core creates its files with umask 077; holders get back the umask the core inherited.
+/// On Unix the core creates its files with umask 077, and holders get back the umask the core inherited.
 pub fn run(layout: &InstallLayout, supervisor: Supervisor) -> Result<Ending, StartError> {
-    let uid = rustix::process::geteuid().as_raw();
-    let login_umask = rustix::process::umask(Mode::from_raw_mode(0o077));
-    let run = RunDir::for_root(&layout.root, uid);
+    let uid = crate::user::current()?;
+    #[cfg(unix)]
+    let login_umask = rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
+    let run = RunDir::for_root(&layout.root, &uid);
     let sessions_dir = layout.root.join("sessions");
-    ensure_private_dir(&layout.logs_dir(), uid)?;
+    ensure_private_dir(&layout.logs_dir(), &uid)?;
+    #[cfg(unix)]
     if supervisor == Supervisor::Launchd {
         crate::launchd::trim_log(&layout.logs_dir());
     }
-    for dir in [run.dir.clone(), run.holders(), sessions_dir.clone()] {
-        ensure_private_dir(&dir, uid)?;
+    for dir in run.private_dirs().into_iter().chain([sessions_dir.clone()]) {
+        ensure_private_dir(&dir, &uid)?;
     }
     let binary_sha256 = sha256_file(&layout.binary)?;
     let _lock = lock_single_instance(&run.core_lock(), &binary_sha256)?;
     crate::logging::init(&layout.logs_dir())?;
-    remove_stale(&run.core_socket())?;
-    let listener = bind_private(&run.core_socket())?;
-    listener.set_nonblocking(true)?;
+    remove_endpoint(&run.core_socket())?;
     let account = current_account();
-    let facts = read_host_facts(&account.user, uid);
-    let scope = if supervisor == Supervisor::Systemd {
-        ScopeLauncher::find()
-    } else {
-        None
-    };
+    let host = HostService::read(&account.user, &uid, &layout.root, supervisor);
     let details = DaemonDetails {
         home: account.home.clone(),
         install_root: layout.root.to_string_lossy().into_owned(),
@@ -111,47 +111,111 @@ pub fn run(layout: &InstallLayout, supervisor: Supervisor) -> Result<Ending, Sta
         binary_sha256,
         run,
         account,
+        #[cfg(unix)]
         holder_umask: login_umask,
-        service: ServiceInfo {
-            manager: service_manager(supervisor, scope.is_some()),
-            sessions_end_at_logout: facts.sessions_end_at_logout(),
-        },
-        scope,
+        service: host.info,
+        #[cfg(unix)]
+        scope: host.scope,
         details,
-        store: SessionStore::new(sessions_dir, uid),
+        store: SessionStore::new(sessions_dir, crate::user::copy_of(&uid)),
         boot_id: boot_id(),
-        integration_dir: shell_integration_dir(&layout.root, uid),
+        integration_dir: shell_integration_dir(&layout.root, &uid),
     };
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
-        systemd = context.scope.is_some(),
+        manager = ?context.service.manager,
         sessions_end_at_logout = context.service.sessions_end_at_logout,
         "core started"
     );
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     runtime.block_on(async {
+        let listener = Listener::bind(&context.run.core_socket())?;
         let mut core = Core::new(context);
         core.adopt().await;
-        Ok(core.serve(UnixListener::from_std(listener)?).await)
+        Ok(core.serve(listener).await)
     })
+}
+
+/// How the core runs on this host, as Welcome reports it, and on Linux how holders leave the core's unit.
+struct HostService {
+    info: ServiceInfo,
+    #[cfg(unix)]
+    scope: Option<crate::service::ScopeLauncher>,
+}
+
+impl HostService {
+    #[cfg(unix)]
+    fn read(user: &str, uid: &UserId, _root: &Path, supervisor: Supervisor) -> Self {
+        let facts = crate::service::read_host_facts(user, *uid);
+        let scope = if supervisor == Supervisor::Systemd {
+            crate::service::ScopeLauncher::find()
+        } else {
+            None
+        };
+        Self {
+            info: ServiceInfo {
+                manager: service_manager(supervisor, scope.is_some()),
+                sessions_end_at_logout: facts.sessions_end_at_logout(),
+            },
+            scope,
+        }
+    }
+
+    /// The core says whether the Run value will start it at the next sign-in, which the user can switch off (P-100).
+    /// Sessions do not end when the app's last connection closes, which is all `sessions_end_at_logout` says
+    /// (US-2.4.4): Windows ends them only at sign-out, as macOS does, and the core restores them at the next sign-in
+    /// (US-6.2.3).
+    #[cfg(windows)]
+    fn read(_user: &str, _uid: &UserId, root: &Path, _supervisor: Supervisor) -> Self {
+        let manager = if crate::autostart::starts_at_sign_in(root) {
+            ServiceManager::WindowsRun
+        } else {
+            ServiceManager::Detached
+        };
+        Self {
+            info: ServiceInfo {
+                manager,
+                sessions_end_at_logout: false,
+            },
+        }
+    }
 }
 
 /// `trcd core --detach`: starts a foreground core in a new session and returns at once, so the core is neither a
 /// child of the caller nor a session leader (P-17).
+#[cfg(unix)]
 pub fn launch_detached(layout: &InstallLayout) -> io::Result<()> {
     rustix::process::setsid()?;
     std::process::Command::new(&layout.binary)
         .arg("core")
         .current_dir("/")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
         .spawn()
         .map(drop)
 }
 
+/// `trcd.exe core --detach`: starts a core detached and returns once it runs, so the core's parent is a process that
+/// has ended. Tools that end a process tree, Task Manager's End process tree and `taskkill /T`, follow parent IDs,
+/// and would otherwise reach the core, every holder and every shell from the app that started the bridge (US-6.2.1,
+/// US-2.5). The environment and working folder are this process's, which the bridge set.
+#[cfg(windows)]
+pub fn launch_detached(layout: &InstallLayout) -> io::Result<()> {
+    use crate::win::process::{exit_code, spawn_detached};
+
+    let folder = std::env::current_dir()?;
+    let core = spawn_detached(&layout.binary, &[std::ffi::OsStr::new("core")], None, &folder)?;
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    match exit_code(&core.process) {
+        Some(code) if code != 0 => Err(io::Error::other(format!("the core did not start (exit code {code})"))),
+        _ => Ok(()),
+    }
+}
+
 /// What runs the core, as Welcome says: systemd only when holders can start in their own scopes, as a core whose
 /// holders would die with its unit serves no better than a detached one.
+#[cfg(unix)]
 fn service_manager(supervisor: Supervisor, scopes: bool) -> ServiceManager {
     match supervisor {
         Supervisor::Systemd if scopes => ServiceManager::Systemd,
@@ -163,39 +227,26 @@ fn service_manager(supervisor: Supervisor, scopes: bool) -> ServiceManager {
 /// Takes the one-core-per-user lock and records the PID, version and checksum in it, so a newer bridge can tell
 /// whether to replace this core (D-46). Waits a moment for a core that is exiting after Restart daemon to let go.
 fn lock_single_instance(path: &Path, sha256: &str) -> Result<File, StartError> {
-    let mut file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(0o600)
-        .open(path)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
     let started = Instant::now();
-    loop {
-        match rustix::fs::flock(&file, FlockOperation::NonBlockingLockExclusive) {
-            Ok(()) => break,
-            Err(rustix::io::Errno::WOULDBLOCK) if started.elapsed() < LOCK_WAIT => {
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            Err(rustix::io::Errno::WOULDBLOCK) => return Err(StartError::AlreadyRunning),
-            Err(error) => return Err(io::Error::from(error).into()),
+    while !crate::lock::try_lock_exclusive(&file)? {
+        if started.elapsed() >= LOCK_WAIT {
+            return Err(StartError::AlreadyRunning);
         }
+        std::thread::sleep(Duration::from_millis(50));
     }
     file.set_len(0)?;
     file.write_all(lock_contents(std::process::id(), env!("CARGO_PKG_VERSION"), sha256).as_bytes())?;
     Ok(file)
 }
 
-fn remove_stale(socket: &Path) -> io::Result<()> {
-    match std::fs::remove_file(socket) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
-    }
-}
-
 /// Writes the shell-integration scripts into the install root; a failure is logged, and shells then start without
 /// integration (US-5.1) rather than the core failing to start.
-fn shell_integration_dir(root: &std::path::Path, uid: u32) -> Option<String> {
+fn shell_integration_dir(root: &Path, uid: &UserId) -> Option<String> {
     match crate::shell_integration::install::install(root, uid) {
         Ok(folder) => Some(folder.to_string_lossy().into_owned()),
         Err(error) => {
@@ -213,7 +264,10 @@ mod tests {
     fn retries_a_start_only_when_the_os_ran_short_of_something() {
         let io = |error: io::Error| StartError::Io(error);
         assert!(io(io::Error::from(io::ErrorKind::StorageFull)).may_pass());
+        #[cfg(unix)]
         assert!(io(io::Error::from_raw_os_error(rustix::io::Errno::MFILE.raw_os_error())).may_pass());
+        #[cfg(windows)]
+        assert!(io(io::Error::from_raw_os_error(4)).may_pass());
         assert!(!io(io::Error::other("the run folder must be 700")).may_pass());
         assert!(!io(io::Error::from(io::ErrorKind::PermissionDenied)).may_pass());
         assert!(!io(io::Error::from(io::ErrorKind::NotADirectory)).may_pass());
@@ -222,6 +276,7 @@ mod tests {
         assert!(!StartError::AlreadyRunning.may_pass());
     }
 
+    #[cfg(unix)]
     #[test]
     fn names_the_manager_that_runs_the_core() {
         assert_eq!(service_manager(Supervisor::Systemd, true), ServiceManager::Systemd);

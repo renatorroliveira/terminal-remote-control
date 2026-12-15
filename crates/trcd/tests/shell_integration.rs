@@ -1,5 +1,5 @@
-//! Shell integration through the core the way the app drives it (US-5.1, P-73): every bash, zsh and fish the host
-//! offers starts with TRC's script, marks its prompts and commands with OSC 133, ends a command with its status, and
+//! Shell integration through the core the way the app drives it (US-5.1, P-73): every bash, zsh, fish and PowerShell
+//! (US-6.3.1, P-102) the host offers starts with TRC's script, marks its prompts and commands with OSC 133, ends a command with its status, and
 //! says so in its session; turned off, the same shell marks nothing.
 #![cfg(unix)]
 
@@ -31,7 +31,12 @@ fn integrated_shells(profiles: Vec<ShellProfile>) -> Vec<ShellProfile> {
     let mut seen = Vec::new();
     profiles
         .into_iter()
-        .filter(|profile| matches!(profile.kind, ShellKind::Bash | ShellKind::Zsh | ShellKind::Fish))
+        .filter(|profile| {
+            matches!(
+                profile.kind,
+                ShellKind::Bash | ShellKind::Zsh | ShellKind::Fish | ShellKind::Pwsh
+            )
+        })
         .filter(|profile| {
             let new = !seen.contains(&profile.kind);
             seen.push(profile.kind);
@@ -98,7 +103,13 @@ async fn marks_every_prompt_and_command_of_each_shell_it_integrates_us_5_1() {
     let core = installed.start_core();
     let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
     let shells = integrated_shells(profiles(&mut client).await);
-    assert!(!shells.is_empty(), "no bash, zsh or fish on this host");
+    assert!(!shells.is_empty(), "no bash, zsh, fish or pwsh on this host");
+    if std::env::var_os("TRC_TEST_EXPECT_PWSH").is_some() {
+        assert!(
+            shells.iter().any(|profile| profile.kind == ShellKind::Pwsh),
+            "no pwsh among {shells:?}"
+        );
+    }
     for (index, profile) in shells.iter().enumerate() {
         let base = 10 + 10 * u32::try_from(index).unwrap();
         let session = create(&mut client, base, profile, None).await;

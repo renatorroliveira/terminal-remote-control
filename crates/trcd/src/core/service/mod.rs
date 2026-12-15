@@ -14,10 +14,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::PathBuf;
 
-use rustix::fs::Mode;
-use tokio::net::unix::OwnedReadHalf;
-use tokio::net::{UnixListener, UnixStream};
-use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::mpsc;
 use trc_protocol::frame::{self, Frame, FrameKind};
 use trc_protocol::{
@@ -34,9 +30,8 @@ use crate::accept_backoff::AcceptBackoff;
 use crate::frame_io::{FrameReader, FrameSender};
 use crate::holder::environment::Account;
 use crate::holder::protocol::{HOLDER_PROTOCOL, HolderCommand, HolderRestore, HolderSpec};
-use crate::peer::is_same_user;
+use crate::ipc::{Listener, ReadHalf, Stream, is_same_user};
 use crate::run_dir::RunDir;
-use crate::service::ScopeLauncher;
 
 /// How many events may wait for the loop before readers pause.
 const EVENT_QUEUE: usize = 256;
@@ -63,11 +58,13 @@ pub struct CoreContext {
     /// The account sessions run as.
     pub account: Account,
     /// The umask the core inherited, which holders and their shells get back.
-    pub holder_umask: Mode,
+    #[cfg(unix)]
+    pub holder_umask: rustix::fs::Mode,
     /// How the core runs, reported in `welcome` (US-2.4).
     pub service: ServiceInfo,
     /// How holders start in their own scopes when the core runs under systemd.
-    pub scope: Option<ScopeLauncher>,
+    #[cfg(unix)]
+    pub scope: Option<crate::service::ScopeLauncher>,
     /// Where the daemon keeps its files and since when it runs, reported in `welcome` (US-3.3.1).
     pub details: DaemonDetails,
     /// Every session's data folder and record, under `<root>/sessions` (TECH_STACK §5.5).
@@ -156,7 +153,7 @@ impl HolderLink {
 enum CoreEvent {
     ClientFrame(ClientId, Frame),
     ClientClosed(ClientId),
-    HolderConnected(SessionId, UnixStream),
+    HolderConnected(SessionId, Stream),
     HolderFailed(SessionId, String),
     HolderFrame(SessionId, Frame),
     HolderClosed(SessionId),
@@ -219,17 +216,15 @@ impl Core {
     /// Serves app connections on `listener` until an app asks the core to restart or the daemon to be removed, or
     /// the core gets SIGTERM, then delivers what it queued for each app and to disk and returns why it ended, leaving
     /// every holder running (US-3.3.2).
-    pub async fn serve(mut self, listener: UnixListener) -> Ending {
-        let mut terminate = signal(SignalKind::terminate()).ok();
+    pub async fn serve(mut self, mut listener: Listener) -> Ending {
+        let mut terminate = termination();
         let mut ending = Ending::Asked;
         while !self.exiting {
             tokio::select! {
-                accepted = listener.accept(), if self.accepting.ready() => {
-                    self.on_accept(accepted.map(|(stream, _)| stream));
-                }
+                accepted = listener.accept(), if self.accepting.ready() => self.on_accept(accepted),
                 () = self.accepting.rested() => self.accepting.resume(),
                 Some(event) = self.events.recv() => self.on_event(event),
-                () = terminated(terminate.as_mut()) => {
+                () = terminated(&mut terminate) => {
                     tracing::info!("the core got SIGTERM; it ends, and its sessions keep running");
                     self.exiting = true;
                     ending = Ending::Terminated;
@@ -241,7 +236,7 @@ impl Core {
         ending
     }
 
-    fn on_accept(&mut self, accepted: io::Result<UnixStream>) {
+    fn on_accept(&mut self, accepted: io::Result<Stream>) {
         let Ok(stream) = accepted else {
             self.accepting.failed();
             return;
@@ -312,7 +307,7 @@ impl Core {
         info
     }
 
-    fn spawn_client_reader(&self, client: ClientId, mut reader: FrameReader<OwnedReadHalf>) {
+    fn spawn_client_reader(&self, client: ClientId, mut reader: FrameReader<ReadHalf>) {
         let events = self.events_tx.clone();
         tokio::spawn(async move {
             while let Ok(Some(frame)) = reader.next().await {
@@ -324,7 +319,7 @@ impl Core {
         });
     }
 
-    fn spawn_holder_reader(&self, session: SessionId, mut reader: FrameReader<OwnedReadHalf>) {
+    fn spawn_holder_reader(&self, session: SessionId, mut reader: FrameReader<ReadHalf>) {
         let events = self.events_tx.clone();
         tokio::spawn(async move {
             while let Ok(Some(frame)) = reader.next().await {
@@ -358,11 +353,16 @@ impl Core {
         self.holders.insert(session.clone(), link);
         let socket = self.context.run.holder_socket(&session);
         let binary = self.context.binary.clone();
-        let umask = self.context.holder_umask;
-        let scope = self.context.scope.clone();
+        #[cfg(unix)]
+        let how = super::launch::HolderStart {
+            umask: self.context.holder_umask,
+            scope: self.context.scope.clone(),
+        };
+        #[cfg(windows)]
+        let how = super::launch::HolderStart;
         let events = self.events_tx.clone();
         tokio::spawn(async move {
-            let event = match launch_holder(&binary, &socket, umask, scope.as_ref()).await {
+            let event = match launch_holder(&binary, &socket, &how).await {
                 Ok(stream) => CoreEvent::HolderConnected(session, stream),
                 Err(error) => CoreEvent::HolderFailed(session, error.to_string()),
             };
@@ -418,14 +418,38 @@ impl Core {
     }
 }
 
+/// What tells the core to end: SIGTERM on Unix. Windows has no such signal for a process with no console or window;
+/// a newer bridge asks the core to restart over its pipe instead (P-101).
+#[cfg(unix)]
+type Termination = Option<tokio::signal::unix::Signal>;
+#[cfg(windows)]
+struct Termination;
+
+#[cfg(unix)]
+fn termination() -> Termination {
+    tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok()
+}
+
+#[cfg(windows)]
+fn termination() -> Termination {
+    Termination
+}
+
 /// Resolves when SIGTERM arrives, or never when the core could not listen for it.
-async fn terminated(terminate: Option<&mut Signal>) {
+#[cfg(unix)]
+async fn terminated(terminate: &mut Termination) {
     match terminate {
         Some(terminate) => {
             terminate.recv().await;
         }
         None => std::future::pending().await,
     }
+}
+
+/// Never resolves: see [`Termination`].
+#[cfg(windows)]
+async fn terminated(_terminate: &mut Termination) {
+    std::future::pending::<()>().await;
 }
 
 fn control_frame(message: &impl serde::Serialize) -> Option<Vec<u8>> {

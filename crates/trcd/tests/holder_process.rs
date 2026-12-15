@@ -17,7 +17,7 @@ use trc_protocol::frame::{self, FrameKind};
 use trc_protocol::{Integration, ProfileOrigin, ShellKind, ShellProfile, TerminalSize};
 use trcd::frame_io::{FrameReader, FrameSender};
 use trcd::holder::protocol::{HolderCommand, HolderEvent, HolderSpec};
-use trcd::socket::connect_with_retry;
+use trcd::ipc::connect_with_retry;
 
 const WAIT: Duration = support::WAIT;
 

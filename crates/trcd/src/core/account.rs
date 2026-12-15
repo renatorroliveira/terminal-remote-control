@@ -1,11 +1,13 @@
 //! The account sessions run as: home directory, user name and login shell (TECH_STACK §8).
 //!
 //! sshd sets `HOME`, `USER` and `SHELL`; the passwd entry from `getent` fills gaps, because a static musl binary
-//! cannot see NSS users such as LDAP.
+//! cannot see NSS users such as LDAP. On Windows the user's name and profile folder come from Windows, and the shell
+//! is the default profile's.
 
 use crate::holder::environment::Account;
 
 /// The fields of a passwd entry the daemon uses.
+#[cfg(unix)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasswdEntry {
     /// The user name.
@@ -17,6 +19,7 @@ pub struct PasswdEntry {
 }
 
 /// Parses one `name:password:uid:gid:gecos:home:shell` line.
+#[cfg(unix)]
 pub fn parse_passwd_line(line: &str) -> Option<PasswdEntry> {
     let fields: Vec<&str> = line.trim_end().split(':').collect();
     let [name, _, _, _, _, home, shell] = fields.as_slice() else {
@@ -30,6 +33,7 @@ pub fn parse_passwd_line(line: &str) -> Option<PasswdEntry> {
 }
 
 /// Resolves the account from environment variables, asking `passwd` only for what they lack.
+#[cfg(unix)]
 pub fn resolve_account(env: impl Fn(&str) -> Option<String>, passwd: impl FnOnce() -> Option<PasswdEntry>) -> Account {
     let home = env("HOME").filter(|value| is_absolute(value));
     let user = env("USER").or_else(|| env("LOGNAME")).filter(|value| !value.is_empty());
@@ -54,16 +58,35 @@ pub fn resolve_account(env: impl Fn(&str) -> Option<String>, passwd: impl FnOnce
 }
 
 /// The account of the running process.
+#[cfg(unix)]
 pub fn current_account() -> Account {
     resolve_account(|name| std::env::var(name).ok(), passwd_entry)
 }
 
+/// The account of the running process on Windows: its user name and profile folder, from Windows itself, and the
+/// default shell, pwsh when installed and Windows PowerShell otherwise (P-101).
+#[cfg(windows)]
+pub fn current_account() -> Account {
+    let home = crate::win::account::profile_folder()
+        .or_else(|| std::env::var("USERPROFILE").ok())
+        .unwrap_or_else(|| r"C:\".into());
+    let user = crate::win::account::user_name()
+        .or_else(|| std::env::var("USERNAME").ok())
+        .unwrap_or_default();
+    Account {
+        home,
+        user,
+        shell: super::profiles::default_shell(),
+    }
+}
+
+#[cfg(unix)]
 fn is_absolute(path: &str) -> bool {
     path.starts_with('/')
 }
 
 /// The passwd entry of the running user, from `getent`, which sees NSS users a static binary cannot.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn passwd_entry() -> Option<PasswdEntry> {
     let uid = rustix::process::geteuid().as_raw().to_string();
     let output = std::process::Command::new("getent")
@@ -109,7 +132,7 @@ fn passwd_entry() -> Option<PasswdEntry> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::collections::BTreeMap;
 

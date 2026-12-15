@@ -21,6 +21,7 @@ pub const DEFAULT_LANG: &str = "C.UTF-8";
 
 /// Builds the environment: fixed terminal variables, the account variables, then the profile's overrides and the
 /// session's overrides in that order. A `None` override removes the variable.
+#[cfg(unix)]
 pub fn session_environment(
     account: &Account,
     version: &str,
@@ -50,7 +51,86 @@ pub fn session_environment(
     env
 }
 
-#[cfg(test)]
+/// Builds the environment on Windows: the one Windows gives the user's new programs, from their token, the terminal
+/// variables, then the profile's overrides and the session's in that order. Names are matched without regard to case,
+/// as Windows matches them; a `None` override removes the variable.
+#[cfg(windows)]
+pub fn session_environment(
+    _account: &Account,
+    version: &str,
+    overrides: &[&BTreeMap<String, Option<String>>],
+) -> BTreeMap<String, String> {
+    let base = crate::win::account::user_environment().unwrap_or_default();
+    windows_environment(base, version, overrides)
+}
+
+/// [`session_environment`] over the user's environment `base`.
+#[cfg(windows)]
+pub fn windows_environment(
+    base: Vec<(String, String)>,
+    version: &str,
+    overrides: &[&BTreeMap<String, Option<String>>],
+) -> BTreeMap<String, String> {
+    let mut env = base;
+    let fixed = [
+        ("TERM", "xterm-256color"),
+        ("COLORTERM", "truecolor"),
+        ("TERM_PROGRAM", "trc"),
+        ("TERM_PROGRAM_VERSION", version),
+    ];
+    for (name, value) in fixed {
+        set_variable(&mut env, name, Some(value));
+    }
+    for (name, value) in overrides.iter().flat_map(|layer| layer.iter()) {
+        set_variable(&mut env, name, value.as_deref());
+    }
+    env.into_iter().collect()
+}
+
+#[cfg(windows)]
+fn set_variable(env: &mut Vec<(String, String)>, name: &str, value: Option<&str>) {
+    env.retain(|(existing, _)| !existing.eq_ignore_ascii_case(name));
+    if let Some(value) = value {
+        env.push((name.to_owned(), value.to_owned()));
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    #[test]
+    fn starts_from_the_users_environment_and_matches_names_without_case() {
+        let base = vec![
+            ("Path".to_owned(), r"C:\Windows".to_owned()),
+            ("USERPROFILE".to_owned(), r"C:\Users\t".to_owned()),
+            ("TERM".to_owned(), "dumb".to_owned()),
+        ];
+        let profile = BTreeMap::from([
+            ("PATH".into(), Some(r"C:\tools".into())),
+            ("EDITOR".into(), Some("vim".into())),
+        ]);
+        let session = BTreeMap::from([("editor".into(), None)]);
+        let env = windows_environment(base, "0.8.0", &[&profile, &session]);
+        let pairs: Vec<(&str, &str)> = env
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
+        assert_eq!(
+            pairs,
+            [
+                ("COLORTERM", "truecolor"),
+                ("PATH", r"C:\tools"),
+                ("TERM", "xterm-256color"),
+                ("TERM_PROGRAM", "trc"),
+                ("TERM_PROGRAM_VERSION", "0.8.0"),
+                ("USERPROFILE", r"C:\Users\t"),
+            ]
+        );
+    }
+}
+
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

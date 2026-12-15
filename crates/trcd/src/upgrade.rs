@@ -1,22 +1,17 @@
 //! Upgrading a host's daemon in place (US-2.5.3, D-46): a bridge newer than the running core stops that core and
 //! starts its own, which adopts every holder, so no session ends. A core is never replaced by an older one, so two
-//! Macs with different app versions never undo each other's upgrade.
+//! Macs with different app versions never undo each other's upgrade. On Windows the bridge asks the old core to
+//! restart over its pipe, and ends it only while that process still holds the lock (P-101).
 
 use std::fs::File;
 use std::io::{self, Read};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use rustix::fs::FlockOperation;
-use rustix::process::{Pid, Signal};
-
 use crate::digest::sha256_file;
-use crate::install::InstallLayout;
-use crate::launchd::stop_agent;
+use crate::install::{BINARY_NAME, InstallLayout};
 use crate::run_dir::RunDir;
-use crate::service::stop_unit;
 
 /// How long a core has to exit after it is asked to.
 const STOP_TIMEOUT: Duration = Duration::from_secs(5);
@@ -40,8 +35,7 @@ pub fn lock_contents(pid: u32, version: &str, sha256: &str) -> String {
 /// The core that holds the lock, or `None` when no core runs.
 pub fn running_core(run: &RunDir) -> Option<RunningCore> {
     let mut file = File::open(run.core_lock()).ok()?;
-    if rustix::fs::flock(&file, FlockOperation::NonBlockingLockShared).is_ok() {
-        let _ = rustix::fs::flock(&file, FlockOperation::Unlock);
+    if !crate::lock::is_locked(&file) {
         return None;
     }
     let mut text = String::new();
@@ -78,13 +72,12 @@ pub fn should_replace(running: Option<&str>, own: &str) -> bool {
 /// Holds `run/upgrade.lock`, so one bridge at a time decides to replace the core and stops it (US-2.5.3); waits while
 /// another bridge holds it. The lock is released when the file is dropped.
 pub fn lock_upgrades(run: &RunDir) -> io::Result<File> {
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .mode(0o600)
-        .open(run.dir.join("upgrade.lock"))?;
-    rustix::fs::flock(&file, FlockOperation::LockExclusive)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).truncate(false).write(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let file = options.open(run.upgrade_lock())?;
+    crate::lock::lock_exclusive(&file)?;
     Ok(file)
 }
 
@@ -95,8 +88,8 @@ pub fn lock_upgrades(run: &RunDir) -> io::Result<File> {
 pub fn stop_core(core: &RunningCore, layout: &InstallLayout, run: &RunDir) -> io::Result<()> {
     let versions = std::fs::canonicalize(&layout.versions).unwrap_or_else(|_| layout.versions.clone());
     if let Some(executable) = &core.executable
-        && !executable.starts_with(&versions)
-        && !executable.starts_with(&layout.versions)
+        && !in_folder(executable, &versions)
+        && !in_folder(executable, &layout.versions)
     {
         return Err(io::Error::other(format!(
             "the core's executable {} is not in this install",
@@ -106,22 +99,131 @@ pub fn stop_core(core: &RunningCore, layout: &InstallLayout, run: &RunDir) -> io
     if !holds_lock(run, core.pid) {
         return Ok(());
     }
-    stop_unit(&layout.root);
-    stop_agent(&layout.root);
+    ask_to_stop(layout, run);
     if wait_unlocked(run, Duration::from_millis(200)) {
         return Ok(());
     }
-    let pid = Pid::from_raw(core.pid).ok_or_else(|| io::Error::other("the core's PID is not valid"))?;
-    for signal in [Signal::TERM, Signal::KILL] {
-        if !holds_lock(run, core.pid) {
-            return Ok(());
+    platform::force_stop(core.pid, run)
+}
+
+/// Whether `path` lies inside `folder`; on Windows without regard to case or the `\\?\` prefix.
+fn in_folder(path: &Path, folder: &Path) -> bool {
+    if cfg!(windows) {
+        let plain = |path: &Path| {
+            let text = path.to_string_lossy().to_lowercase();
+            text.strip_prefix(r"\\?\").map_or_else(|| text.clone(), str::to_owned)
+        };
+        let folder = plain(folder);
+        return plain(path).starts_with(&format!("{}\\", folder.trim_end_matches('\\')));
+    }
+    path.starts_with(folder)
+}
+
+/// Asks the core's service manager to stop it: its systemd unit or LaunchAgent on Unix, the core itself over its
+/// pipe on Windows, where nothing else can ask a process with no console or window.
+#[cfg(unix)]
+fn ask_to_stop(layout: &InstallLayout, _run: &RunDir) {
+    crate::service::stop_unit(&layout.root);
+    crate::launchd::stop_agent(&layout.root);
+}
+
+/// Asks the core to restart, as Restart daemon does (US-3.3.2): it ends, and every holder keeps running. The request
+/// runs on a thread of its own with its own runtime, as the bridge calls this from inside its runtime.
+#[cfg(windows)]
+fn ask_to_stop(_layout: &InstallLayout, run: &RunDir) {
+    let pipe = run.core_socket();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+                return;
+            };
+            runtime.block_on(async {
+                let _ = tokio::time::timeout(STOP_TIMEOUT, request_restart(&pipe)).await;
+            });
+        });
+    });
+}
+
+/// Says hello as an app would, then sends `restartDaemon` and waits for the core to answer or close.
+#[cfg(windows)]
+async fn request_restart(pipe: &Path) -> io::Result<()> {
+    use tokio::io::AsyncWriteExt;
+    use trc_protocol::frame::{self, FrameKind};
+    use trc_protocol::{ClientMessage, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION};
+
+    let stream = crate::ipc::connect(pipe).await?;
+    if !crate::ipc::is_same_user(&stream) {
+        return Err(io::Error::other("the core pipe is served by another user"));
+    }
+    let (read, mut write) = stream.into_split();
+    let messages = [
+        ClientMessage::Hello {
+            min_proto: MIN_PROTOCOL_VERSION,
+            max_proto: PROTOCOL_VERSION,
+            app_version: format!("trcd {}", env!("CARGO_PKG_VERSION")),
+            caps: Vec::new(),
+        },
+        ClientMessage::RestartDaemon { request_id: 1 },
+    ];
+    for message in &messages {
+        let payload = serde_json::to_vec(message).map_err(io::Error::other)?;
+        let encoded = frame::encode(FrameKind::Control, 0, &payload).map_err(io::Error::other)?;
+        write.write_all(&encoded).await?;
+    }
+    let mut reader = crate::frame_io::FrameReader::new(read);
+    while reader.next().await?.is_some() {}
+    Ok(())
+}
+
+#[cfg(unix)]
+mod platform {
+    use std::io;
+
+    use rustix::process::{Pid, Signal};
+
+    use super::{STOP_TIMEOUT, holds_lock, wait_unlocked};
+    use crate::run_dir::RunDir;
+
+    /// Sends SIGTERM, then SIGKILL, each only while `pid` still holds the lock.
+    pub fn force_stop(pid: i32, run: &RunDir) -> io::Result<()> {
+        let process = Pid::from_raw(pid).ok_or_else(|| io::Error::other("the core's PID is not valid"))?;
+        for signal in [Signal::TERM, Signal::KILL] {
+            if !holds_lock(run, pid) {
+                return Ok(());
+            }
+            let _ = rustix::process::kill_process(process, signal);
+            if wait_unlocked(run, STOP_TIMEOUT) {
+                return Ok(());
+            }
         }
-        let _ = rustix::process::kill_process(pid, signal);
+        Err(io::Error::other("the core did not stop"))
+    }
+}
+
+#[cfg(windows)]
+mod platform {
+    use std::io;
+
+    use super::{STOP_TIMEOUT, holds_lock, wait_unlocked};
+    use crate::run_dir::RunDir;
+
+    /// Waits for the core it asked to restart, then ends it only while `pid` still holds the lock.
+    pub fn force_stop(pid: i32, run: &RunDir) -> io::Result<()> {
         if wait_unlocked(run, STOP_TIMEOUT) {
             return Ok(());
         }
+        if holds_lock(run, pid) {
+            let pid = u32::try_from(pid).map_err(|_| io::Error::other("the core's PID is not valid"))?;
+            crate::win::process::terminate(pid, 1)?;
+            if wait_unlocked(run, STOP_TIMEOUT) {
+                return Ok(());
+            }
+        }
+        if holds_lock(run, pid) {
+            return Err(io::Error::other("the core did not stop"));
+        }
+        Ok(())
     }
-    Err(io::Error::other("the core did not stop"))
 }
 
 /// The binary a new core should run: this one, unless a newer version is installed beside it whose checksum still
@@ -133,7 +235,7 @@ pub fn newest_core_binary(layout: &InstallLayout) -> PathBuf {
     };
     let newest = entries
         .filter_map(Result::ok)
-        .map(|entry| entry.path().join("trcd"))
+        .map(|entry| entry.path().join(BINARY_NAME))
         .filter(|binary| binary != &layout.binary && binary.is_file() && trustworthy(binary))
         .filter_map(|binary| version_of(&binary).map(|version| (binary, version)))
         .filter(|(_, version)| should_replace(Some(own), version))
@@ -145,9 +247,12 @@ pub fn newest_core_binary(layout: &InstallLayout) -> PathBuf {
 /// other subcommand runs on itself (SEC-04.4), and its SHA-256 still matches its folder's name, `versions/<sha256>/`,
 /// as when the app verified it (SEC-04.3). `--version` answers before that check, so this is its only guard. The
 /// bootstrap holds installed versions to the same rules when it lists them.
-fn trustworthy(binary: &Path) -> bool {
+pub fn trustworthy(binary: &Path) -> bool {
+    let Ok(user) = crate::user::current() else {
+        return false;
+    };
     let intact = InstallLayout::from_binary(binary)
-        .and_then(|layout| layout.check_integrity(rustix::process::geteuid().as_raw()))
+        .and_then(|layout| layout.check_integrity(&user))
         .is_ok();
     let named = binary.parent().and_then(Path::file_name).and_then(|name| name.to_str());
     intact && named.is_some_and(|name| sha256_file(binary).is_ok_and(|sha| sha == name))
@@ -192,19 +297,22 @@ fn executable_of(pid: i32) -> Option<PathBuf> {
     Some(PathBuf::from(path))
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-fn executable_of(_pid: i32) -> Option<PathBuf> {
-    None
+/// The executable of a process, from Windows.
+#[cfg(windows)]
+fn executable_of(pid: i32) -> Option<PathBuf> {
+    crate::win::process::executable_of(u32::try_from(pid).ok()?)
 }
 
 /// The version an installed binary reports through `trcd --version`: `trcd <version> <sha256>`.
-fn version_of(binary: &Path) -> Option<String> {
-    let output = Command::new(binary)
-        .arg("--version")
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+pub fn version_of(binary: &Path) -> Option<String> {
+    let mut command = Command::new(binary);
+    command.arg("--version").stdin(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(
+        &mut command,
+        windows_sys::Win32::System::Threading::CREATE_NO_WINDOW,
+    );
+    let output = command.output().ok()?;
     let text = String::from_utf8(output.stdout).ok()?;
     let mut words = text.split_whitespace();
     (words.next() == Some("trcd"))
@@ -226,10 +334,53 @@ fn version_key(version: &str) -> Option<(Vec<u64>, bool)> {
     Some((parts, !pre_release))
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use std::io::Write;
+
+    use super::*;
+
+    #[test]
+    fn orders_versions_and_finds_paths_in_the_install_without_regard_to_case() {
+        assert!(should_replace(Some("0.7.0"), "0.8.0"));
+        assert!(!should_replace(Some("0.8.0"), "0.8.0-dev"));
+        assert!(in_folder(
+            Path::new(r"\\?\C:\Accounts\U\.trc\versions\ab\trcd.exe"),
+            Path::new(r"c:\accounts\u\.trc\versions")
+        ));
+        assert!(!in_folder(
+            Path::new(r"C:\Accounts\U\.trc\versions2\trcd.exe"),
+            Path::new(r"C:\Accounts\U\.trc\versions")
+        ));
+    }
+
+    #[test]
+    fn reads_the_core_from_a_lock_only_while_it_is_held() {
+        let user = crate::user::current().unwrap();
+        let root = crate::test_support::temp_dir("upgrade-lock");
+        let run = RunDir::for_root(&root, &user);
+        std::fs::create_dir_all(&run.dir).unwrap();
+        let mut held = File::create(run.core_lock()).unwrap();
+        held.write_all(lock_contents(std::process::id(), "0.8.0", "ab").as_bytes())
+            .unwrap();
+        assert_eq!(running_core(&run), None);
+        assert!(crate::lock::try_lock_exclusive(&held).unwrap());
+        let core = running_core(&run).unwrap();
+        assert_eq!(core.pid, i32::try_from(std::process::id()).unwrap());
+        assert_eq!(core.version.as_deref(), Some("0.8.0"));
+        assert!(core.executable.is_some());
+        drop(held);
+        assert!(wait_unlocked(&run, Duration::from_millis(200)));
+    }
+}
+
+#[cfg(all(test, unix))]
 mod tests {
     use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
+
+    use rustix::fs::FlockOperation;
+    use rustix::process::Pid;
 
     use super::*;
     use crate::test_support::temp_dir;

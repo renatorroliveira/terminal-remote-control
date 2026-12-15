@@ -1,24 +1,18 @@
-//! `trcd bridge`: what the app runs over its SSH exec channel. It relays stdio to the core's socket and starts a core
-//! when none is running, so the channel works even when SSH forwarding is disabled (US-1.5.3, P-17). A bridge newer
-//! than the running core replaces it first, which upgrades the daemon without ending a session (US-2.5.3, D-46).
+//! `trcd bridge`: what the app runs over its SSH exec channel, or directly for This computer. It relays stdio to the
+//! core's endpoint and starts a core when none is running, so the channel works even when SSH forwarding is disabled
+//! (US-1.5.3, P-17). A bridge newer than the running core replaces it first, which upgrades the daemon without
+//! ending a session (US-2.5.3, D-46).
 
 use std::io;
-use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::io::{AsyncWriteExt, copy};
-use tokio::net::UnixStream;
 
-use crate::core::account::current_account;
 use crate::install::InstallLayout;
-use crate::launchd::{agent_is_running, core_said_since, has_gui_session, log_length, start_agent};
-use crate::peer::is_same_user;
+use crate::ipc::{Stream, connect, connect_with_retry, is_same_user};
 use crate::private_dir::verify_private_dir;
 use crate::run_dir::RunDir;
-use crate::service::{ServiceMode, read_host_facts, start_unit, unit_is_running};
-use crate::socket::connect_with_retry;
-use crate::upgrade::{RunningCore, lock_upgrades, newest_core_binary, running_core, should_replace, stop_core};
+use crate::upgrade::{RunningCore, lock_upgrades, running_core, should_replace, stop_core};
 
 /// How long the bridge waits for a core it started.
 const CORE_START_TIMEOUT: Duration = Duration::from_secs(10);
@@ -36,32 +30,23 @@ pub fn run(layout: &InstallLayout) -> io::Result<()> {
     result
 }
 
-async fn connect_or_start(layout: &InstallLayout) -> io::Result<UnixStream> {
-    let uid = rustix::process::geteuid().as_raw();
-    let run = RunDir::for_root(&layout.root, uid);
+async fn connect_or_start(layout: &InstallLayout) -> io::Result<Stream> {
+    let uid = crate::user::current()?;
+    let run = RunDir::for_root(&layout.root, &uid);
     if run.dir.exists() {
-        verify_private_dir(&run.dir, uid)?;
+        verify_private_dir(&run.dir, &uid)?;
         replace_older_core(layout, &run);
-        if let Ok(stream) = UnixStream::connect(run.core_socket()).await {
+        if let Ok(stream) = connect(&run.core_socket()).await {
             return trusted(stream);
         }
     }
-    let mark = log_length(&layout.logs_dir());
-    start_core(layout)?;
+    let mark = platform::log_mark(layout);
+    platform::start_core(layout)?;
     let stream = connect_with_retry(&run.core_socket(), CORE_START_TIMEOUT)
         .await
-        .map_err(|error| with_what_the_core_said(error, layout, mark))?;
-    verify_private_dir(&run.dir, uid)?;
+        .map_err(|error| platform::with_what_the_core_said(error, layout, mark))?;
+    verify_private_dir(&run.dir, &uid)?;
     trusted(stream)
-}
-
-/// A connect error with what a LaunchAgent's core wrote to its log since `mark`, such as why it refused to start,
-/// which reaches the app's failure details (US-4.1.3).
-fn with_what_the_core_said(error: io::Error, layout: &InstallLayout, mark: u64) -> io::Error {
-    match core_said_since(&layout.logs_dir(), mark) {
-        Some(said) => io::Error::new(error.kind(), format!("{error}; the core said: {said}")),
-        None => error,
-    }
 }
 
 /// Stops a running core older than this bridge, so the core started next is this version. One bridge at a time
@@ -86,68 +71,157 @@ fn older_core(run: &RunDir) -> Option<RunningCore> {
     running_core(run).filter(|core| should_replace(core.version.as_deref(), env!("CARGO_PKG_VERSION")))
 }
 
-fn trusted(stream: UnixStream) -> io::Result<UnixStream> {
+fn trusted(stream: Stream) -> io::Result<Stream> {
     if is_same_user(&stream) {
         Ok(stream)
     } else {
-        Err(io::Error::other("the core socket is served by another user"))
+        Err(io::Error::other("the core endpoint is served by another user"))
     }
 }
 
-/// Starts the core under the host's service manager where that keeps sessions longer, otherwise detached. A manager
-/// that cannot start it falls back to detached, unless the manager runs the install's own core, which then serves.
-fn start_core(layout: &InstallLayout) -> io::Result<()> {
-    let binary = newest_core_binary(layout);
-    match start_supervised(&binary, &layout.root) {
-        Some(Ok(())) => return Ok(()),
-        Some(Err(error)) => eprintln!("trcd: {error}; starting the core detached"),
-        None => {}
+#[cfg(unix)]
+mod platform {
+    use std::io;
+    use std::path::{Path, PathBuf};
+    use std::process::Stdio;
+
+    use crate::core::account::current_account;
+    use crate::install::InstallLayout;
+    use crate::launchd::{agent_is_running, core_said_since, has_gui_session, log_length, start_agent};
+    use crate::service::{ServiceMode, read_host_facts, start_unit, unit_is_running};
+    use crate::upgrade::newest_core_binary;
+
+    /// Where the LaunchAgent's log ends now, so a failure can say what the core wrote after it.
+    pub fn log_mark(layout: &InstallLayout) -> u64 {
+        log_length(&layout.logs_dir())
     }
-    start_detached(&binary)
-}
 
-/// Starts the core as a LaunchAgent where the user has a GUI login session (P-61), or as a systemd user unit where
-/// D-44 asks for one; `None` where neither applies.
-fn start_supervised(binary: &Path, root: &Path) -> Option<io::Result<()>> {
-    let uid = rustix::process::geteuid().as_raw();
-    if has_gui_session(uid) {
-        let started = start_agent(binary, root, current_umask(), &home());
-        return Some(started.or_else(|error| if agent_is_running(root) { Ok(()) } else { Err(error) }));
+    /// A connect error with what a LaunchAgent's core wrote to its log since `mark`, such as why it refused to start,
+    /// which reaches the app's failure details (US-4.1.3).
+    pub fn with_what_the_core_said(error: io::Error, layout: &InstallLayout, mark: u64) -> io::Error {
+        match core_said_since(&layout.logs_dir(), mark) {
+            Some(said) => io::Error::new(error.kind(), format!("{error}; the core said: {said}")),
+            None => error,
+        }
     }
-    if read_host_facts(&current_account().user, uid).mode() != ServiceMode::Systemd {
-        return None;
+
+    /// Starts the core under the host's service manager where that keeps sessions longer, otherwise detached. A
+    /// manager that cannot start it falls back to detached, unless the manager runs the install's own core, which then
+    /// serves.
+    pub fn start_core(layout: &InstallLayout) -> io::Result<()> {
+        let binary = newest_core_binary(layout);
+        match start_supervised(&binary, &layout.root) {
+            Some(Ok(())) => return Ok(()),
+            Some(Err(error)) => eprintln!("trcd: {error}; starting the core detached"),
+            None => {}
+        }
+        start_detached(&binary)
     }
-    let started = start_unit(binary, root, current_umask());
-    Some(started.or_else(|error| if unit_is_running(root) { Ok(()) } else { Err(error) }))
-}
 
-/// The user's home folder, where the LaunchAgent's plist goes: `HOME`, as the connection set it, else the account's.
-fn home() -> PathBuf {
-    std::env::var_os("HOME").map_or_else(|| PathBuf::from(current_account().home), PathBuf::from)
-}
+    /// Starts the core as a LaunchAgent where the user has a GUI login session (P-61), or as a systemd user unit
+    /// where D-44 asks for one; `None` where neither applies.
+    fn start_supervised(binary: &Path, root: &Path) -> Option<io::Result<()>> {
+        let uid = rustix::process::geteuid().as_raw();
+        if has_gui_session(uid) {
+            let started = start_agent(binary, root, current_umask(), &home());
+            return Some(started.or_else(|error| if agent_is_running(root) { Ok(()) } else { Err(error) }));
+        }
+        if read_host_facts(&current_account().user, uid).mode() != ServiceMode::Systemd {
+            return None;
+        }
+        let started = start_unit(binary, root, current_umask());
+        Some(started.or_else(|error| if unit_is_running(root) { Ok(()) } else { Err(error) }))
+    }
 
-fn current_umask() -> rustix::fs::Mode {
-    let mask = rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
-    rustix::process::umask(mask);
-    mask
-}
+    /// The user's home folder, where the LaunchAgent's plist goes: `HOME`, as the connection set it, else the
+    /// account's.
+    fn home() -> PathBuf {
+        std::env::var_os("HOME").map_or_else(|| PathBuf::from(current_account().home), PathBuf::from)
+    }
 
-fn start_detached(binary: &Path) -> io::Result<()> {
-    let status = std::process::Command::new(binary)
-        .args(["core", "--detach"])
-        .current_dir("/")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::inherit())
-        .status()?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(io::Error::other(format!("the core did not start ({status})")))
+    fn current_umask() -> rustix::fs::Mode {
+        let mask = rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
+        rustix::process::umask(mask);
+        mask
+    }
+
+    fn start_detached(binary: &Path) -> io::Result<()> {
+        let status = std::process::Command::new(binary)
+            .args(["core", "--detach"])
+            .current_dir("/")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::inherit())
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other(format!("the core did not start ({status})")))
+        }
     }
 }
 
-async fn relay(stream: UnixStream) -> io::Result<()> {
+#[cfg(windows)]
+mod platform {
+    use std::ffi::OsStr;
+    use std::io;
+
+    use crate::core::launch::{holder_environment, system_root};
+    use crate::install::InstallLayout;
+    use crate::upgrade::newest_core_binary;
+    use crate::win::process::{Escape, exit_code, spawn_detached, wait};
+
+    /// Nothing to mark: a Windows core writes no service log.
+    pub fn log_mark(_layout: &InstallLayout) -> u64 {
+        0
+    }
+
+    /// The connect error as it is.
+    pub fn with_what_the_core_said(error: io::Error, _layout: &InstallLayout, _mark: u64) -> io::Error {
+        error
+    }
+
+    /// How long `core --detach` has to start the core and end.
+    const DETACH_TIMEOUT_MS: u32 = 10_000;
+
+    /// Points the user's Run value at the newest installed core, so it starts at the next sign-in (P-100), then starts
+    /// that core now through `core --detach`, outside the app's job and process tree, as the core's parent is that
+    /// process, which ends at once. A Run value that cannot be written only costs the start at sign-in, which the core
+    /// reports (US-6.2.1).
+    pub fn start_core(layout: &InstallLayout) -> io::Result<()> {
+        let binary = newest_core_binary(layout);
+        if let Err(error) = crate::autostart::register(&binary, &layout.root) {
+            eprintln!("trcd: the core will not start at sign-in: {error}");
+        }
+        let mut env = holder_environment();
+        for name in ["USERPROFILE", "LOCALAPPDATA", "TEMP", "TMP"] {
+            if let Ok(value) = std::env::var(name) {
+                env.push((name.to_owned(), value));
+            }
+        }
+        let starter = spawn_detached(
+            &binary,
+            &[OsStr::new("core"), OsStr::new("--detach")],
+            Some(&env),
+            &system_root(),
+        )?;
+        if starter.escape == Escape::InsideJob {
+            eprintln!("trcd: a job object refused breakaway; the core and its sessions end with that job");
+        }
+        if !wait(&starter.process, DETACH_TIMEOUT_MS) {
+            return Err(io::Error::other("the core did not start in time"));
+        }
+        match exit_code(&starter.process) {
+            Some(0) => Ok(()),
+            code => Err(io::Error::other(format!("the core did not start (exit code {code:?})"))),
+        }
+    }
+}
+
+/// Relays stdio to the core until either side closes. A socket's write side shuts down when input ends, so the core
+/// sees the app leave while its last replies still arrive; a pipe has no such half, so the whole pipe closes once the
+/// replies on their way have had their time.
+async fn relay(stream: Stream) -> io::Result<()> {
     let (mut from_core, mut to_core) = stream.into_split();
     let mut stdin = tokio::io::stdin();
     let mut stdout = tokio::io::stdout();

@@ -7,8 +7,6 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tokio::net::UnixStream;
-use tokio::net::unix::OwnedReadHalf;
 use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::timeout;
 use trc_protocol::SessionId;
@@ -17,8 +15,8 @@ use trc_protocol::frame::{self, FrameKind};
 use super::registry::SessionRecord;
 use crate::frame_io::{FrameReader, FrameSender};
 use crate::holder::protocol::{HolderCommand, HolderEvent, HolderSpec};
+use crate::ipc::{ReadHalf, Stream, connect, remove_endpoint};
 use crate::run_dir::RunDir;
-use crate::session_id::is_session_id;
 
 /// How long the holders have to introduce themselves when the core starts, all asked at once: well within the app's
 /// 15 s handshake, so the core never keeps the app waiting on a holder.
@@ -31,7 +29,7 @@ pub struct Adopted {
     /// The recovered session.
     pub record: SessionRecord,
     /// Frames from the holder, after its introduction.
-    pub reader: FrameReader<OwnedReadHalf>,
+    pub reader: FrameReader<ReadHalf>,
     /// Frames to the holder.
     pub sender: FrameSender,
     /// The task writing to the holder.
@@ -51,17 +49,12 @@ pub struct Adoption {
 
 /// Asks every live holder at once to introduce itself, and removes stale sockets.
 pub async fn adopt_holders(run: &RunDir) -> Adoption {
-    let Ok(entries) = std::fs::read_dir(run.holders()) else {
-        return Adoption::default();
-    };
     let mut asked = JoinSet::new();
-    for path in entries.filter_map(|entry| entry.ok().map(|entry| entry.path())) {
-        if let Some(id) = session_id_of(&path) {
-            asked.spawn(async move {
-                let introduction = introduce_at(&path, &id, FIRST_INTRODUCTION).await;
-                (path, id, introduction)
-            });
-        }
+    for (path, id) in run.holder_endpoints() {
+        asked.spawn(async move {
+            let introduction = introduce_at(&path, &id, FIRST_INTRODUCTION).await;
+            (path, id, introduction)
+        });
     }
     gather(asked).await
 }
@@ -79,13 +72,18 @@ pub async fn adopt_late(path: &Path, id: &SessionId) -> Option<Adopted> {
     }
 }
 
-/// Whether a process still serves the holder socket at `path`, as a holder that is alive but silent does; a socket
+/// Whether a process still serves the holder endpoint at `path`, as a holder that is alive but silent does; a socket
 /// nothing serves is removed, so a new holder can take its place.
 pub async fn still_served(path: &Path) -> bool {
-    if UnixStream::connect(path).await.is_ok() {
+    #[cfg(windows)]
+    if crate::win::pipe::is_served(path) {
         return true;
     }
-    let _ = std::fs::remove_file(path);
+    #[cfg(unix)]
+    if connect(path).await.is_ok() {
+        return true;
+    }
+    let _ = remove_endpoint(path);
     false
 }
 
@@ -109,11 +107,6 @@ async fn gather(mut asked: JoinSet<(PathBuf, SessionId, Introduction)>) -> Adopt
     adoption
 }
 
-fn session_id_of(path: &Path) -> Option<SessionId> {
-    let name = path.file_name()?.to_str()?.strip_suffix(".sock")?;
-    is_session_id(name).then(|| SessionId(name.to_owned()))
-}
-
 /// What a holder's first event says about it.
 enum Greeting {
     /// It runs a session, speaking the given holder protocol.
@@ -135,8 +128,8 @@ enum Introduction {
 }
 
 async fn introduce_at(path: &Path, id: &SessionId, wait: Duration) -> Introduction {
-    let Ok(stream) = UnixStream::connect(path).await else {
-        let _ = std::fs::remove_file(path);
+    let Ok(stream) = connect(path).await else {
+        let _ = remove_endpoint(path);
         return Introduction::Gone;
     };
     introduce(id.clone(), stream, wait).await
@@ -154,7 +147,7 @@ fn greeting(event: Option<HolderEvent>) -> Greeting {
     }
 }
 
-async fn introduce(id: SessionId, stream: UnixStream, wait: Duration) -> Introduction {
+async fn introduce(id: SessionId, stream: Stream, wait: Duration) -> Introduction {
     let (read, write) = stream.into_split();
     let mut reader = FrameReader::new(read);
     let (sender, writer) = FrameSender::spawn(write);
@@ -180,7 +173,7 @@ async fn introduce(id: SessionId, stream: UnixStream, wait: Duration) -> Introdu
     }))
 }
 
-async fn next_event(reader: &mut FrameReader<OwnedReadHalf>, wait: Duration) -> Option<HolderEvent> {
+async fn next_event(reader: &mut FrameReader<ReadHalf>, wait: Duration) -> Option<HolderEvent> {
     let frame = timeout(wait, reader.next()).await.ok()?.ok()??;
     (frame.kind == FrameKind::Control)
         .then(|| serde_json::from_slice(&frame.payload).ok())

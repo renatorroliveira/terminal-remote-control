@@ -1,5 +1,6 @@
 //! Shell profiles a host offers: the login shell first, then shells from `/etc/shells` and a PATH probe for bash,
-//! zsh, fish and pwsh (US-1.7.2, TECH_STACK §8).
+//! zsh, fish and pwsh (US-1.7.2, TECH_STACK §8). On Windows: the default shell, pwsh when installed and Windows
+//! PowerShell otherwise, then Windows PowerShell, cmd and each WSL distribution (US-6.2.2, P-101).
 
 use std::path::{Path, PathBuf};
 
@@ -19,9 +20,19 @@ pub struct ShellCandidates {
     pub on_path: Vec<String>,
 }
 
-/// The shell family a path names.
+/// The shell family a path names; on Windows without regard to case or a `.exe` extension.
 pub fn shell_kind(path: &str) -> ShellKind {
-    match file_name(path) {
+    let name = file_name(path);
+    let lowered = name.to_ascii_lowercase();
+    let name = if cfg!(windows) {
+        lowered.strip_suffix(".exe").unwrap_or(&lowered)
+    } else {
+        name
+    };
+    match name {
+        "powershell" if cfg!(windows) => ShellKind::Powershell,
+        "cmd" if cfg!(windows) => ShellKind::Cmd,
+        "wsl" if cfg!(windows) => ShellKind::Wsl,
         "bash" => ShellKind::Bash,
         "zsh" => ShellKind::Zsh,
         "fish" => ShellKind::Fish,
@@ -67,6 +78,7 @@ pub fn build_profiles(candidates: &ShellCandidates, resolve: impl Fn(&str) -> Op
 }
 
 /// Detects this host's profiles for an account whose login shell is `login`.
+#[cfg(unix)]
 pub fn detect_profiles(login: &str) -> Vec<ShellProfile> {
     let listed = std::fs::read_to_string("/etc/shells")
         .map(|text| parse_etc_shells(&text))
@@ -116,6 +128,7 @@ fn file_name(path: &str) -> &str {
     Path::new(path).file_name().and_then(|name| name.to_str()).unwrap_or("")
 }
 
+#[cfg(unix)]
 fn probe_path(path: &str) -> Vec<String> {
     ["bash", "zsh", "fish", "pwsh"]
         .iter()
@@ -129,6 +142,7 @@ fn probe_path(path: &str) -> Vec<String> {
         .collect()
 }
 
+#[cfg(unix)]
 fn executable(path: &str) -> Option<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     let canonical = std::fs::canonicalize(path).ok()?;
@@ -136,7 +150,202 @@ fn executable(path: &str) -> Option<PathBuf> {
     (metadata.is_file() && metadata.permissions().mode() & 0o111 != 0).then_some(canonical)
 }
 
-#[cfg(test)]
+/// The shells Windows offers, found from where they install (TECH_STACK §8).
+#[cfg(windows)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowsShells {
+    /// PowerShell 7, when installed.
+    pub pwsh: Option<String>,
+    /// Windows PowerShell 5.1.
+    pub powershell: String,
+    /// cmd.
+    pub cmd: String,
+    /// `wsl.exe`, when WSL is installed.
+    pub wsl: Option<String>,
+    /// The WSL distributions, the default first.
+    pub distributions: Vec<String>,
+}
+
+#[cfg(windows)]
+impl WindowsShells {
+    /// Finds this computer's shells.
+    pub fn find() -> Self {
+        let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        let system32 = Path::new(&system_root).join("System32");
+        let program_files = std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into());
+        let installed = Path::new(&program_files).join(r"PowerShell\7\pwsh.exe");
+        let pwsh = Some(installed)
+            .filter(|path| path.is_file())
+            .or_else(|| on_path("pwsh.exe"))
+            .map(|path| path.to_string_lossy().into_owned());
+        let wsl = Some(system32.join("wsl.exe"))
+            .filter(|path| path.is_file())
+            .map(|path| path.to_string_lossy().into_owned());
+        let distributions = if wsl.is_some() {
+            crate::win::registry::wsl_distributions()
+        } else {
+            Vec::new()
+        };
+        Self {
+            pwsh,
+            powershell: system32
+                .join(r"WindowsPowerShell\v1.0\powershell.exe")
+                .to_string_lossy()
+                .into_owned(),
+            cmd: std::env::var("ComSpec")
+                .ok()
+                .filter(|path| Path::new(path).is_file())
+                .unwrap_or_else(|| system32.join("cmd.exe").to_string_lossy().into_owned()),
+            wsl,
+            distributions,
+        }
+    }
+
+    /// The default shell: pwsh when installed, Windows PowerShell otherwise (P-101).
+    pub fn default_shell(&self) -> &str {
+        self.pwsh.as_deref().unwrap_or(&self.powershell)
+    }
+
+    /// The profiles: the default shell first, then every other shell once (US-6.2.2).
+    pub fn profiles(&self) -> Vec<ShellProfile> {
+        let default = self.default_shell();
+        let mut profiles = vec![windows_profile(
+            "login".into(),
+            format!("{} (default)", windows_name(default)),
+            ProfileOrigin::Login,
+            default,
+            Vec::new(),
+        )];
+        let others = [Some(self.powershell.as_str()), Some(self.cmd.as_str())];
+        for path in others.into_iter().flatten().filter(|path| *path != default) {
+            let id = format!(
+                "detected:{}",
+                file_name(path).to_ascii_lowercase().trim_end_matches(".exe")
+            );
+            profiles.push(windows_profile(
+                id,
+                windows_name(path).into(),
+                ProfileOrigin::Detected,
+                path,
+                Vec::new(),
+            ));
+        }
+        if let Some(wsl) = &self.wsl {
+            for distribution in &self.distributions {
+                profiles.push(windows_profile(
+                    format!("detected:wsl:{distribution}"),
+                    format!("{distribution} (WSL)"),
+                    ProfileOrigin::Detected,
+                    wsl,
+                    vec!["-d".into(), distribution.clone(), "--cd".into(), "~".into()],
+                ));
+            }
+        }
+        profiles
+    }
+}
+
+/// What a Windows shell is called.
+#[cfg(windows)]
+fn windows_name(path: &str) -> &'static str {
+    match shell_kind(path) {
+        ShellKind::Pwsh => "PowerShell",
+        ShellKind::Powershell => "Windows PowerShell",
+        ShellKind::Cmd => "Command Prompt",
+        _ => "Shell",
+    }
+}
+
+#[cfg(windows)]
+fn windows_profile(id: String, name: String, origin: ProfileOrigin, path: &str, args: Vec<String>) -> ShellProfile {
+    ShellProfile {
+        login: false,
+        args,
+        ..profile(id, name, origin, path)
+    }
+}
+
+#[cfg(windows)]
+fn on_path(name: &str) -> Option<PathBuf> {
+    std::env::var_os("PATH").and_then(|path| {
+        std::env::split_paths(&path)
+            .map(|dir| dir.join(name))
+            .find(|candidate| candidate.is_file())
+    })
+}
+
+/// The default shell on this computer: pwsh when installed, Windows PowerShell otherwise.
+#[cfg(windows)]
+pub fn default_shell() -> String {
+    WindowsShells::find().default_shell().to_owned()
+}
+
+/// Detects this computer's profiles; `_login`, the account's shell, is the default the detection finds again.
+#[cfg(windows)]
+pub fn detect_profiles(_login: &str) -> Vec<ShellProfile> {
+    WindowsShells::find().profiles()
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    fn shells(pwsh: bool, distributions: &[&str]) -> WindowsShells {
+        WindowsShells {
+            pwsh: pwsh.then(|| r"C:\Program Files\PowerShell\7\pwsh.exe".into()),
+            powershell: r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe".into(),
+            cmd: r"C:\Windows\System32\cmd.exe".into(),
+            wsl: Some(r"C:\Windows\System32\wsl.exe".into()),
+            distributions: distributions.iter().map(|name| (*name).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn names_windows_shell_kinds_without_regard_to_case() {
+        assert_eq!(shell_kind(r"C:\Program Files\PowerShell\7\pwsh.exe"), ShellKind::Pwsh);
+        assert_eq!(
+            shell_kind(r"C:\WINDOWS\System32\WindowsPowerShell\v1.0\PowerShell.EXE"),
+            ShellKind::Powershell
+        );
+        assert_eq!(shell_kind(r"C:\Windows\system32\cmd.exe"), ShellKind::Cmd);
+        assert_eq!(shell_kind(r"C:\Windows\System32\wsl.exe"), ShellKind::Wsl);
+        assert_eq!(shell_kind(r"C:\Program Files\Git\bin\bash.exe"), ShellKind::Bash);
+    }
+
+    #[test]
+    fn puts_pwsh_first_when_installed_then_the_other_shells_and_wsl() {
+        let profiles = shells(true, &["Ubuntu", "Debian"]).profiles();
+        let summary: Vec<(&str, &str, ShellKind)> = profiles
+            .iter()
+            .map(|profile| (profile.id.as_str(), profile.name.as_str(), profile.kind))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("login", "PowerShell (default)", ShellKind::Pwsh),
+                ("detected:powershell", "Windows PowerShell", ShellKind::Powershell),
+                ("detected:cmd", "Command Prompt", ShellKind::Cmd),
+                ("detected:wsl:Ubuntu", "Ubuntu (WSL)", ShellKind::Wsl),
+                ("detected:wsl:Debian", "Debian (WSL)", ShellKind::Wsl),
+            ]
+        );
+        assert_eq!(profiles[3].args, ["-d", "Ubuntu", "--cd", "~"]);
+        assert!(profiles.iter().all(|profile| !profile.login));
+    }
+
+    #[test]
+    fn defaults_to_windows_powershell_without_pwsh() {
+        let profiles = shells(false, &[]).profiles();
+        assert_eq!(profiles[0].name, "Windows PowerShell (default)");
+        assert_eq!(profiles[0].kind, ShellKind::Powershell);
+        assert_eq!(profiles.len(), 2);
+        let found = WindowsShells::find();
+        assert!(Path::new(found.default_shell()).is_file());
+        assert_eq!(detect_profiles("")[0].path, found.default_shell());
+    }
+}
+
+#[cfg(all(test, unix))]
 mod tests {
     use std::collections::BTreeMap;
 

@@ -3,9 +3,8 @@
 //! it, so the file on disk is always whole. A failed write leaves the file as it was before it, and is reported; a
 //! rewrite that failed anywhere is thrown away rather than renamed over the file it was to replace.
 
-use std::fs::{File, OpenOptions};
-use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::fs::File;
+use std::io::{self, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -327,10 +326,11 @@ impl Disk {
         }
         file.sync_all()?;
         let length = file.metadata()?.len();
-        std::fs::rename(self.rewrite_path(), &self.path)?;
+        drop(file);
         self.file = None;
+        crate::fsx::replace(&self.rewrite_path(), &self.path)?;
         self.length = length;
-        File::open(&self.dir)?.sync_all()?;
+        crate::fsx::sync_dir(&self.dir)?;
         let mut shared = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
         shared.failure = None;
         shared.stale = shared.drops != drops;
@@ -349,8 +349,9 @@ impl Disk {
     /// The open file, opened for appending after its trusted bytes, created 0600 when missing.
     fn file(&mut self) -> io::Result<&mut File> {
         if self.file.is_none() {
-            let file = create_private(&self.path, false)?;
+            let mut file = create_private(&self.path, false)?;
             file.set_len(self.length)?;
+            file.seek(SeekFrom::End(0))?;
             self.file = Some(file);
         }
         self.file
@@ -372,19 +373,13 @@ fn remove_if_present(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Opens `path` for appending, mode 0600, never following a symlink a planted file could be; `truncate` empties it.
+/// Opens `path` for appending, private, never following a link a planted file could be; `truncate` empties it.
 fn create_private(path: &Path, truncate: bool) -> io::Result<File> {
-    OpenOptions::new()
-        .create(true)
-        .append(!truncate)
-        .write(true)
-        .truncate(truncate)
-        .mode(0o600)
-        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
-        .open(path)
+    crate::fsx::open_private(path, !truncate, truncate)
 }
 
 /// What a failed write tells the user (US-3.1.2).
+#[cfg(unix)]
 fn failure_of(error: &io::Error) -> PersistenceFailure {
     match error.raw_os_error().map(rustix::io::Errno::from_raw_os_error) {
         Some(rustix::io::Errno::NOSPC) => PersistenceFailure::DiskFull,
@@ -394,10 +389,22 @@ fn failure_of(error: &io::Error) -> PersistenceFailure {
     }
 }
 
+/// What a failed write tells the user (US-3.1.2).
+#[cfg(windows)]
+fn failure_of(error: &io::Error) -> PersistenceFailure {
+    use windows_sys::Win32::Foundation::{
+        ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED, ERROR_HANDLE_DISK_FULL, ERROR_WRITE_PROTECT,
+    };
+    match error.raw_os_error().map(|code| code as u32) {
+        Some(ERROR_DISK_FULL | ERROR_HANDLE_DISK_FULL) => PersistenceFailure::DiskFull,
+        Some(ERROR_DISK_QUOTA_EXCEEDED) => PersistenceFailure::Quota,
+        Some(ERROR_WRITE_PROTECT) => PersistenceFailure::ReadOnly,
+        _ => PersistenceFailure::Other,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
     use crate::holder::scrollback_file::{Record, encode, read};
     use crate::test_support::temp_dir;
@@ -434,8 +441,12 @@ mod tests {
         writer.append(record(b"two\r\n", None));
         drop(writer);
         assert_eq!(history_in(&dir), (b"one\r\ntwo\r\n".to_vec(), Some(b"screen".to_vec())));
-        let mode = std::fs::metadata(dir.join(FILE_NAME)).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.join(FILE_NAME)).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
     }
 
     #[test]
@@ -538,6 +549,7 @@ mod tests {
         assert_eq!((history.len(), screen), (big.len() * 4, Some(b"screen".to_vec())));
     }
 
+    #[cfg(unix)]
     #[test]
     fn names_a_full_disk_a_used_up_quota_and_a_read_only_file_system() {
         let errno = |code: rustix::io::Errno| failure_of(&io::Error::from_raw_os_error(code.raw_os_error()));
@@ -545,5 +557,15 @@ mod tests {
         assert_eq!(errno(rustix::io::Errno::DQUOT), PersistenceFailure::Quota);
         assert_eq!(errno(rustix::io::Errno::ROFS), PersistenceFailure::ReadOnly);
         assert_eq!(errno(rustix::io::Errno::IO), PersistenceFailure::Other);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn names_a_full_disk_a_used_up_quota_and_a_read_only_disk() {
+        let code = |code: u32| failure_of(&io::Error::from_raw_os_error(code as i32));
+        assert_eq!(code(112), PersistenceFailure::DiskFull);
+        assert_eq!(code(1295), PersistenceFailure::Quota);
+        assert_eq!(code(19), PersistenceFailure::ReadOnly);
+        assert_eq!(code(5), PersistenceFailure::Other);
     }
 }

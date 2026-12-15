@@ -1,7 +1,7 @@
 //! Session identifiers: 16 lowercase hex digits from the OS random source, also used as holder socket names.
 
 use std::fmt::Write;
-use std::io::{self, Read};
+use std::io;
 
 use trc_protocol::SessionId;
 
@@ -11,7 +11,7 @@ pub const SESSION_ID_LEN: usize = 16;
 /// Creates a new random session identifier.
 pub fn new_session_id() -> io::Result<SessionId> {
     let mut bytes = [0_u8; SESSION_ID_LEN / 2];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    fill_random(&mut bytes)?;
     let text = bytes
         .iter()
         .fold(String::with_capacity(SESSION_ID_LEN), |mut text, byte| {
@@ -19,6 +19,19 @@ pub fn new_session_id() -> io::Result<SessionId> {
             text
         });
     Ok(SessionId(text))
+}
+
+/// Fills `bytes` from the OS random source.
+#[cfg(unix)]
+fn fill_random(bytes: &mut [u8]) -> io::Result<()> {
+    use std::io::Read;
+    std::fs::File::open("/dev/urandom")?.read_exact(bytes)
+}
+
+/// Fills `bytes` from the OS random source.
+#[cfg(windows)]
+fn fill_random(bytes: &mut [u8]) -> io::Result<()> {
+    crate::win::account::random_bytes(bytes)
 }
 
 /// Whether `text` has the shape of a session identifier, so it is safe to use in a file name.

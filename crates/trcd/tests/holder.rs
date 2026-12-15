@@ -161,7 +161,7 @@ fn start_holder() -> PathBuf {
             .build()
             .unwrap();
         runtime.block_on(async move {
-            let listener = tokio::net::UnixListener::bind(&listener_path).unwrap();
+            let listener = trcd::ipc::Listener::bind(&listener_path).unwrap();
             Holder::new().run(listener).await;
         });
     });

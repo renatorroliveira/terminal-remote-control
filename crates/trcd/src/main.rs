@@ -1,4 +1,7 @@
-//! `trcd` entry point.
+//! `trcd` entry point. On Windows it is a Windows-subsystem program, so a core Windows starts at sign-in opens no
+//! console window (P-90, P-100); the app and ssh give it their pipes as standard input and output.
+
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 use std::process::ExitCode;
 
@@ -24,6 +27,7 @@ fn main() -> ExitCode {
         }
         Command::KnownHosts { args } => report(trcd::ssh_helper::known_hosts(&args, &nonce())),
         Command::PrivateDir { path } => platform::private_dir(&path),
+        Command::Bootstrap => platform::bootstrap(),
         daemon => platform::run_daemon(daemon),
     }
 }
@@ -77,6 +81,11 @@ mod platform {
         fail(EXIT_USAGE, "private-dir is for Windows")
     }
 
+    /// Unix hosts run `bootstrap.sh` instead.
+    pub fn bootstrap() -> ExitCode {
+        fail(EXIT_USAGE, "bootstrap is for Windows")
+    }
+
     /// Runs `core`, `holder` or `bridge` from a trusted install.
     pub fn run_daemon(command: Command) -> ExitCode {
         let refusal = |status| command.supervisor().refusal_status(status);
@@ -113,7 +122,7 @@ mod platform {
     fn trusted_layout() -> Result<InstallLayout, String> {
         let layout = InstallLayout::current().map_err(|error| error.to_string())?;
         layout
-            .check_integrity(rustix::process::geteuid().as_raw())
+            .check_integrity(&rustix::process::geteuid().as_raw())
             .map_err(|error| error.to_string())?;
         Ok(layout)
     }
@@ -132,8 +141,15 @@ mod platform {
     use std::process::ExitCode;
 
     use trcd::command::Command;
+    use trcd::core::process::{Ending, StartError};
+    use trcd::install::InstallLayout;
 
-    use super::{EXIT_OS_ERROR, EXIT_USAGE, fail};
+    use super::{EXIT_OS_ERROR, fail};
+
+    /// Exit status when another core already runs for this user (`EX_TEMPFAIL`).
+    const EXIT_ALREADY_RUNNING: u8 = 75;
+    /// Exit status when the install is not trustworthy (`EX_CONFIG`, SEC-04.4).
+    const EXIT_UNTRUSTED_INSTALL: u8 = 78;
 
     /// Gives `path` a user-only ACL and marks it not content indexed, unless it already is private (D-68).
     pub fn private_dir(path: &Path) -> ExitCode {
@@ -143,11 +159,44 @@ mod platform {
         }
     }
 
-    /// The daemon itself arrives on Windows with local sessions (US-6.2).
-    pub fn run_daemon(_command: Command) -> ExitCode {
-        fail(
-            EXIT_USAGE,
-            "the daemon does not run on Windows yet; only the SSH helpers do",
-        )
+    /// Installs and reaches This computer's daemon (US-6.2.1).
+    pub fn bootstrap() -> ExitCode {
+        ExitCode::from(trcd::bootstrap::run())
+    }
+
+    /// Runs `core`, `holder` or `bridge` from a trusted install.
+    pub fn run_daemon(command: Command) -> ExitCode {
+        let layout = match trusted_layout() {
+            Ok(layout) => layout,
+            Err(message) => return fail(EXIT_UNTRUSTED_INSTALL, &message),
+        };
+        match command {
+            Command::Core {
+                detach: false,
+                supervisor,
+            } => match trcd::core::process::run(&layout, supervisor) {
+                Ok(Ending::Asked | Ending::Terminated) => ExitCode::SUCCESS,
+                Err(StartError::AlreadyRunning) => fail(EXIT_ALREADY_RUNNING, "another core is already running"),
+                Err(error @ StartError::Io(_)) => fail(EXIT_OS_ERROR, &error.to_string()),
+            },
+            Command::Core { detach: true, .. } => finish(trcd::core::process::launch_detached(&layout)),
+            Command::Holder { socket } => finish(trcd::holder::process::serve(&socket)),
+            Command::Bridge => finish(trcd::bridge::run(&layout)),
+            _ => ExitCode::SUCCESS,
+        }
+    }
+
+    fn trusted_layout() -> Result<InstallLayout, String> {
+        let layout = InstallLayout::current().map_err(|error| error.to_string())?;
+        let user = trcd::user::current().map_err(|error| error.to_string())?;
+        layout.check_integrity(&user).map_err(|error| error.to_string())?;
+        Ok(layout)
+    }
+
+    fn finish(result: std::io::Result<()>) -> ExitCode {
+        match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => fail(EXIT_OS_ERROR, &error.to_string()),
+        }
     }
 }

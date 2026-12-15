@@ -1,17 +1,17 @@
 //! Holder connections: queued commands flushed on connect, output routed to the attached app, status turned into
 //! session events, and the end of a holder (US-1.9.4).
 
-use tokio::net::UnixStream;
 use trc_protocol::frame::{Frame, FrameKind};
 use trc_protocol::{ServerMessage, SessionActivity, SessionChange, SessionId, SessionState};
 
 use super::Core;
 use crate::frame_io::{FrameReader, FrameSender};
 use crate::holder::protocol::HolderEvent;
+use crate::ipc::Stream;
 use crate::time::now_millis;
 
 impl Core {
-    pub(super) fn on_holder_connected(&mut self, session: &SessionId, stream: UnixStream) {
+    pub(super) fn on_holder_connected(&mut self, session: &SessionId, stream: Stream) {
         let Some(link) = self.holders.get_mut(session) else {
             return;
         };
@@ -60,7 +60,7 @@ impl Core {
             return self.forget(session);
         }
         self.drop_attachments(session);
-        let _ = std::fs::remove_file(self.context.run.holder_socket(session));
+        let _ = crate::ipc::remove_endpoint(&self.context.run.holder_socket(session));
         if self.ended_holders.may_return(session, now_millis()) {
             self.recover_in_place(session);
         } else {

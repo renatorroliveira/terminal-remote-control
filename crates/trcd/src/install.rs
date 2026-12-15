@@ -2,10 +2,18 @@
 //! Every folder above the root counts too: one that another user can change lets them swap the install between
 //! the check and a run, as OpenSSH reasons about the folders above a key file.
 
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
+
+use crate::user::UserId;
+
+/// The daemon binary's file name in its version folder.
+#[cfg(unix)]
+pub const BINARY_NAME: &str = "trcd";
+/// The daemon binary's file name in its version folder.
+#[cfg(windows)]
+pub const BINARY_NAME: &str = "trcd.exe";
 
 /// Where the running binary sits inside its install root.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +35,7 @@ pub enum InstallError {
     #[error("{0} is not inside an install root (<root>/versions/<version>/trcd)")]
     Layout(String),
     /// A path belongs to another user.
+    #[cfg(unix)]
     #[error("{path} is owned by uid {owner}, not {expected}")]
     ForeignOwner {
         /// The offending path.
@@ -37,6 +46,7 @@ pub enum InstallError {
         expected: u32,
     },
     /// A path is writable by group or others.
+    #[cfg(unix)]
     #[error("{path} is writable by group or others (mode {mode:o})")]
     Writable {
         /// The offending path.
@@ -45,6 +55,7 @@ pub enum InstallError {
         mode: u32,
     },
     /// A folder above the install root lets another user rename or replace what is in it.
+    #[cfg(unix)]
     #[error("{path}, above the install root, can be changed by other users (owner uid {owner}, mode {mode:o})")]
     UnsafeParent {
         /// The offending folder.
@@ -53,6 +64,40 @@ pub enum InstallError {
         owner: u32,
         /// Its permission bits.
         mode: u32,
+    },
+    /// A path belongs to another account.
+    #[cfg(windows)]
+    #[error("{path} is owned by {owner}, not by you")]
+    ForeignOwner {
+        /// The offending path.
+        path: String,
+        /// Its owner's SID.
+        owner: String,
+    },
+    /// Another account may change a path.
+    #[cfg(windows)]
+    #[error("{path} can be changed by {account}")]
+    Writable {
+        /// The offending path.
+        path: String,
+        /// The account's SID.
+        account: String,
+    },
+    /// A folder above the install root lets another account rename or replace what is in it.
+    #[cfg(windows)]
+    #[error("{path}, above the install root, can be changed by {account}")]
+    UnsafeParent {
+        /// The offending folder.
+        path: String,
+        /// The account's SID.
+        account: String,
+    },
+    /// A path is a link, which could point anywhere.
+    #[cfg(windows)]
+    #[error("{path} is a link")]
+    Link {
+        /// The offending path.
+        path: String,
     },
     /// A path could not be examined.
     #[error("{path}: {reason}")]
@@ -102,15 +147,14 @@ impl InstallLayout {
 
     /// Fails when the binary, its version directory, `versions` or the root is owned by anyone but `uid` or is
     /// writable by group or others, or when a folder above the root is owned by anyone but `uid` or root, or is
-    /// writable by group or others without the sticky bit.
-    pub fn check_integrity(&self, uid: u32) -> Result<(), InstallError> {
+    /// writable by group or others without the sticky bit. On Windows the owner may also be the system or the
+    /// administrators, and no account but those and `uid` may change any of them, nor rename or delete a folder above
+    /// the root or what it holds.
+    pub fn check_integrity(&self, uid: &UserId) -> Result<(), InstallError> {
         [&self.binary, &self.version_dir, &self.versions, &self.root]
             .into_iter()
             .try_for_each(|path| check_owned_and_protected(path, uid))?;
-        self.root
-            .ancestors()
-            .skip(1)
-            .try_for_each(|path| check_parent(path, uid))
+        check_ancestors(&self.root, uid)
     }
 
     /// Where the core writes its logs.
@@ -119,7 +163,78 @@ impl InstallLayout {
     }
 }
 
-fn check_owned_and_protected(path: &Path, uid: u32) -> Result<(), InstallError> {
+/// Fails when a folder above `root` lets another account swap it, as [`InstallLayout::check_integrity`] checks.
+pub fn check_ancestors(root: &Path, uid: &UserId) -> Result<(), InstallError> {
+    root.ancestors().skip(1).try_for_each(|path| check_parent(path, uid))
+}
+
+/// Fails when `path` is not the user's own or another account may change it, as every path of an install must be.
+pub fn check_path(path: &Path, uid: &UserId) -> Result<(), InstallError> {
+    check_owned_and_protected(path, uid)
+}
+
+#[cfg(windows)]
+fn check_owned_and_protected(path: &Path, user: &UserId) -> Result<(), InstallError> {
+    use crate::win::security::CHANGE_RIGHTS;
+
+    let shown = path.display().to_string();
+    if examine(path)?.file_type().is_symlink() {
+        return Err(InstallError::Link { path: shown });
+    }
+    let (security, trusted) = security_of(path)?;
+    if security.owner != *user && !trusted.contains(&security.owner) {
+        return Err(InstallError::ForeignOwner {
+            path: shown,
+            owner: security.owner.text(),
+        });
+    }
+    match security.other_with(CHANGE_RIGHTS, user, &trusted) {
+        Some(account) => Err(InstallError::Writable { path: shown, account }),
+        None => Ok(()),
+    }
+}
+
+/// A folder above the root: owned by the user or a trusted account, and no other account may rename or delete it or
+/// what it holds. A drive's root cannot be renamed, so only who may delete or take over what it holds counts there.
+#[cfg(windows)]
+fn check_parent(path: &Path, user: &UserId) -> Result<(), InstallError> {
+    use windows_sys::Win32::Storage::FileSystem::DELETE;
+
+    use crate::win::security::SWAP_RIGHTS;
+
+    let (security, trusted) = security_of(path)?;
+    let shown = path.display().to_string();
+    if security.owner != *user && !trusted.contains(&security.owner) {
+        return Err(InstallError::UnsafeParent {
+            path: shown,
+            account: security.owner.text(),
+        });
+    }
+    let rights = if path.parent().is_none() {
+        SWAP_RIGHTS & !DELETE
+    } else {
+        SWAP_RIGHTS
+    };
+    match security.other_with(rights, user, &trusted) {
+        Some(account) => Err(InstallError::UnsafeParent { path: shown, account }),
+        None => Ok(()),
+    }
+}
+
+#[cfg(windows)]
+fn security_of(path: &Path) -> Result<(crate::win::security::FileSecurity, Vec<crate::win::sid::Sid>), InstallError> {
+    let security = crate::win::security::FileSecurity::of(path).map_err(|error| InstallError::Unreadable {
+        path: path.display().to_string(),
+        reason: error.to_string(),
+    })?;
+    Ok((security, crate::win::sid::trusted_others()))
+}
+
+#[cfg(unix)]
+fn check_owned_and_protected(path: &Path, uid: &UserId) -> Result<(), InstallError> {
+    use std::os::unix::fs::MetadataExt;
+
+    let uid = *uid;
     let shown = path.display().to_string();
     let metadata = examine(path)?;
     if metadata.uid() != uid {
@@ -136,7 +251,11 @@ fn check_owned_and_protected(path: &Path, uid: u32) -> Result<(), InstallError> 
     Ok(())
 }
 
-fn check_parent(path: &Path, uid: u32) -> Result<(), InstallError> {
+#[cfg(unix)]
+fn check_parent(path: &Path, uid: &UserId) -> Result<(), InstallError> {
+    use std::os::unix::fs::MetadataExt;
+
+    let uid = *uid;
     let metadata = examine(path)?;
     let mode = metadata.mode() & 0o7777;
     let owned = metadata.uid() == uid || metadata.uid() == 0;
@@ -158,9 +277,9 @@ fn examine(path: &Path) -> Result<std::fs::Metadata, InstallError> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
-    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 
     use super::*;
 
@@ -200,8 +319,8 @@ mod tests {
     #[test]
     fn accepts_an_install_owned_by_the_user() {
         let uid = rustix::process::geteuid().as_raw();
-        assert_eq!(installed(0o700).check_integrity(uid), Ok(()));
-        assert_eq!(installed(0o755).check_integrity(uid), Ok(()));
+        assert_eq!(installed(0o700).check_integrity(&uid), Ok(()));
+        assert_eq!(installed(0o755).check_integrity(&uid), Ok(()));
     }
 
     #[test]
@@ -212,7 +331,7 @@ mod tests {
             path: layout.binary.display().to_string(),
             mode: 0o722,
         };
-        assert_eq!(layout.check_integrity(uid), Err(expected));
+        assert_eq!(layout.check_integrity(&uid), Err(expected));
     }
 
     #[test]
@@ -224,7 +343,7 @@ mod tests {
             path: layout.version_dir.display().to_string(),
             mode: 0o770,
         };
-        assert_eq!(layout.check_integrity(uid), Err(expected));
+        assert_eq!(layout.check_integrity(&uid), Err(expected));
     }
 
     #[test]
@@ -237,7 +356,7 @@ mod tests {
             owner: uid,
             expected: other,
         };
-        assert_eq!(layout.check_integrity(other), Err(expected));
+        assert_eq!(layout.check_integrity(&other), Err(expected));
     }
 
     fn installed_under(parent_mode: u32) -> (InstallLayout, PathBuf) {
@@ -267,7 +386,7 @@ mod tests {
                 owner,
                 mode,
             };
-            assert_eq!(layout.check_integrity(uid), Err(expected));
+            assert_eq!(layout.check_integrity(&uid), Err(expected));
         }
     }
 
@@ -275,7 +394,7 @@ mod tests {
     fn accepts_an_install_under_a_sticky_shared_folder() {
         let uid = rustix::process::geteuid().as_raw();
         let (layout, _) = installed_under(0o1777);
-        assert_eq!(layout.check_integrity(uid), Ok(()));
+        assert_eq!(layout.check_integrity(&uid), Ok(()));
     }
 
     #[test]
@@ -290,8 +409,84 @@ mod tests {
             mode: metadata.mode() & 0o7777,
         };
         if uid != 0 {
-            assert_eq!(check_parent(&dir, other), Err(expected));
+            assert_eq!(check_parent(&dir, &other), Err(expected));
         }
-        assert_eq!(check_parent(&dir, uid), Ok(()));
+        assert_eq!(check_parent(&dir, &uid), Ok(()));
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use crate::win::sid::Sid;
+
+    /// An install in a private root under the system temporary folder, whose own folders above it a test may not
+    /// control, so only the four paths of the layout are checked.
+    fn installed() -> InstallLayout {
+        let user = Sid::current().unwrap();
+        let base = crate::test_support::temp_dir("install");
+        let root = base.join("root");
+        crate::private_dir::ensure_private_dir(&root, &user).unwrap();
+        let version_dir = root.join("versions").join("0123");
+        std::fs::create_dir_all(&version_dir).unwrap();
+        let binary = version_dir.join(BINARY_NAME);
+        std::fs::write(&binary, b"MZ").unwrap();
+        InstallLayout::from_binary(&binary).unwrap()
+    }
+
+    fn check_layout(layout: &InstallLayout, user: &UserId) -> Result<(), InstallError> {
+        [&layout.binary, &layout.version_dir, &layout.versions, &layout.root]
+            .into_iter()
+            .try_for_each(|path| check_owned_and_protected(path, user))
+    }
+
+    #[test]
+    fn derives_the_root_from_a_windows_binary_path() {
+        let layout = InstallLayout::from_binary(Path::new(r"C:\Accounts\u\.trc\versions\abc\trcd.exe")).unwrap();
+        assert_eq!(layout.root, Path::new(r"C:\Accounts\u\.trc"));
+        assert_eq!(layout.logs_dir(), Path::new(r"C:\Accounts\u\.trc\logs"));
+        assert!(InstallLayout::from_binary(Path::new(r"C:\trcd.exe")).is_err());
+    }
+
+    #[test]
+    fn accepts_an_install_only_the_user_can_change() {
+        let user = Sid::current().unwrap();
+        assert_eq!(check_layout(&installed(), &user), Ok(()));
+    }
+
+    #[test]
+    fn rejects_a_binary_another_account_may_change() {
+        let user = Sid::current().unwrap();
+        let layout = installed();
+        let icacls = std::path::Path::new(&std::env::var("SystemRoot").unwrap()).join(r"System32\icacls.exe");
+        let status = std::process::Command::new(icacls)
+            .arg(&layout.binary)
+            .args(["/grant", "*S-1-5-32-545:(M)"])
+            .output()
+            .unwrap()
+            .status;
+        assert!(status.success());
+        assert_eq!(
+            check_layout(&layout, &user),
+            Err(InstallError::Writable {
+                path: layout.binary.display().to_string(),
+                account: "S-1-5-32-545".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_an_install_owned_by_someone_else() {
+        let layout = installed();
+        let other = Sid::parse("S-1-5-32-545").unwrap();
+        let error = check_layout(&layout, &other).unwrap_err();
+        assert!(matches!(error, InstallError::ForeignOwner { .. }), "{error}");
+    }
+
+    #[test]
+    fn the_folders_above_the_profile_let_no_one_else_swap_them() {
+        let user = Sid::current().unwrap();
+        let home = std::path::PathBuf::from(std::env::var("USERPROFILE").unwrap());
+        assert_eq!(home.ancestors().try_for_each(|path| check_parent(path, &user)), Ok(()));
     }
 }

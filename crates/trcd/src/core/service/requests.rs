@@ -207,7 +207,7 @@ impl Core {
             .cwd
             .or_else(|| profile.cwd.clone())
             .unwrap_or_else(|| self.context.account.home.clone());
-        if !cwd.starts_with('/') {
+        if !std::path::Path::new(&cwd).is_absolute() {
             return error(
                 Some(request_id),
                 ErrorCode::BadRequest,
@@ -366,7 +366,7 @@ impl Core {
     pub(super) fn forget(&mut self, session: &SessionId) {
         self.drop_attachments(session);
         if self.registry.remove(session).is_some() {
-            let _ = std::fs::remove_file(self.context.run.holder_socket(session));
+            let _ = crate::ipc::remove_endpoint(&self.context.run.holder_socket(session));
             self.written.remove(session);
             self.ended_holders.forget(session);
             self.context.store.remove(session);
