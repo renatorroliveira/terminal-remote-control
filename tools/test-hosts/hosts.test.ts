@@ -2,7 +2,7 @@ import { posix, win32 } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cacheFolder, listedDigest } from './fetch-old-daemon.ts';
 import { configPath, dockerEnvironment, parseWhoamiSid, renderSshConfig, sshTool } from './hosts.ts';
-import { containerPath, muslTarget, runScript, shellsFor, testExecutables } from './rust-tests.ts';
+import { containerPath, muslTarget, PWSH, runScript, shellsFor, testExecutables } from './rust-tests.ts';
 import { smokeArguments } from './up.ts';
 
 describe('the test-host tools (D-69)', () => {
@@ -64,6 +64,10 @@ describe('the test-host tools (D-69)', () => {
         );
         expect(runScript(['/target/a'])).toContain("for binary in '/target/a'; do");
         expect(shellsFor('alpine:3.23')).toBe('RUN apk add --no-cache bash zsh fish');
+        const ubuntu = shellsFor('ubuntu:24.04');
+        expect(ubuntu).toContain(`powershell-${PWSH.version}-linux-$arch.tar.gz`);
+        expect(ubuntu).toContain(`x86_64) arch=x64; sum=${PWSH.sha256.x86_64};;`);
+        expect(ubuntu).toContain('sha256sum -c -');
     });
 
     it('caches old daemons where the soak tests read them, and reads the listed digest', () => {

@@ -46,10 +46,45 @@ export function containerPath(binary: string, target: string, paths: Pick<typeof
     return `${TARGET_MOUNT}/${paths.relative(target, binary).replaceAll('\\', '/')}`;
 }
 
-/** The Dockerfile line that adds the shells TRC integrates (US-5.1); docker keeps the layer for later runs. */
+/** The PowerShell release the Ubuntu image adds, and the SHA-256 of its tarball for each architecture (US-6.3.1). */
+export const PWSH = {
+    version: '7.6.10',
+    sha256: {
+        x86_64: 'e261cabc91c78a9afe8d1e5f24731ab0d38204735ab2ec94b0af55102652e10d',
+        aarch64: '439432cdecf4418413b9a8f547e3ab4d9b40e8e4258913ec3d15fc92c67a9235',
+    },
+} as const;
+
+/**
+ * The shell commands that install {@link PWSH} on Ubuntu: the release tarball of the image's architecture, checked
+ * against its pinned SHA-256, as `/usr/bin/pwsh` listed in `/etc/shells`, where the daemon finds shells.
+ */
+function installPwsh(): string {
+    const base = `https://github.com/PowerShell/PowerShell/releases/download/v${PWSH.version}`;
+    return [
+        'case "$(uname -m)" in',
+        `x86_64) arch=x64; sum=${PWSH.sha256.x86_64};;`,
+        `aarch64) arch=arm64; sum=${PWSH.sha256.aarch64};;`,
+        'esac',
+        `&& curl -fsSL --proto '=https' -o /tmp/pwsh.tgz ${base}/powershell-${PWSH.version}-linux-$arch.tar.gz`,
+        '&& echo "$sum  /tmp/pwsh.tgz" | sha256sum -c -',
+        '&& mkdir -p /opt/microsoft/powershell/7 && tar -xzf /tmp/pwsh.tgz -C /opt/microsoft/powershell/7',
+        '&& chmod +x /opt/microsoft/powershell/7/pwsh && ln -s /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh',
+        '&& echo /usr/bin/pwsh >> /etc/shells && rm /tmp/pwsh.tgz',
+    ].join(' ');
+}
+
+/**
+ * The Dockerfile line that adds the shells TRC integrates (US-5.1), with PowerShell on Ubuntu (US-6.3.1); docker
+ * keeps the layer for later runs.
+ */
 export function shellsFor(image: string): string {
     if (image.startsWith('ubuntu')) {
-        return 'RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends zsh fish && rm -rf /var/lib/apt/lists/*';
+        return [
+            'RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends',
+            'zsh fish curl ca-certificates libicu74 && rm -rf /var/lib/apt/lists/* &&',
+            installPwsh(),
+        ].join(' ');
     }
     if (image.startsWith('alpine')) {
         return 'RUN apk add --no-cache bash zsh fish';
@@ -117,6 +152,7 @@ function runInImages(target: string, binaries: readonly string[], extra: readonl
         run('docker', ['build', '-q', '-t', tag, '-'], `FROM ${image}\n${shellsFor(image)}\n`);
         const binary = `TRC_TEST_TRCD=${TARGET_MOUNT}/${muslTarget()}/release/trcd`;
         const mount = `${target}:${TARGET_MOUNT}:ro`;
+        const expectations = image.startsWith('ubuntu') ? ['-e', 'TRC_TEST_EXPECT_PWSH=1'] : [];
         run('docker', [
             'run',
             '--rm',
@@ -124,6 +160,7 @@ function runInImages(target: string, binaries: readonly string[], extra: readonl
             mount,
             '-e',
             binary,
+            ...expectations,
             tag,
             'sh',
             '-c',

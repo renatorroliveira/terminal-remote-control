@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -37,7 +37,8 @@ const EXIT_TIMEOUT_MS = 60_000;
  * Every problem a Windows package has, so none means it may ship (P-87, SEC-01, SEC-04.2): a zip is unpacked first;
  * the installer installs for the current user, is checked where it put the app, then uninstalls. The app is checked
  * for its fuses, no test seam, the notices, the daemons against their manifest with this architecture's `trcd.exe`,
- * and that, launched with every debugging switch, none of its processes listens on TCP or holds a UDP socket.
+ * and that, launched with every debugging switch, it starts This computer's daemon (US-6.2) and none of its processes,
+ * the daemon's included, listens on TCP or holds a UDP socket; the daemon is then removed as Remove daemon does.
  */
 export async function verifyWindowsArtifact(target: string): Promise<readonly string[]> {
     if (target.toLowerCase().endsWith('-setup.exe')) {
@@ -162,7 +163,7 @@ async function verifyAppFolder(folder: string): Promise<readonly string[]> {
         ...(existsSync(join(resources, 'notices/THIRD_PARTY_NOTICES.txt'))
             ? []
             : ['the third-party notices are missing']),
-        ...(await launchProblems(executable)),
+        ...(await launchProblems(executable, join(resources, 'daemon', windowsDaemonPlatform(arch), 'trcd.exe'))),
     ];
 }
 
@@ -176,34 +177,84 @@ function helperArchProblems(resources: string, arch: WindowsArch): readonly stri
     return helperArch === arch ? [] : [`trcd.exe is built for ${helperArch ?? 'another machine'}, not ${arch}`];
 }
 
-async function launchProblems(executable: string): Promise<readonly string[]> {
-    const scratch = mkdtempSync(join(tmpdir(), 'trc-verify-'));
+/**
+ * Launches the app with a scratch TRC home and checks that none of its processes, This computer's daemon included,
+ * listens; then removes that daemon with the bundled `trcd.exe bootstrap`, as Remove daemon does (US-6.2, US-3.3.3),
+ * which ends it and its Run value so the scratch folder can go.
+ */
+async function launchProblems(executable: string, trcd: string): Promise<readonly string[]> {
+    const scratch = realpathSync.native(mkdtempSync(join(tmpdir(), 'trc-verify-')));
     const profile = join(scratch, 'profile');
-    mkdirSync(join(scratch, 'home'));
+    const home = join(scratch, 'home');
+    mkdirSync(home);
     const debugging = ['--remote-debugging-port=0', '--inspect=0', '--inspect-brk=0'];
     const app = spawn(executable, [`--user-data-dir=${profile}`, ...debugging], {
-        env: { ...process.env, TRC_HOME: join(scratch, 'home') },
+        env: { ...process.env, TRC_HOME: home },
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
     });
     app.unref();
+    let problems: readonly string[] = [];
     try {
-        const main = await rendererStarted(profile);
-        if (main === undefined) {
-            return [`the app showed no window within ${LAUNCH_TIMEOUT_MS / 1_000} s`];
-        }
-        await delay(SETTLE_MS);
-        const tree = processTree(processes(), main);
-        if (!tree.includes(main)) {
-            return ['the app exited right after launch'];
-        }
-        return sockets(tree);
+        problems = await runningProblems(profile, home);
     } finally {
         run(systemTool('taskkill.exe'), ['/PID', String(app.pid ?? 0), '/T', '/F']);
         await delay(2_000);
+        problems = [...problems, ...removeLocalDaemon(trcd, home)];
         rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
     }
+    return problems;
+}
+
+/**
+ * What is wrong with the launched app: no window, an early exit, no daemon for This computer, or a socket in the app's
+ * processes or the daemon's, which runs outside the app's process tree (US-6.2.1).
+ */
+async function runningProblems(profile: string, home: string): Promise<readonly string[]> {
+    const main = await rendererStarted(profile);
+    if (main === undefined) {
+        return [`the app showed no window within ${LAUNCH_TIMEOUT_MS / 1_000} s`];
+    }
+    if (!(await daemonStarted(join(home, 'versions')))) {
+        return [`the app started no daemon for This computer within ${LAUNCH_TIMEOUT_MS / 1_000} s`];
+    }
+    await delay(SETTLE_MS);
+    const all = processes();
+    const tree = processTree(all, main);
+    if (!tree.includes(main)) {
+        return ['the app exited right after launch'];
+    }
+    return sockets([...tree, ...runningFrom(all, join(home, 'versions'))]);
+}
+
+/** Whether a daemon runs from `versions` within the launch timeout, as This computer's connection installs it. */
+async function daemonStarted(versions: string): Promise<boolean> {
+    for (let waited = 0; waited < LAUNCH_TIMEOUT_MS; waited += 1_000) {
+        if (runningFrom(processes(), versions).length > 0) {
+            return true;
+        }
+        await delay(1_000);
+    }
+    return false;
+}
+
+/**
+ * Removes the daemon installed in `root` with the bootstrap's REMOVE, which unregisters its Run value, ends its
+ * processes and deletes what it wrote; a problem when it does not say REMOVED.
+ */
+function removeLocalDaemon(trcd: string, root: string): readonly string[] {
+    const quoted = root.replaceAll("'", "'\\''");
+    const result = spawnSync(trcd, ['bootstrap'], {
+        input: `TRC_NONCE='c0ffee'\nTRC_ROOT='${quoted}'\nREMOVE\nEXIT\n`,
+        encoding: 'utf8',
+        timeout: 60_000,
+        windowsHide: true,
+        cwd: process.env['SystemRoot'],
+    });
+    return /^c0ffee REMOVED/m.test(result.stdout ?? '')
+        ? []
+        : [`removing This computer's daemon failed: ${result.stdout ?? ''}${result.stderr ?? ''}`];
 }
 
 /** The app's main process, found by its own profile folder, once its window's renderer runs. */

@@ -2,7 +2,9 @@
  * Builds the daemons the app bundles and writes them, with `manifest.json`, to `apps/desktop/resources/daemon/` for
  * the app to upload and run (US-1.4.2, US-4.5.1, SEC-04.2): the Linux ones with cargo-zigbuild, one universal macOS
  * binary from both Apple slices, joined with `lipo` and signed ad hoc, as arm64 requires, and on Windows the
- * `trcd.exe` of this architecture, which runs the app's SSH helpers there (D-66). The Linux daemons build everywhere,
+ * `trcd.exe` of this architecture, which runs the app's SSH helpers there (D-66) and is This computer's daemon (US-6.2),
+ * with Microsoft's pseudoconsole files beside it, fetched and verified by `tools/fetch-conpty` (P-99). The Linux daemons
+ * build everywhere,
  * the macOS one only on macOS and the Windows one only on Windows. Run `pnpm build:daemon`; `--add <platform>` builds
  * one platform into the existing bundle, as a release's Windows jobs add theirs to the macOS job's daemons.
  */
@@ -10,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CONPTY_FILES, type ConptyFile, fetchConpty } from '../fetch-conpty/fetch-conpty.ts';
 
 /** A bundled daemon platform and the Rust targets its binary is built from. */
 export interface DaemonBuild {
@@ -55,6 +58,18 @@ export function binaryName(build: DaemonBuild): string {
     return build.platform.startsWith('windows-') ? 'trcd.exe' : 'trcd';
 }
 
+/** The pseudoconsole files a Windows build ships beside `trcd.exe` (P-99); none for any other platform. */
+export function companionsOf(build: DaemonBuild): readonly ConptyFile[] {
+    switch (build.platform) {
+        case 'windows-x64':
+            return CONPTY_FILES.x64;
+        case 'windows-arm64':
+            return CONPTY_FILES.arm64;
+        default:
+            return [];
+    }
+}
+
 /** The text of `manifest.json`. */
 export function manifestFor(version: string, binaries: readonly BuiltBinary[]): string {
     const entries = binaries.map(({ platform, sha256, size }) => [platform, { sha256, size }] as const);
@@ -90,18 +105,19 @@ export function builtBinary(build: DaemonBuild): string | undefined {
 }
 
 /** Builds every platform this machine can into `output` and writes the manifest. */
-export function buildDaemons(repository: string, output: string): void {
+export async function buildDaemons(repository: string, output: string): Promise<void> {
     rmSync(output, { recursive: true, force: true });
     const builds = buildsFor(process.platform);
     if (!builds.some((build) => build.platform === 'darwin-universal')) {
         console.warn('Skipping the macOS daemon: it builds only on macOS. This bundle cannot install on macOS hosts.');
     }
-    const binaries = builds.map((build) => buildPlatform(repository, output, build));
+    const conpty = builds.some((build) => companionsOf(build).length > 0) ? await fetchConpty() : undefined;
+    const binaries = builds.map((build) => buildPlatform(repository, output, build, conpty));
     writeFileSync(join(output, 'manifest.json'), manifestFor(daemonVersion(repository), binaries));
 }
 
 /** Builds `platform` into the bundle at `output` and adds it to that bundle's manifest, replacing any earlier entry. */
-export function addDaemon(repository: string, output: string, platform: string): void {
+export async function addDaemon(repository: string, output: string, platform: string): Promise<void> {
     const build = DAEMON_BUILDS.find((candidate) => candidate.platform === platform);
     if (build === undefined) {
         throw new Error(`Unknown daemon platform: ${platform}`);
@@ -113,7 +129,8 @@ export function addDaemon(repository: string, output: string, platform: string):
     const kept = Object.entries(manifest.binaries)
         .filter(([listed]) => listed !== platform)
         .map(([listed, binary]) => ({ ...binary, platform: listed as DaemonBuild['platform'] }));
-    const added = buildPlatform(repository, output, build);
+    const conpty = companionsOf(build).length > 0 ? await fetchConpty() : undefined;
+    const added = buildPlatform(repository, output, build, conpty);
     writeFileSync(join(output, 'manifest.json'), manifestFor(manifest.version, [...kept, added]));
 }
 
@@ -121,7 +138,8 @@ function cargo(command: 'build' | 'zigbuild', triple: string): BuildCommand {
     return ['cargo', command, '--locked', '--quiet', '--release', '--target', triple, '-p', 'trcd'];
 }
 
-function buildPlatform(repository: string, output: string, build: DaemonBuild): BuiltBinary {
+/** Builds one platform into `output`, with its pseudoconsole files from the verified package at `conpty`. */
+function buildPlatform(repository: string, output: string, build: DaemonBuild, conpty?: string): BuiltBinary {
     const destination = join(output, build.platform, binaryName(build));
     mkdirSync(join(output, build.platform), { recursive: true });
     for (const [program, ...args] of buildCommands(build, destination)) {
@@ -130,6 +148,12 @@ function buildPlatform(repository: string, output: string, build: DaemonBuild): 
     const built = builtBinary(build);
     if (built !== undefined) {
         copyFileSync(join(repository, built), destination);
+    }
+    for (const file of companionsOf(build)) {
+        if (conpty === undefined) {
+            throw new Error(`${build.platform} needs the ConPTY files; fetch them first`);
+        }
+        copyFileSync(join(conpty, file.inPackage), join(output, build.platform, file.name));
     }
     const bytes = readFileSync(destination);
     return { platform: build.platform, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
@@ -155,8 +179,8 @@ if (import.meta.main) {
     const output = join(repository, 'apps/desktop/resources/daemon');
     const [flag, platform] = process.argv.slice(2);
     if (flag === '--add' && platform !== undefined) {
-        addDaemon(repository, output, platform);
+        await addDaemon(repository, output, platform);
     } else {
-        buildDaemons(repository, output);
+        await buildDaemons(repository, output);
     }
 }

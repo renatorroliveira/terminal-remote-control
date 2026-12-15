@@ -1,13 +1,15 @@
 /**
  * Writes `apps/desktop/resources/notices/THIRD_PARTY_NOTICES.txt`, the licenses of everything the app ships besides
- * Electron and Chromium (ST-20): the production npm packages, the crates linked into the daemon, libghostty-vt and
- * the libraries built into it, and the bundled fonts. `pnpm notices` writes it; `pnpm notices --check` fails while
+ * Electron and Chromium (ST-20): the production npm packages, the crates linked into the daemons, Linux and Windows,
+ * libghostty-vt and the libraries built into it, Microsoft's pseudoconsole that the Windows daemon ships (P-99), and
+ * the bundled fonts. `pnpm notices` writes it; `pnpm notices --check` fails while
  * the committed file is stale. Needs `pnpm install`, `cargo` and `tools/fetch-libghostty.sh`.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { CONPTY_PACKAGE } from '../fetch-conpty/fetch-conpty.ts';
 import {
     type CargoMetadata,
     copyrightHolder,
@@ -26,7 +28,12 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const DESKTOP = join(ROOT, 'apps/desktop');
 const OUTPUT = join(DESKTOP, 'resources/notices/THIRD_PARTY_NOTICES.txt');
 const FONTS = join(DESKTOP, 'src/renderer/ui/fonts');
-const DAEMON_TARGETS = ['x86_64-unknown-linux-musl', 'aarch64-unknown-linux-musl'] as const;
+const DAEMON_TARGETS = [
+    'x86_64-unknown-linux-musl',
+    'aarch64-unknown-linux-musl',
+    'x86_64-pc-windows-msvc',
+    'aarch64-pc-windows-msvc',
+] as const;
 /** The copyright holders of MIT packages that ship no license file and name no author, from their repository. */
 const MIT_HOLDERS: Readonly<Record<string, string>> = {
     'client-only': 'Meta Platforms, Inc. and affiliates',
@@ -44,6 +51,7 @@ export function noticesText(): string {
     const notices: readonly Notice[] = [
         ...packages.map((entry) => ({ ...entry, texts: packageTexts(entry) })),
         ...native(),
+        conpty(),
         ...fonts(),
     ];
     return `${formatNotices('Terminal Remote Control', notices)}\n`;
@@ -111,6 +119,16 @@ function native(): readonly Notice[] {
             texts: licenseTexts(wuffs),
         },
     ];
+}
+
+/** Microsoft's pseudoconsole, `conpty.dll` and `OpenConsole.exe`, whose package names MIT and ships no license file. */
+function conpty(): Notice {
+    return {
+        name: 'Microsoft.Windows.Console.ConPTY',
+        version: CONPTY_PACKAGE.version,
+        license: 'MIT',
+        texts: [mitLicense('Microsoft Corporation')],
+    };
 }
 
 function fonts(): readonly Notice[] {
