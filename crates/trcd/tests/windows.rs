@@ -144,6 +144,8 @@ struct AppClient {
     sender: FrameSender,
     messages: Vec<ServerMessage>,
     output: BTreeMap<u32, Vec<u8>>,
+    /// How many of PowerShell's untrusted-publisher questions each stream has had answered.
+    answered: BTreeMap<u32, usize>,
 }
 
 impl AppClient {
@@ -157,6 +159,7 @@ impl AppClient {
             sender,
             messages: Vec::new(),
             output: BTreeMap::new(),
+            answered: BTreeMap::new(),
         };
         client.send(&ClientMessage::Hello {
             min_proto: 1,
@@ -194,6 +197,24 @@ impl AppClient {
 
     async fn until(&mut self, done: impl Fn(&Self) -> bool) {
         while !done(self) {
+            self.step().await;
+        }
+    }
+
+    /// Waits as `until` does, answering "Run once" to each question PowerShell 7 asks under AllSigned before it loads a
+    /// Microsoft-signed module file, as it asks in any terminal; "Always run" would trust the publisher for good.
+    async fn until_trusting_once(&mut self, stream: u32, done: impl Fn(&Self) -> bool) {
+        loop {
+            let asked = self.text(stream).matches(PUBLISHER_QUESTION).count();
+            let answered = self.answered.entry(stream).or_default();
+            if *answered < asked {
+                *answered += 1;
+                self.input(stream, "R\r");
+                continue;
+            }
+            if done(self) {
+                return;
+            }
             self.step().await;
         }
     }
@@ -837,6 +858,10 @@ fn marks(text: &str, mark: &str) -> usize {
 /// wins over the user's and over Windows' default, Restricted (P-102).
 const POLICIES: [&str; 4] = ["Restricted", "AllSigned", "RemoteSigned", "Unrestricted"];
 
+/// What PowerShell 7 asks under AllSigned before it loads a module file signed by a publisher the account doesn't trust
+/// yet, Microsoft's own included: PSReadLine's format file as it starts, and others as modules load on first use.
+const PUBLISHER_QUESTION: &str = "Do you want to run software from this untrusted publisher?";
+
 #[tokio::test]
 async fn powershell_marks_prompts_and_commands_with_their_status_under_every_execution_policy() {
     let installed = Installed::new();
@@ -860,12 +885,16 @@ async fn powershell_marks_prompts_and_commands_with_their_status_under_every_exe
 /// Checks that a PowerShell session under `policy` marks its prompts, says where it is, and ends each command with
 /// its status: 3 from a program, which the app also hears about as a background event (US-5.3), 1 from a cmdlet that
 /// fails after it, not the program's 3 again, 6 from a program that fails after a cmdlet's recorded error, and 0 from
-/// a cmdlet that succeeds.
+/// a cmdlet that succeeds. PowerShell's own questions about Microsoft's signed module files are answered as they come.
 async fn marks_commands(client: &mut AppClient, stream: u32, policy: &str) {
-    client.until(|c| marks(&c.text(stream), "B") >= 1).await;
+    client
+        .until_trusting_once(stream, |c| marks(&c.text(stream), "B") >= 1)
+        .await;
     assert!(client.text(stream).contains("\u{1b}]7;file://"), "{policy}: no OSC 7");
     client.input(stream, "cmd /c exit 3\r");
-    client.until(|c| marks(&c.text(stream), "D;3") == 1).await;
+    client
+        .until_trusting_once(stream, |c| marks(&c.text(stream), "D;3") == 1)
+        .await;
     client
         .take(|m| {
             matches!(
@@ -887,7 +916,9 @@ async fn marks_commands(client: &mut AppClient, stream: u32, policy: &str) {
     );
     marks_failures_after_others(client, stream, policy).await;
     client.input(stream, "Write-Output ('policy=' + (Get-ExecutionPolicy))\r");
-    client.until(|c| marks(&c.text(stream), "D;0") == 1).await;
+    client
+        .until_trusting_once(stream, |c| marks(&c.text(stream), "D;0") == 1)
+        .await;
     assert!(
         client.text(stream).contains(&format!("policy={policy}")),
         "{:?}",
@@ -899,7 +930,9 @@ async fn marks_commands(client: &mut AppClient, stream: u32, policy: &str) {
 /// cmdlet's recorded error reports its own 6 (P-117).
 async fn marks_failures_after_others(client: &mut AppClient, stream: u32, policy: &str) {
     client.input(stream, "Get-Item 'C:\\trc-missing-item'\r");
-    client.until(|c| marks(&c.text(stream), "D;1") == 1).await;
+    client
+        .until_trusting_once(stream, |c| marks(&c.text(stream), "D;1") == 1)
+        .await;
     assert_eq!(
         marks(&client.text(stream), "D;3"),
         1,
@@ -910,7 +943,9 @@ async fn marks_failures_after_others(client: &mut AppClient, stream: u32, policy
         stream,
         "Get-Item 'C:\\trc-missing-item' -ErrorAction SilentlyContinue; cmd /c exit 6\r",
     );
-    client.until(|c| marks(&c.text(stream), "D;6") == 1).await;
+    client
+        .until_trusting_once(stream, |c| marks(&c.text(stream), "D;6") == 1)
+        .await;
 }
 
 /// Waits for the stream's `count`th prompt end mark, as each command line ends with one.
@@ -927,10 +962,10 @@ async fn starts_marked(client: &mut AppClient, stream: u32, line: &str) -> usize
     marks(&client.text(stream), "C") - starts
 }
 
-/// pwsh leaves PSReadLine out while a screen reader runs, and under the Restricted policy (US-6.3, A11Y-01): without
-/// it, a command's start is marked once as PowerShell looks up the line's commands, or at the next prompt once
-/// something replaced that hook. Tab completion marks nothing, a lookup handler of the user's changes no status, and
-/// PSReadLine loaded again marks as before; the app still hears each command finish.
+/// pwsh 7.5 and earlier leave PSReadLine out while a screen reader runs, and pwsh 7 may under the Restricted policy
+/// (US-6.3, A11Y-01): without it, a command's start is marked once as PowerShell looks up the line's commands, or at
+/// the next prompt once something replaced that hook. Tab completion marks nothing, a lookup handler of the user's
+/// changes no status, and PSReadLine loaded again marks as before; the app still hears each command finish.
 #[tokio::test]
 async fn powershell_marks_commands_without_psreadline() {
     let installed = Installed::new();
@@ -947,7 +982,8 @@ async fn powershell_marks_commands_without_psreadline() {
     assert_eq!(starts_marked(&mut client, stream, "Remove-Module PSReadLine").await, 1);
     let before = marks(&client.text(stream), "C");
     client.input(stream, "Get-ExecutionPol\t");
-    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    // Reads up to the completed name, which PowerShell writes after it has looked up what completes it.
+    client.until(|c| c.text(stream).contains("Get-ExecutionPolicy")).await;
     assert_eq!(
         marks(&client.text(stream), "C"),
         before,
