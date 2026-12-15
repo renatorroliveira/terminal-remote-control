@@ -11,6 +11,8 @@ const manifest: DaemonManifest = {
         'linux-x64': { sha256: 'a'.repeat(64), size: 1 },
         'linux-arm64': { sha256: bundledSha, size: 2 },
         'darwin-universal': { sha256: universalSha, size: 3 },
+        'windows-x64': { sha256: 'd'.repeat(64), size: 4 },
+        'windows-arm64': { sha256: 'e'.repeat(64), size: 5 },
     },
 };
 
@@ -86,5 +88,19 @@ describe('planInstall', () => {
             kind: 'unsupported',
             missing: 'checksum-tool',
         });
+    });
+});
+
+describe('planInstall on This computer on Windows (US-6.2)', () => {
+    it('uploads the Windows build of each architecture to This computer on Windows (US-6.2)', () => {
+        const windows = (arch: string) => hello({ os: 'Windows', arch, checksum: 'builtin' });
+        expect(planInstall(windows('x86_64'), manifest)).toMatchObject({ kind: 'upload', platform: 'windows-x64' });
+        expect(planInstall(windows('arm64'), manifest)).toMatchObject({ kind: 'upload', platform: 'windows-arm64' });
+        const installed = hello({
+            os: 'Windows',
+            arch: 'x86_64',
+            installed: [{ sha256: 'd'.repeat(64), version: '0.2.0' }],
+        });
+        expect(planInstall(installed, manifest)).toEqual({ kind: 'run', sha256: 'd'.repeat(64) });
     });
 });

@@ -1,9 +1,8 @@
-import { existsSync } from 'node:fs';
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
 import {
     alive as aliveHere,
-    LOCAL_DAEMON,
     launchLocal,
+    localMissing,
     localShell,
     removeLocalDaemon,
     scratchLocal,
@@ -45,7 +44,7 @@ interface SoakTarget {
     readonly relaunch: () => Promise<{ readonly launched: Launched; readonly terminal: Locator }>;
     readonly alive: (pid: number) => boolean;
     /** Removes the daemon and its install. */
-    readonly remove: () => void;
+    readonly remove: () => void | Promise<void>;
 }
 
 async function screenText(terminal: Locator): Promise<string> {
@@ -149,7 +148,7 @@ async function soakApp(target: SoakTarget): Promise<void> {
             target: '0',
         });
     } finally {
-        target.remove();
+        await target.remove();
     }
 }
 
@@ -162,7 +161,8 @@ test.describe('soak: the app quits and crashes (NFR-11, US-2.1.1)', () => {
 });
 
 test.describe('soak: the app quits and crashes with a session on This computer (NFR-11, US-4.3)', () => {
-    test.skip(process.platform !== 'darwin' || !existsSync(LOCAL_DAEMON), 'needs macOS and pnpm build:daemon');
+    const missingLocal = localMissing();
+    test.skip(missingLocal !== undefined, missingLocal);
 
     test(`launches ${CYCLES} times ending in a quit and ${CYCLES} ending in a crash, and the local session stays`, async () => {
         await soakApp(onThisComputer());

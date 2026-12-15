@@ -69,6 +69,7 @@ if (container !== null) {
         composed = composeWorkspace({
             client: new HostClient(port),
             isMac: window.trc.platform === 'darwin',
+            localPaths: window.trc.platform === 'win32' ? 'windows' : 'posix',
             assistiveTechnology: () => assistiveTechnology.active,
             palette,
             hosts: window.trc.hosts,

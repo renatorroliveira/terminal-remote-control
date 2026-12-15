@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
-import { electronMainPid, killMatching, openSockets, processTree } from '../test-platform';
-import { LOCAL_DAEMON, launchLocal, localShell, removeLocalDaemon, scratchLocal } from './support/local-host';
+import { electronMainPid, killMatching, openSockets, processTable, processTree } from '../test-platform';
+import { launchLocal, localMissing, localShell, removeLocalDaemon, scratchLocal } from './support/local-host';
 import {
     launchWithTestHosts,
     openTerminal,
@@ -49,8 +49,14 @@ async function expectNoListeners(app: ElectronApplication): Promise<void> {
     expect(debugging.every(Boolean)).toBe(true);
 }
 
-/** The processes run from a daemon installed in `trcHome`: its core and every holder (US-4.1). */
+/** The processes run from a daemon installed in `trcHome`: its core and every holder (US-4.1, US-6.2). */
 function daemonProcesses(trcHome: string): readonly number[] {
+    if (process.platform === 'win32') {
+        const versions = `${join(realpathSync.native(trcHome), 'versions')}\\`.toLowerCase();
+        return processTable()
+            .filter((entry) => entry.command.toLowerCase().includes(versions))
+            .map((entry) => entry.pid);
+    }
     try {
         const out = execFileSync('pgrep', ['-f', `${realpathSync(trcHome)}/versions/`], { encoding: 'utf8' });
         return out.split('\n').filter(Boolean).map(Number);
@@ -91,8 +97,9 @@ test.describe('no listening sockets after connect, create and reconnect (SEC-01.
     });
 });
 
-test.describe('no listening sockets on This computer (SEC-01.1, US-4.1)', () => {
-    test.skip(process.platform !== 'darwin' || !existsSync(LOCAL_DAEMON), 'needs macOS and pnpm build:daemon');
+test.describe('no listening sockets on This computer (SEC-01.1, US-4.1, US-6.2)', () => {
+    const missingLocal = localMissing();
+    test.skip(missingLocal !== undefined, missingLocal);
 
     test('opens none in any app process, nor in the local core or its holders', async () => {
         const local = scratchLocal();
@@ -107,7 +114,7 @@ test.describe('no listening sockets on This computer (SEC-01.1, US-4.1)', () => 
             const after = daemonProcesses(local.trcHome);
             expect([...openSockets(after, 'tcp-listen'), ...openSockets(after, 'udp')]).toEqual([]);
         } finally {
-            removeLocalDaemon(local.trcHome);
+            await removeLocalDaemon(local.trcHome);
         }
     });
 });

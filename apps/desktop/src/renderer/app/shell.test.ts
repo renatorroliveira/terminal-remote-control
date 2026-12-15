@@ -87,7 +87,7 @@ const THIS_COMPUTER = {
 } as const;
 
 /** A connection whose daemon `manager` runs. */
-function runBy(manager: 'launchd' | 'detached') {
+function runBy(manager: 'launchd' | 'windowsRun' | 'detached') {
     return { ...CONNECTED, daemon: { ...CONNECTED.daemon, service: { manager, sessionsEndAtLogout: false } } };
 }
 
@@ -824,6 +824,23 @@ describe('Shell: shared sessions (US-2.6)', () => {
         expect(shell.state.getState().sizeSetElsewhere).toEqual(new Set(['host-0/a']));
         shell.terminalNotice('host-0/a', { kind: 'size', setElsewhere: false });
         expect(shell.state.getState().sizeSetElsewhere).toEqual(new Set());
+    });
+});
+
+describe('Shell host reports on Windows (US-6.2.1)', () => {
+    it('says once on Windows, with what to do, that This computer’s daemon will not start at sign-in (US-6.2.1)', async () => {
+        const { client, spoken } = await setup(false, {}, { local: true, platform: 'windows' });
+        const lost = { status: 'disconnected', reason: 'ping-timeout' } as const;
+        client.push('local', runBy('windowsRun'));
+        expect(spoken.filter((text) => text.includes('sign in'))).toEqual([]);
+        client.push('local', lost);
+        client.push('local', runBy('detached'));
+        const warning =
+            'This computer’s daemon is not set to start when you sign in, so your sessions come back only once the ' +
+            'app connects again. If trcd is turned off in Settings, Apps, Startup, turn it on. Then choose Restart ' +
+            'daemon in the details of This computer.';
+        expect(spoken.filter((text) => text.includes('sign in'))).toEqual([warning]);
+        expect(spoken.some((text) => text.includes('LaunchAgent'))).toBe(false);
     });
 });
 

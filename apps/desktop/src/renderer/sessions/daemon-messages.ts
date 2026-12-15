@@ -75,6 +75,12 @@ export const detailsMessages = {
         defaultMessage: 'As a LaunchAgent, which starts at login',
         description: 'How the daemon runs: as a macOS launchd LaunchAgent, which starts it at login.',
     }),
+    windowsRun: defineMessage({
+        id: 'details.windowsRun',
+        defaultMessage: 'From Windows’ startup apps, which start it when you sign in',
+        description:
+            'How the daemon runs on Windows: from the user’s startup apps, which start it at sign-in (US-6.2.1).',
+    }),
     detached: defineMessage({
         id: 'details.detached',
         defaultMessage: 'On its own, outside any service manager',

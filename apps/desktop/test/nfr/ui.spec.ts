@@ -1,8 +1,7 @@
-import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { launchApp } from '../e2e/support/launch';
-import { LOCAL_DAEMON, launchLocal, removeLocalDaemon, scratchLocal } from '../e2e/support/local-host';
+import { launchLocal, localMissing, removeLocalDaemon, scratchLocal } from '../e2e/support/local-host';
 import {
     launchWithTestHosts,
     openTerminal,
@@ -326,7 +325,8 @@ test.describe('UI echo latency on live hosts (NFR-02)', () => {
 });
 
 test.describe('UI echo latency on This computer (NFR-01)', () => {
-    test.skip(process.platform !== 'darwin' || !existsSync(LOCAL_DAEMON), 'needs macOS and pnpm build:daemon');
+    const missingLocal = localMissing();
+    test.skip(missingLocal !== undefined, missingLocal);
 
     test('readies the echo of typing in a local session within one frame, p99 (NFR-01)', async () => {
         const local = scratchLocal();
@@ -358,7 +358,7 @@ test.describe('UI echo latency on This computer (NFR-01)', () => {
             await app.close();
             expect(app99).toBeLessThanOrEqual(ECHO_ALLOWANCE_MS);
         } finally {
-            removeLocalDaemon(local.trcHome);
+            await removeLocalDaemon(local.trcHome);
         }
     });
 });

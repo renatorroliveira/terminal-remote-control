@@ -1,6 +1,7 @@
 import { Terminal } from '@xterm/xterm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TerminalLinks } from './hyperlinks';
+import type { PathStyle } from './link-detector';
 
 const disposables: { dispose(): void }[] = [];
 
@@ -10,10 +11,10 @@ afterEach(() => {
     }
 });
 
-function setUp(cols = 40) {
+function setUp(cols = 40, paths?: PathStyle) {
     const terminal = new Terminal({ cols, rows: 6, scrollback: 100, allowProposedApi: true });
     const activated: string[] = [];
-    const links = new TerminalLinks(terminal, (link) => activated.push(link.target));
+    const links = new TerminalLinks(terminal, (link) => activated.push(link.target), undefined, paths);
     disposables.push(links, terminal);
     const write = (text: string): Promise<void> => new Promise((resolve) => terminal.write(text, resolve));
     return { terminal, links, write, activated };
@@ -70,6 +71,18 @@ describe('TerminalLinks: the link under a cell (US-1.12.3)', () => {
             { text: 'a.txt', target: 'file:///tmp/a.txt' },
             { text: 'https://example.com', target: 'https://example.com' },
         ]);
+    });
+
+    it('finds and lists This computer’s file paths by the text they show, opening their file URL (US-1.12.3)', async () => {
+        const { links, write } = setUp(40, 'windows');
+        const path = 'D:\\Projects\\notes.txt';
+        await write(`edit ${path} now`);
+        const link = { text: path, target: 'file:///D:/Projects/notes.txt' };
+        expect(links.linkAt(0, 'edit '.length)).toEqual(link);
+        expect(links.visible()).toEqual([link]);
+        const remote = setUp(40);
+        await remote.write(`edit ${path} now`);
+        expect(remote.links.visible()).toEqual([]);
     });
 
     it('forgets hyperlinks of a full-screen program when it exits', async () => {

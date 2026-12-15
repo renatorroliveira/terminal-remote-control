@@ -16,6 +16,20 @@ describe('buildBootstrapScript', () => {
         expect(() => buildBootstrapScript('main\n', { nonce: 'ab', root })).toThrow(/install location/);
     });
 
+    it('sends This computer on Windows only the parameters, with a Windows path (US-6.2, P-101)', () => {
+        const root = "C:\\Users\\O'Brien\\.trc";
+        const script = buildBootstrapScript('', { nonce: 'ab', root, windows: true });
+        expect(script).toBe("TRC_NONCE='ab'\nTRC_ROOT='C:\\Users\\O'\\''Brien\\.trc'\n");
+        expect(() => buildBootstrapScript('', { nonce: 'ab', root })).toThrow(/install location/);
+    });
+
+    it.each(['relative\\path', 'C:\\', 'C:relative', '\\\\server\\share', 'C:\\a"b', ''])(
+        'refuses the Windows root %j',
+        (root) => {
+            expect(() => buildBootstrapScript('', { nonce: 'ab', root, windows: true })).toThrow(/install location/);
+        },
+    );
+
     it('refuses a nonce that is not hexadecimal', () => {
         expect(() => buildBootstrapScript('main\n', { nonce: "x'; rm", root: '~/.trc' })).toThrow(/nonce/);
     });

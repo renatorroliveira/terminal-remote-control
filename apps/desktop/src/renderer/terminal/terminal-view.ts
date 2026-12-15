@@ -16,6 +16,7 @@ import { CursorBlink } from './cursor-blink';
 import { type FindMatch, type FindOptions, type FindResult, findMatches } from './find';
 import { type TerminalLink, TerminalLinks } from './hyperlinks';
 import { KittyKeyboard } from './kitty-keyboard';
+import type { PathStyle } from './link-detector';
 import type { InputRefusal, TerminalNotice } from './notices';
 import { OutputAnnouncer, type OutputSpeech } from './output-announcer';
 import { encodePaste, pastedLines } from './paste';
@@ -86,6 +87,8 @@ export interface TerminalViewOptions {
     readonly scrollback?: number;
     /** The user opened a link with Command+click, or Control+click off macOS (US-1.12.3). */
     readonly onLink?: (link: TerminalLink) => void;
+    /** How This computer writes file paths, for its terminals, which detect them as links (US-1.12.3); none elsewhere. */
+    readonly localPaths?: PathStyle;
     /** The user pasted more than one line, which waits for a confirmation (US-1.12.2); without it, it is sent. */
     readonly onPasteRequest?: (text: string) => void;
     /** Something to show or announce, such as a copy past the selection cap. */
@@ -192,6 +195,7 @@ export class TerminalView {
             this.terminal,
             (link) => options.onLink?.(link),
             (event) => this.#linkModifier(event),
+            options.localPaths,
         );
     }
 

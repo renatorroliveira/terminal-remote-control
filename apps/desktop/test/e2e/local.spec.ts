@@ -1,30 +1,32 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { launchApp, skipFirstQuitNotice } from './support/launch';
+import { forceKill } from '../test-platform';
 import {
     alive,
-    LOCAL_DAEMON,
     launchLocal,
+    localCommand,
+    localMissing,
     localShell,
     removeLocalDaemon,
     type ScratchLocal,
     scratchLocal,
+    startLocal,
 } from './support/local-host';
 import { rowTexts } from './support/test-host';
 
-test.describe('This computer (US-4.1, US-4.2)', () => {
-    test.skip(process.platform !== 'darwin' || !existsSync(LOCAL_DAEMON), 'needs macOS and pnpm build:daemon');
+test.describe('This computer (US-4.1, US-4.2, US-6.2)', () => {
+    const missingLocal = localMissing();
+    test.skip(missingLocal !== undefined, missingLocal);
     const scratch = { trcHome: '' };
-    test.afterEach(() => {
-        removeLocalDaemon(scratch.trcHome);
+    test.afterEach(async () => {
+        await removeLocalDaemon(scratch.trcHome);
     });
 
     test('installs its daemon at launch, lists it first, and runs a local shell without SSH', async () => {
         const local = scratchLocal();
         scratch.trcHome = local.trcHome;
-        skipFirstQuitNotice(local.trcHome);
-        const app = await launchApp([], { TRC_HOME: local.trcHome, TRC_TEST_LOCAL_HOME: local.localHome });
+        const app = await startLocal(local);
         const window = await app.firstWindow();
         const hosts = window.getByRole('list', { name: 'Known hosts' });
         await expect(hosts.getByRole('listitem').first()).toContainText('This computer', { timeout: 20_000 });
@@ -33,19 +35,49 @@ test.describe('This computer (US-4.1, US-4.2)', () => {
         const terminal = window.getByRole('textbox', { name: /, This computer$/ });
         await terminal.waitFor({ timeout: 30_000 });
         await terminal.focus();
-        await window.keyboard.type('echo "local-$((6*7))"');
+        await window.keyboard.type(localCommand({ sh: 'echo "local-$((6*7))"', powershell: '"local-$(6*7)"' }));
         await window.keyboard.press('Enter');
         await expect.poll(() => rowTexts(terminal), { timeout: 15_000 }).toContain('local-42');
         await app.close();
     });
 
-    test('a quit, a crash, a force-kill and a killed daemon end no local session (US-4.3.1, US-4.3.2)', async () => {
+    test('runs PowerShell with PSReadLine: history, completion and its redraws (US-6.2.6)', async () => {
+        test.skip(process.platform !== 'win32', 'PowerShell is This computer’s default shell on Windows');
+        const local = scratchLocal();
+        scratch.trcHome = local.trcHome;
+        const { app, window } = await launchLocal(local);
+        await window.getByRole('button', { name: 'New session on This computer' }).click();
+        const terminal = window.getByRole('textbox', { name: /, This computer$/ });
+        await terminal.waitFor({ timeout: 30_000 });
+        await terminal.focus();
+        const screen = async (): Promise<readonly string[]> => rowTexts(terminal);
+        await expect.poll(async () => (await screen()).join('\n'), { timeout: 30_000 }).toMatch(/^PS .*> *$/m);
+        await window.keyboard.type('Write-Output ("psrl-" + "one")');
+        await window.keyboard.press('Enter');
+        const outputs = async (): Promise<number> => (await screen()).filter((row) => row === 'psrl-one').length;
+        await expect.poll(outputs, { timeout: 15_000 }).toBe(1);
+        await window.keyboard.press('ArrowUp');
+        await window.keyboard.press('Enter');
+        await expect.poll(outputs, { timeout: 15_000 }).toBe(2);
+        await window.keyboard.type('Get-ChildIt');
+        await window.keyboard.press('Tab');
+        const completed = async (): Promise<boolean> => completedRow(await screen());
+        await expect.poll(completed, { timeout: 15_000 }).toBe(true);
+        await app.close();
+    });
+
+    test('a quit, a crash, a force-kill and a killed daemon end no local session (US-4.3.1, US-4.3.2, US-6.2.3)', async () => {
         test.setTimeout(240_000);
         const local = scratchLocal();
         scratch.trcHome = local.trcHome;
         await quitCrashAndKill(local);
     });
 });
+
+/** Whether PSReadLine completed `Get-ChildIt` on the prompt's row. */
+function completedRow(rows: readonly string[]): boolean {
+    return rows.some((row) => row.endsWith('> Get-ChildItem'));
+}
 
 /** How many of This computer's sessions the app cached in `sessions.json` for the next launch (US-2.3.2). */
 function cachedLocalSessions(trcHome: string): number {
@@ -58,7 +90,8 @@ function cachedLocalSessions(trcHome: string): number {
 }
 
 /**
- * Quits, crashes and force-kills the app with a local session open, then kills the local core, checking after each
+ * Quits, crashes and force-kills the app with a local session open (on Windows ending its whole process tree, as
+ * Task Manager's End process tree does), then kills the local core, checking after each
  * that the session's shell runs, and that the last launch shows it (US-4.3.1, US-4.3.2).
  */
 async function quitCrashAndKill(local: ScratchLocal): Promise<void> {
@@ -74,7 +107,7 @@ async function quitCrashAndKill(local: ScratchLocal): Promise<void> {
     expect(alive(pid)).toBe(true);
     const killed = await launchLocal(local);
     const gone = killed.app.waitForEvent('close');
-    process.kill(killed.app.process().pid ?? 0, 'SIGKILL');
+    forceKill(killed.app.process().pid ?? 0);
     await gone;
     expect(alive(pid)).toBe(true);
     const last = await launchLocal(local);

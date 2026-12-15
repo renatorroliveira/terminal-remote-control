@@ -20,7 +20,7 @@ import {
     RESERVED_REQUEST_IDS,
 } from '../../shared/connection';
 import { type BootstrapFailure, type BootstrapOutcome, runBootstrap, runRemoval } from '../bootstrap/driver';
-import type { DaemonManifest, DaemonPlatform } from '../bootstrap/manifest';
+import type { BundledPlatform, DaemonManifest } from '../bootstrap/manifest';
 import { buildBootstrapScript } from '../bootstrap/script';
 import type { AppLogger } from '../logging/app-log';
 import type { ConnectionListener, HostConnectionLike } from '../port/router';
@@ -53,10 +53,12 @@ export interface ConnectionRuntime {
     readonly appVersion: string;
     readonly bootstrapTemplate: string;
     readonly manifest: DaemonManifest;
-    readonly readBinary: (platform: DaemonPlatform) => Promise<Uint8Array>;
+    readonly readBinary: (platform: BundledPlatform) => Promise<Uint8Array>;
     readonly log: AppLogger;
     /** The home folder This computer's daemon gets; a scratch one in test builds (P-58), the user's otherwise. */
     readonly localHome?: string | undefined;
+    /** On Windows, the bundled `trcd.exe` whose `bootstrap` installs This computer's daemon (US-6.2, P-101). */
+    readonly localTrcd?: string | undefined;
 }
 
 type Answer = Extract<ServerMessage, { type: 'welcome' | 'incompatible' }>;
@@ -103,7 +105,7 @@ export class HostConnection implements HostConnectionLike {
         this.#listener = listener;
         this.#transport =
             target.local === true
-                ? new LocalTransport({ env: runtime.env, home: runtime.localHome })
+                ? new LocalTransport({ env: runtime.env, home: runtime.localHome, trcd: runtime.localTrcd })
                 : new SshTransport(runtime, target, (line) => this.#onHelper(line));
     }
 
@@ -237,10 +239,7 @@ export class HostConnection implements HostConnectionLike {
         const outcome = await runRemoval(
             { input: opened.child.stdin, output: opened.child.stdout },
             {
-                script: buildBootstrapScript(this.#runtime.bootstrapTemplate, {
-                    nonce: bootNonce,
-                    root: this.#target.installRoot,
-                }),
+                script: this.#bootstrapScript(bootNonce),
                 nonce: bootNonce,
             },
         );
@@ -260,6 +259,18 @@ export class HostConnection implements HostConnectionLike {
         return closed.kind === 'host-key-unknown'
             ? { kind: 'other', details: 'connect to the host first to trust its key' }
             : closed;
+    }
+
+    /**
+     * The bootstrap's input: the parameters and `bootstrap.sh`, or on Windows only the parameters, which
+     * `trcd.exe bootstrap` reads before it speaks the same lines (US-6.2, P-101).
+     */
+    #bootstrapScript(nonce: string): string {
+        const root = this.#target.installRoot;
+        if (this.#target.local === true && this.#runtime.localTrcd !== undefined) {
+            return buildBootstrapScript('', { nonce, root, windows: true });
+        }
+        return buildBootstrapScript(this.#runtime.bootstrapTemplate, { nonce, root });
     }
 
     /** Starts the transport's channel. */
@@ -285,10 +296,7 @@ export class HostConnection implements HostConnectionLike {
         const outcome = await runBootstrap(
             { input: opened.child.stdin, output: opened.child.stdout },
             {
-                script: buildBootstrapScript(runtime.bootstrapTemplate, {
-                    nonce: bootNonce,
-                    root: this.#target.installRoot,
-                }),
+                script: this.#bootstrapScript(bootNonce),
                 nonce: bootNonce,
                 manifest: runtime.manifest,
                 readBinary: runtime.readBinary,

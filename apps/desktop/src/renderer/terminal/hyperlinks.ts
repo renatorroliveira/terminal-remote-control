@@ -2,7 +2,7 @@ import type { IBuffer, IDisposable, ILink, IMarker, Terminal } from '@xterm/xter
 import { MAX_LINK_LENGTH } from '../../shared/links';
 import { hasBidiControls, stripBidiControls, stripControlCharacters } from '../../shared/text';
 import { type BufferCell, LogicalText, logicalEnd, logicalStart } from './buffer-lines';
-import { detectLinks } from './link-detector';
+import { detectLinks, type PathStyle } from './link-detector';
 
 /** A link in the terminal: the text it shows and the target it opens (US-1.12.3). */
 export interface TerminalLink {
@@ -29,20 +29,31 @@ const MOST_HYPERLINKS = 500;
 const COMMAND_CLICK: LinkModifier = (event) => event.metaKey;
 
 /**
- * The links in a terminal: OSC 8 hyperlinks, tracked as programs print them, and URLs detected in the text. It
- * finds the link under a cell for a modifier+click on the Accessible Text Surface, lists the links on the screen,
- * and lets xterm.js open them with the same modifier while a program takes the mouse.
+ * The links in a terminal: OSC 8 hyperlinks, tracked as programs print them, and URLs detected in the text, with
+ * absolute file paths in This computer's terminals. It finds the link under a cell for a modifier+click on the
+ * Accessible Text Surface, lists the links on the screen, and lets xterm.js open them with the same modifier while a
+ * program takes the mouse.
  */
 export class TerminalLinks {
     readonly #terminal: Terminal;
+    readonly #paths: PathStyle | undefined;
     readonly #disposables: readonly IDisposable[];
     #normal: Hyperlink[] = [];
     #alternate: Hyperlink[] = [];
     #open: { readonly target: string; readonly start: Anchor } | undefined;
 
-    /** Tracks `terminal`'s links; `onActivate` opens one that xterm.js activated with `modifier`. */
-    constructor(terminal: Terminal, onActivate: (link: TerminalLink) => void, modifier: LinkModifier = COMMAND_CLICK) {
+    /**
+     * Tracks `terminal`'s links; `onActivate` opens one that xterm.js activated with `modifier`. With `paths`, as
+     * This computer writes them, it also detects absolute file paths (US-1.12.3).
+     */
+    constructor(
+        terminal: Terminal,
+        onActivate: (link: TerminalLink) => void,
+        modifier: LinkModifier = COMMAND_CLICK,
+        paths?: PathStyle,
+    ) {
         this.#terminal = terminal;
+        this.#paths = paths;
         terminal.options.linkHandler = {
             activate: (event, target) =>
                 modifier(event) && usableTarget(target) && onActivate({ text: target, target }),
@@ -57,7 +68,7 @@ export class TerminalLinks {
         ];
     }
 
-    /** The link under a cell of the active buffer, a hyperlink before a detected URL. */
+    /** The link under a cell of the active buffer, a hyperlink before a detected URL or path. */
     linkAt(row: number, column: number): TerminalLink | undefined {
         const cell = { row, column };
         const hyperlink = [...this.#active()].reverse().find((link) => this.#contains(link, cell));
@@ -66,13 +77,13 @@ export class TerminalLinks {
         }
         const line = new LogicalText(this.#terminal.buffer.active, row, this.#terminal.cols);
         const offset = line.offsetOf(cell);
-        const found = detectLinks(line.text).find(
+        const found = detectLinks(line.text, this.#paths).find(
             (link) => offset !== undefined && link.start <= offset && offset < link.end,
         );
-        return found === undefined ? undefined : { text: found.target, target: found.target };
+        return found === undefined ? undefined : { text: found.text, target: found.target };
     }
 
-    /** The links on the screen, each once: hyperlinks, then detected URLs, top to bottom. */
+    /** The links on the screen, each once: hyperlinks, then detected URLs and paths, top to bottom. */
     visible(): readonly TerminalLink[] {
         const buffer = this.#terminal.buffer.active;
         const first = buffer.viewportY;
@@ -83,7 +94,9 @@ export class TerminalLinks {
         const detected: TerminalLink[] = [];
         for (let row = logicalStart(buffer, first); row <= last; row = logicalEnd(buffer, row)) {
             const line = new LogicalText(buffer, row, this.#terminal.cols);
-            detected.push(...detectLinks(line.text).map((link) => ({ text: link.target, target: link.target })));
+            detected.push(
+                ...detectLinks(line.text, this.#paths).map((link) => ({ text: link.text, target: link.target })),
+            );
         }
         return unique([...hyperlinks, ...detected]);
     }
@@ -164,13 +177,13 @@ export class TerminalLinks {
     #providedLinks(row: number, modifier: LinkModifier, onActivate: (link: TerminalLink) => void): ILink[] {
         const buffer: IBuffer = this.#terminal.buffer.active;
         const line = new LogicalText(buffer, row, this.#terminal.cols);
-        return detectLinks(line.text).map((link) => {
+        return detectLinks(line.text, this.#paths).map((link) => {
             const start = line.cellOf(link.start);
             const end = line.cellOf(link.end - 1);
             return {
                 range: { start: { x: start.column + 1, y: start.row + 1 }, end: { x: end.column + 1, y: end.row + 1 } },
                 text: link.target,
-                activate: (event) => modifier(event) && onActivate({ text: link.target, target: link.target }),
+                activate: (event) => modifier(event) && onActivate({ text: link.text, target: link.target }),
             };
         });
     }

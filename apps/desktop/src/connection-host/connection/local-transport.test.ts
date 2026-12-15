@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LocalTransport, localEnvironment } from './local-transport';
+import { LocalTransport, localEnvironment, windowsEnvironment } from './local-transport';
 
 const ENV = {
     HOME: '/home/tester',
@@ -28,6 +28,31 @@ describe('localEnvironment (P-59)', () => {
 
     it('gives a test build’s daemon its scratch home (P-58)', () => {
         expect(localEnvironment({ env: ENV, home: '/tmp/scratch' })['HOME']).toBe('/tmp/scratch');
+    });
+});
+
+describe('windowsEnvironment (US-6.2, P-101)', () => {
+    it('passes on only what Windows programs need and the user folders, never secrets or the app’s own', () => {
+        const env = {
+            SystemRoot: 'C:\\Windows',
+            PATH: 'C:\\Windows\\System32',
+            USERPROFILE: 'C:\\Accounts\\t',
+            LOCALAPPDATA: 'C:\\Accounts\\t\\AppData\\Local',
+            SSH_AUTH_SOCK: '\\\\.\\pipe\\openssh-ssh-agent',
+            SECRET_TOKEN: 'never-passed',
+            ELECTRON_RUN_AS_NODE: '1',
+        };
+        expect(windowsEnvironment(env)).toEqual({
+            SystemRoot: 'C:\\Windows',
+            PATH: 'C:\\Windows\\System32',
+            USERPROFILE: 'C:\\Accounts\\t',
+            LOCALAPPDATA: 'C:\\Accounts\\t\\AppData\\Local',
+        });
+    });
+
+    it('says when the app has lost the daemon it bundles', async () => {
+        const transport = new LocalTransport({ env: {}, trcd: join(tmpdir(), 'trc-missing', 'trcd.exe') });
+        expect(await transport.check()).toMatchObject({ kind: 'other' });
     });
 });
 

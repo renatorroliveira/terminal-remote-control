@@ -175,6 +175,10 @@
     "defaultMessage": "No session is open.",
     "description": "Announced when a command needs an open session."
   },
+  "announce.noSignInStart": {
+    "defaultMessage": "{host}’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If trcd is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of {host}.",
+    "description": "Announced and listed when This computer’s daemon on Windows will not start at sign-in (US-6.2.1)."
+  },
   "announce.openEnded": {
     "defaultMessage": "{session} ended: {state}.",
     "description": "Announced politely when the open session’s shell ends; state is, for example, “Exited with code 1”."
@@ -514,6 +518,10 @@
   "details.version": {
     "defaultMessage": "Daemon version",
     "description": "Label."
+  },
+  "details.windowsRun": {
+    "defaultMessage": "From Windows’ startup apps, which start it when you sign in",
+    "description": "How the daemon runs on Windows: from the user’s startup apps, which start it at sign-in (US-6.2.1)."
   },
   "ended.region": {
     "defaultMessage": "Session ended",
@@ -2124,10 +2132,6 @@
   "sidebar.knownHosts": {
     "defaultMessage": "Known hosts",
     "description": "Accessible name of the list of known hosts."
-  },
-  "sidebar.localLater": {
-    "defaultMessage": "Sessions on this computer arrive in a later release.",
-    "description": "Shown above the hosts on Windows, where This computer is not available yet."
   },
   "sidebar.newHost": {
     "defaultMessage": "New host",

@@ -8,6 +8,11 @@ describe('localHostRoot (US-4.1, P-56, P-58)', () => {
         ).toBe('/h/.trc');
     });
 
+    it('gives Windows This computer from 0.8.0, in the TRC home (US-6.2)', () => {
+        const home = 'C:\\Accounts\\t\\.trc';
+        expect(localHostRoot({ platform: 'win32', testBuild: false, seam: { background: false }, home })).toBe(home);
+    });
+
     it('has none before the desktop platforms with a local daemon arrive (PRD §7.4)', () => {
         expect(
             localHostRoot({ platform: 'linux', testBuild: false, seam: { background: false }, home: '/h/.trc' }),

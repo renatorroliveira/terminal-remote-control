@@ -1,8 +1,6 @@
-import { existsSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { shortcutKeys } from '../test-platform';
-import { launchApp, skipFirstQuitNotice } from './support/launch';
-import { LOCAL_DAEMON, removeLocalDaemon, scratchLocal } from './support/local-host';
+import { localCommand, localMissing, removeLocalDaemon, scratchLocal, startLocal } from './support/local-host';
 import {
     E2E_HOST,
     launchWithTestHosts,
@@ -87,21 +85,18 @@ test.describe('commands in a live session (US-5.1, US-5.2, US-5.3, US-5.4)', () 
     });
 });
 
-test.describe('commands on This computer (US-5.1, US-5.2, P-71)', () => {
-    test.skip(process.platform !== 'darwin' || !existsSync(LOCAL_DAEMON), 'needs macOS and pnpm build:daemon');
+test.describe('commands on This computer (US-5.1, US-5.2, US-6.3, P-71)', () => {
+    const missingLocal = localMissing();
+    test.skip(missingLocal !== undefined, missingLocal);
     const scratch = { trcHome: '' };
-    test.afterEach(() => {
-        removeLocalDaemon(scratch.trcHome);
+    test.afterEach(async () => {
+        await removeLocalDaemon(scratch.trcHome);
     });
 
-    test('marks the commands of the login shell, announces the one that fails, and moves to it', async () => {
+    test('marks the commands of the default shell, announces the one that fails, and moves to it', async () => {
         const local = scratchLocal();
         scratch.trcHome = local.trcHome;
-        skipFirstQuitNotice(local.trcHome);
-        const app = await launchApp(['--screen-reader-mode=on'], {
-            TRC_HOME: local.trcHome,
-            TRC_TEST_LOCAL_HOME: local.localHome,
-        });
+        const app = await startLocal(local, ['--screen-reader-mode=on']);
         const window = await app.firstWindow();
         await recordSpeech(window);
         await window.getByRole('button', { name: 'Disconnect This computer' }).waitFor({ timeout: 60_000 });
@@ -110,13 +105,14 @@ test.describe('commands on This computer (US-5.1, US-5.2, P-71)', () => {
         await terminal.waitFor({ timeout: 30_000 });
         await terminal.focus();
         await prompted(terminal);
-        await run(window, '(exit 3)');
+        const failing = localCommand({ sh: '(exit 3)', powershell: 'cmd /c exit 3' });
+        await run(window, failing);
         await expect
             .poll(() => spokenWith(window, 'Command failed, exit code 3.'), { timeout: 15_000 })
             .not.toEqual([]);
         await window.keyboard.press(shortcutKeys('command.previous'));
         await expect
-            .poll(() => spokenWith(window, '(exit 3). Failed, exit code 3.'), { timeout: 5_000 })
+            .poll(() => spokenWith(window, `${failing}. Failed, exit code 3.`), { timeout: 5_000 })
             .not.toEqual([]);
         await app.close();
     });

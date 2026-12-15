@@ -6,11 +6,22 @@ export const DAEMON_PLATFORMS = ['linux-x64', 'linux-arm64', 'darwin-universal']
 /** One bundled daemon platform. */
 export type DaemonPlatform = (typeof DAEMON_PLATFORMS)[number];
 
-/** The Windows builds of `trcd`, which run the app's SSH helpers on Windows and never go to a host (D-66). */
+/**
+ * The Windows builds of `trcd`, which run the app's SSH helpers on Windows (D-66) and are This computer's daemon
+ * there (US-6.2), installed by the local bootstrap; they never go to a remote host.
+ */
 export const WINDOWS_PLATFORMS = ['windows-x64', 'windows-arm64'] as const;
 
 /** One Windows build of `trcd`. */
 export type WindowsPlatform = (typeof WINDOWS_PLATFORMS)[number];
+
+/** Any bundled daemon build. */
+export type BundledPlatform = DaemonPlatform | WindowsPlatform;
+
+/** The binary's file name in a bundled platform's folder: `trcd.exe` for Windows, `trcd` elsewhere. */
+export function binaryName(platform: BundledPlatform): string {
+    return platform.startsWith('windows-') ? 'trcd.exe' : 'trcd';
+}
 
 /** One bundled daemon binary. */
 export interface DaemonBinary {
@@ -25,7 +36,7 @@ export interface DaemonManifest {
     /** The daemon version every bundled binary reports. */
     readonly version: string;
     /** The binaries, by platform. */
-    readonly binaries: Readonly<Partial<Record<DaemonPlatform | WindowsPlatform, DaemonBinary>>>;
+    readonly binaries: Readonly<Partial<Record<BundledPlatform, DaemonBinary>>>;
 }
 
 const binarySchema = z.strictObject({

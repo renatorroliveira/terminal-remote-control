@@ -631,6 +631,24 @@
       "value": "No session is open."
     }
   ],
+  "announce.noSignInStart": [
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": "’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If trcd is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of "
+    },
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": "."
+    }
+  ],
   "announce.openEnded": [
     {
       "type": 1,
@@ -1443,6 +1461,12 @@
     {
       "type": 0,
       "value": "Daemon version"
+    }
+  ],
+  "details.windowsRun": [
+    {
+      "type": 0,
+      "value": "From Windows’ startup apps, which start it when you sign in"
     }
   ],
   "ended.region": [
@@ -4938,12 +4962,6 @@
     {
       "type": 0,
       "value": "Known hosts"
-    }
-  ],
-  "sidebar.localLater": [
-    {
-      "type": 0,
-      "value": "Sessions on this computer arrive in a later release."
     }
   ],
   "sidebar.newHost": [

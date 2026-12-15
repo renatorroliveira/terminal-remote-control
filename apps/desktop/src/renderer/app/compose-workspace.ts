@@ -21,6 +21,7 @@ import {
 } from '../sessions/workspace-controller';
 import { sessionName } from '../sessions/workspace-model';
 import type { TerminalLink } from '../terminal/hyperlinks';
+import type { PathStyle } from '../terminal/link-detector';
 import type { TerminalNotice } from '../terminal/notices';
 import { floodMessage } from '../terminal/output-messages';
 import { type SessionSpeech, TerminalRegistry } from '../terminal/terminal-registry';
@@ -37,6 +38,8 @@ export interface ComposedWorkspace {
 export interface WorkspaceSources {
     readonly client: HostClient;
     readonly isMac: boolean;
+    /** How This computer writes file paths, which its terminals detect as links (US-1.12.3). */
+    readonly localPaths?: PathStyle;
     readonly assistiveTechnology: () => boolean;
     readonly palette: TerminalPalette;
     /** Where known hosts are kept (P-18). */
@@ -81,6 +84,7 @@ export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
     const terminals = new TerminalRegistry({
         transport: sources.client,
         isMac: sources.isMac,
+        ...(sources.localPaths === undefined ? {} : { localPaths: sources.localPaths }),
         assistiveTechnology: sources.assistiveTechnology,
         palette: sources.palette,
         labelFor: (hostId: string, session: SessionInfo) => ({
@@ -128,7 +132,6 @@ export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
     workspace = new WorkspaceController(sources.client, terminals, sources.hosts, {
         ...workspaceOptions(sources),
         localName: intl.formatMessage(thisComputerMessage),
-        localSessionsLater: !sources.isMac,
     });
     return { workspace, terminals };
 }

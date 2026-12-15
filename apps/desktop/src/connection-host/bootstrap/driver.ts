@@ -4,7 +4,7 @@ import { planInstall } from './install-plan';
 import { LineReader, LineTooLongError } from './line-reader';
 import type { BootstrapErrorCode, BootstrapLine, InstalledDaemon } from './lines';
 import { parseBootstrapLine } from './lines';
-import type { DaemonManifest, DaemonPlatform } from './manifest';
+import type { BundledPlatform, DaemonManifest } from './manifest';
 
 /** A step the app shows and announces while it reaches the daemon (US-1.4.5). */
 export type BootstrapStep = 'checking' | 'uploading' | 'verifying' | 'starting';
@@ -26,7 +26,7 @@ export interface BootstrapOptions {
     /** The bundled daemons. */
     readonly manifest: DaemonManifest;
     /** Reads a bundled daemon binary. */
-    readonly readBinary: (platform: DaemonPlatform) => Promise<Uint8Array>;
+    readonly readBinary: (platform: BundledPlatform) => Promise<Uint8Array>;
     /** Called as each step starts: `checking` once the host has answered, so ssh itself has connected. */
     readonly onStep: (step: BootstrapStep) => void;
     /** How long the host may take to answer; {@link BOOTSTRAP_TIMING} when not given. */

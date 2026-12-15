@@ -343,6 +343,13 @@ export const hostAnnouncements = {
         defaultMessage: 'Couldn’t connect to {host}. {problem}',
         description: 'Announced and listed when a connection fails.',
     }),
+    noSignInStart: defineMessage<{ host: string }>({
+        id: 'announce.noSignInStart',
+        defaultMessage:
+            '{host}’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If trcd is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of {host}.',
+        description:
+            'Announced and listed when This computer’s daemon on Windows will not start at sign-in (US-6.2.1).',
+    }),
     noLaunchAgent: defineMessage<{ host: string }>({
         id: 'announce.noLaunchAgent',
         defaultMessage:

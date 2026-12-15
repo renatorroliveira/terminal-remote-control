@@ -1,4 +1,5 @@
 import type { SessionInfo } from '@trc/protocol';
+import { LOCAL_HOST_ID } from '../../shared/hosts';
 import { DEFAULT_TERMINAL_APPEARANCE, type TerminalAppearance } from '../../shared/terminal-appearance';
 import { HostRequestError } from '../connection/host-client';
 import type { AttachFailure, NewSessionOptions, SessionKey, TerminalHost } from '../sessions/workspace-controller';
@@ -6,6 +7,7 @@ import type { TerminalPalette } from '../ui/themes';
 import type { CommandDirection, CommandMove, CommandOutput } from './command-navigator';
 import type { FindOptions, FindResult } from './find';
 import type { TerminalLink } from './hyperlinks';
+import type { PathStyle } from './link-detector';
 import type { TerminalNotice } from './notices';
 import type { OutputSpeech } from './output-announcer';
 import { type LinkEvents, type ReplayStart, SessionLink, type SessionTransport } from './session-link';
@@ -38,6 +40,8 @@ export interface SessionSpeech {
 export interface TerminalRegistryOptions {
     readonly transport: SessionTransport;
     readonly isMac: boolean;
+    /** How This computer writes file paths, which its terminals detect as links (US-1.12.3). */
+    readonly localPaths?: PathStyle;
     readonly assistiveTechnology: () => boolean;
     readonly palette: TerminalPalette;
     readonly labelFor: (hostId: string, session: SessionInfo) => TerminalLabel;
@@ -553,6 +557,9 @@ export class TerminalRegistry implements TerminalHost {
             onResize: (size) => link.resize(size),
             ...(speech === undefined ? {} : { speech }),
             onLink: (link) => this.#options.onOpenLink?.(link),
+            ...(hostId === LOCAL_HOST_ID && this.#options.localPaths !== undefined
+                ? { localPaths: this.#options.localPaths }
+                : {}),
             onContextMenu: (canCopy) => this.#options.onContextMenu?.(canCopy),
             onPasteRequest: (text) => withKey(this.#keyOf(link), (key) => this.#options.onPasteRequest?.(key, text)),
             onNotice: (notice) => {

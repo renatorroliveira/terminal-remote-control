@@ -1,12 +1,12 @@
 import type { HelloLine } from './lines';
-import type { DaemonBinary, DaemonManifest, DaemonPlatform } from './manifest';
+import type { BundledPlatform, DaemonBinary, DaemonManifest } from './manifest';
 
 /** What the app does after the host's hello (US-1.4.1, US-1.4.2, US-1.4.4, US-1.4.6). */
 export type InstallPlan =
     | { readonly kind: 'run'; readonly sha256: string }
     | {
           readonly kind: 'upload';
-          readonly platform: DaemonPlatform;
+          readonly platform: BundledPlatform;
           readonly binary: DaemonBinary;
           readonly version: string;
       }
@@ -17,20 +17,30 @@ export type InstallPlan =
           readonly arch: string;
       };
 
-/** The bundled binary for each system and architecture the host reports; a Mac of either runs the universal one. */
-const PLATFORMS: ReadonlyMap<string, ReadonlyMap<string, DaemonPlatform>> = new Map([
+/**
+ * The bundled binary for each system and architecture the host reports; a Mac of either runs the universal one. Only
+ * This computer's own bootstrap reports Windows (US-6.2), as no remote host is one.
+ */
+const PLATFORMS: ReadonlyMap<string, ReadonlyMap<string, BundledPlatform>> = new Map([
     [
         'Linux',
-        new Map<string, DaemonPlatform>([
+        new Map<string, BundledPlatform>([
             ['x86_64', 'linux-x64'],
             ['arm64', 'linux-arm64'],
         ]),
     ],
     [
         'Darwin',
-        new Map<string, DaemonPlatform>([
+        new Map<string, BundledPlatform>([
             ['x86_64', 'darwin-universal'],
             ['arm64', 'darwin-universal'],
+        ]),
+    ],
+    [
+        'Windows',
+        new Map<string, BundledPlatform>([
+            ['x86_64', 'windows-x64'],
+            ['arm64', 'windows-arm64'],
         ]),
     ],
 ]);

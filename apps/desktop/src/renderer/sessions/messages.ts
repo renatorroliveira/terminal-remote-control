@@ -69,11 +69,6 @@ export const sidebarMessages = defineMessages({
         defaultMessage: 'Sessions and hosts',
         description: 'Button that shows or hides the sidebar when the window is narrow.',
     },
-    localLater: {
-        id: 'sidebar.localLater',
-        defaultMessage: 'Sessions on this computer arrive in a later release.',
-        description: 'Shown above the hosts on Windows, where This computer is not available yet.',
-    },
     empty: {
         id: 'sidebar.empty',
         defaultMessage: 'No hosts yet.',
