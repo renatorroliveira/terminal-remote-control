@@ -675,10 +675,22 @@ impl Bootstrap {
     }
 }
 
+/// The app names the location as the user wrote it, which may pass a junction or a short (8.3) name, as CI's temporary
+/// folder does; the bridge registers it, and its processes run, by the path Windows resolves (US-3.3.3).
 #[test]
 fn the_bootstrap_installs_runs_the_bridge_and_removes_the_daemon() {
     let installed = Installed::new();
-    let root = installed.base.join("bootstrapped");
+    let real = installed.base.join("real");
+    std::fs::create_dir(&real).unwrap();
+    let via = installed.base.join("via");
+    let made = Command::new("cmd")
+        .args(["/d", "/c", "mklink", "/J"])
+        .arg(&via)
+        .arg(&real)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    let root = via.join("bootstrapped");
     let bundled = PathBuf::from(env!("CARGO_BIN_EXE_trcd"));
     let sha256 = trcd::digest::sha256_file(&bundled).unwrap();
     install_and_run(&bundled, &root, &sha256);

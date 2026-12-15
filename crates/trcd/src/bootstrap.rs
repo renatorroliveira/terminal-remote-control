@@ -250,6 +250,7 @@ impl Session<'_> {
     /// Removes the daemon (US-3.3.3, P-46): unregisters it from sign-in, ends its processes, then deletes only the
     /// entries TRC creates in the install location, and the location itself once it is empty.
     fn remove(&mut self, root: &Path) -> Step<()> {
+        let root = &resolved_location(root);
         let _ = crate::autostart::unregister(root);
         if !root.is_dir() {
             self.say("REMOVED");
@@ -373,6 +374,18 @@ fn check_location(root: &Path, user: &UserId) -> Step<()> {
         crate::install::check_path(root, user).map_err(|error| install_failure(&error))?;
     }
     Ok(())
+}
+
+/// The install location as Windows resolves it, as the bridge registered it from its binary's path and as the
+/// daemon's processes name their programs: a short (8.3) name or a junction above it would name another Run value
+/// and match no process. A missing location keeps its name below its resolved parent, so its Run value still goes.
+fn resolved_location(root: &Path) -> PathBuf {
+    std::fs::canonicalize(root)
+        .or_else(|_| match (root.parent(), root.file_name()) {
+            (Some(parent), Some(name)) => std::fs::canonicalize(parent).map(|parent| parent.join(name)),
+            _ => Err(io::ErrorKind::NotFound.into()),
+        })
+        .unwrap_or_else(|_| root.to_path_buf())
 }
 
 fn install_failure(error: &InstallError) -> Failure {
