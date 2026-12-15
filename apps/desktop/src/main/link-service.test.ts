@@ -225,6 +225,17 @@ describe('inspectPath: what a path leads to', () => {
         });
     });
 
+    it.runIf(process.platform === 'win32')('leaves a real link to a share unfollowed on Windows', async (context) => {
+        const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'trc-inspect-')));
+        const docs = join(folder, 'docs');
+        try {
+            symlinkSync('\\\\trc-probe.invalid\\share', docs, 'dir');
+        } catch {
+            context.skip('this account may not create symbolic links');
+        }
+        expect(await inspectPath(join(docs, 'notes.md'))).toEqual({ kind: 'remote', path: join(docs, 'notes.md') });
+    });
+
     it.skipIf(process.platform === 'win32')('follows a symbolic link to what it names', async () => {
         const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'trc-inspect-')));
         const program = join(folder, 'program');

@@ -42,8 +42,10 @@ The first review round's code review found one critical finding, the core trusti
 serve, fixed in `37ba1e1`; its technical audit found none. The second round found three high findings, all fixed after
 `c4ef43f`: a trailing `/` that took a file link past the first fix's list of runnable types, links naming a host
 that no longer opened on macOS (P-106), and a unit test that failed on CI's elevated runners, which kept CI from
-running the Windows suites. The third round's code review found one more high finding, fixed after `30e3ca9`: a link on
-the way to a share, which following the path would have reached over SMB.
+running the Windows suites. The third round's code review found one more high finding, a link on the way to a share,
+which following the path would have reached over SMB, fixed in `db02dcf` and, for raw NT paths the fourth round
+found, in `3c047a7`; its audit found a test comparing an 8.3 short path with the long one, which failed on CI's
+runners, fixed in `db02dcf`.
 
 | Item     | What 0.8.0 adds                           | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Status            |
 | -------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |

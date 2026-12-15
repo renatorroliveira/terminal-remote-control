@@ -377,9 +377,11 @@ In This computer's sessions, TRC also finds file paths that start from the root,
 from a drive on Windows, such as `D:\Projects\notes.txt`, and opens them with the app your system assigns to the file.
 Paths in a host's sessions name files on that host, so TRC leaves them alone. A file link opens only a folder or a
 document, such as text, a PDF, an image, a video or source code; anything else, such as a program, a script, a web
-page, a shortcut or a type TRC doesn't list, could run if opened, so TRC shows it in its folder instead. On Windows,
-a link whose path leads to another computer, through a link or a drive mapped to a share, does nothing; on a Mac, a folder whose name has an
-extension, such as an app, is shown in its folder too.
+page, an SVG or XML file, a shortcut or a type TRC doesn't list, could run if opened, so TRC shows it in its folder
+instead. So it does with a folder on a Mac whose name has an extension, such as an app, and with a Windows folder
+named for a system object, such as `x.{645FF040-5081-101B-9F08-00AA002F954E}`. On Windows, a link whose path leads
+to another computer, through a link or a drive mapped to a share, does nothing, and so does one through links TRC
+can't read or too many of them.
 
 Programs decide what links say, so TRC first shows the full address and asks. When the link's text differs from
 its address, the dialog says so. Choose "Always open links that start with https://example.com" to trust that
