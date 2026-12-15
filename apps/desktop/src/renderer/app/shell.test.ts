@@ -837,7 +837,7 @@ describe('Shell host reports on Windows (US-6.2.1)', () => {
         client.push('local', runBy('detached'));
         const warning =
             'This computer’s daemon is not set to start when you sign in, so your sessions come back only once the ' +
-            'app connects again. If trcd is turned off in Settings, Apps, Startup, turn it on. Then choose Restart ' +
+            'app connects again. If TRC’s daemon is turned off in Settings, Apps, Startup, turn it on. Then choose Restart ' +
             'daemon in the details of This computer.';
         expect(spoken.filter((text) => text.includes('sign in'))).toEqual([warning]);
         expect(spoken.some((text) => text.includes('LaunchAgent'))).toBe(false);

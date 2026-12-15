@@ -638,7 +638,7 @@
     },
     {
       "type": 0,
-      "value": "’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If trcd is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of "
+      "value": "’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If TRC’s daemon is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of "
     },
     {
       "type": 1,
