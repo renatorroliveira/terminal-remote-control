@@ -19,7 +19,8 @@ An accessible desktop terminal manager whose sessions outlive the app, the netwo
 > knows each command: it moves between them, reads their output, and says when one fails or when something happens in
 > another session, and Command-P reaches any session by name. Version 0.7 adds the Windows 11 app, which reaches the
 > same hosts through Windows' OpenSSH with NVDA, JAWS, Narrator, Magnifier and Windows keys, and 0.8 its sessions on
-> the Windows PC itself, in PowerShell, cmd and WSL, which outlive the app as a host's do. 0.x releases are
+> the Windows PC itself, in PowerShell, cmd and WSL (not yet tried on a real distribution), which outlive the app as a
+> host's do. 0.x releases are
 > experimental builds, ad-hoc-signed on macOS and unsigned on Windows; 1.0.0
 > is the first official release. The [E1](docs/plans/epic-01-implementation-plan.md),
 > [E2](docs/plans/epic-02-implementation-plan.md), [E3](docs/plans/epic-03-implementation-plan.md),

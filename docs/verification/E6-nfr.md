@@ -117,10 +117,11 @@ only the status PowerShell's command marks report (P-117), file links and tests,
 
 - **NFR-09 per session: met by private memory, not by working set (P-115, to confirm).** Ten idle cmd sessions cost
   5.4 MiB each in private memory, the largest holder's and its `OpenConsole.exe`'s plus the core's growth, but 22.6
-  MiB each in working set, over the PRD's 10 MB: a holder's working set is about 11 MiB and its `OpenConsole.exe`'s
-  as much, most of it the system DLL pages every Windows process maps and shares. Linux and macOS measure RSS, which
-  counts shared libraries too, but there the same sum is 3.8 MiB. **Open:** the owner decides which figure NFR-09
-  holds on Windows. The idle core meets the 30 MB by working set.
+  MiB each in working set, over the PRD's 10 MB. In a probe printed during the first run, not kept in the results, a
+  holder's working set was 11.1 to 11.4 MiB, 2.9 to 3.0 MiB of it private, and its `OpenConsole.exe`'s 11.0 MiB, 2.3
+  MiB private: the rest is the system DLL pages every Windows process maps and shares. RSS counts shared libraries too,
+  but on `trc-ubuntu` the same sum is 3.8 MiB. **Open:** the owner decides which figure NFR-09 holds on Windows. The
+  idle core meets the 30 MB by working set.
 - **NFR-01.** The echo is parsed in the app within the frame, 11.0 ms p99. On the text surface it lands with the
   next frame Chromium draws, 31.7 ms p99, two 60 Hz frames, as part 1 measured 25.9 ms over SSH.
 - **NFR-05 and NFR-09 use cmd,** the lightest Windows shell; PowerShell's memory is the shell's own, as bash's is on a
