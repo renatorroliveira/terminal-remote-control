@@ -622,6 +622,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn resolves_a_location_as_windows_names_it() {
+        let base = crate::test_support::temp_dir("location");
+        let real = base.join("real");
+        std::fs::create_dir(&real).unwrap();
+        let via = base.join("via");
+        let made = std::process::Command::new("cmd")
+            .args(["/d", "/c", "mklink", "/J"])
+            .arg(&via)
+            .arg(&real)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+        let resolved_real = std::fs::canonicalize(&real).unwrap();
+        std::fs::create_dir(real.join("present")).unwrap();
+        assert_eq!(resolved_location(&via.join("present")), resolved_real.join("present"));
+        assert_eq!(
+            resolved_location(&via.join("missing")),
+            resolved_real.join("missing"),
+            "a missing location keeps its name below its resolved parent"
+        );
+        let nowhere = base.join("absent").join(".trc");
+        assert_eq!(resolved_location(&nowhere), nowhere);
+        std::fs::remove_dir(&via).unwrap();
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
     fn unquotes_the_app_s_parameters() {
         assert_eq!(unquote("'abc'").as_deref(), Some("abc"));
         assert_eq!(unquote(r"'it'\''s'").as_deref(), Some("it's"));

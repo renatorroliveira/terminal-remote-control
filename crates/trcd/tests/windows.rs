@@ -146,6 +146,8 @@ struct AppClient {
     output: BTreeMap<u32, Vec<u8>>,
     /// How many of PowerShell's untrusted-publisher questions each stream has had answered.
     answered: BTreeMap<u32, usize>,
+    /// The folder of module files whose question each stream may answer: the shell's own.
+    trusted: BTreeMap<u32, PathBuf>,
 }
 
 impl AppClient {
@@ -160,6 +162,7 @@ impl AppClient {
             messages: Vec::new(),
             output: BTreeMap::new(),
             answered: BTreeMap::new(),
+            trusted: BTreeMap::new(),
         };
         client.send(&ClientMessage::Hello {
             min_proto: 1,
@@ -202,13 +205,20 @@ impl AppClient {
     }
 
     /// Waits as `until` does, answering "Run once" to each question PowerShell 7 asks under AllSigned before it loads a
-    /// Microsoft-signed module file, as it asks in any terminal; "Always run" would trust the publisher for good.
+    /// Microsoft-signed module file, as it asks in any terminal; "Always run" would trust the publisher for good. Only a
+    /// file in `trusted`'s folder for the stream is answered: a question about any other, such as a file of TRC's own,
+    /// fails the test.
     async fn until_trusting_once(&mut self, stream: u32, done: impl Fn(&Self) -> bool) {
         loop {
-            let asked = self.text(stream).matches(PUBLISHER_QUESTION).count();
-            let answered = self.answered.entry(stream).or_default();
-            if *answered < asked {
-                *answered += 1;
+            let answered = self.answered.get(&stream).copied().unwrap_or(0);
+            if let Some(file) = publisher_file(&self.text(stream), answered) {
+                let folder = self.trusted.get(&stream).expect("no trusted folder for this stream");
+                let inside = format!("{}\\", folder.display()).to_lowercase();
+                assert!(
+                    file.to_lowercase().starts_with(&inside),
+                    "PowerShell asked whether to run {file}, outside {inside}"
+                );
+                self.answered.insert(stream, answered + 1);
                 self.input(stream, "R\r");
                 continue;
             }
@@ -862,6 +872,46 @@ const POLICIES: [&str; 4] = ["Restricted", "AllSigned", "RemoteSigned", "Unrestr
 /// yet, Microsoft's own included: PSReadLine's format file as it starts, and others as modules load on first use.
 const PUBLISHER_QUESTION: &str = "Do you want to run software from this untrusted publisher?";
 
+/// The file the `index`th untrusted-publisher question in `text` names, once that question has arrived up to the
+/// publisher: "File <path> is published by", which PowerShell wraps at the terminal's width, within a path too.
+fn publisher_file(text: &str, index: usize) -> Option<String> {
+    let question = text.split(PUBLISHER_QUESTION).nth(index + 1)?.replace(['\r', '\n'], "");
+    let (named, _) = question.split_once(" is published by")?;
+    let (_, file) = named.split_once("File ")?;
+    Some(file.trim().to_owned())
+}
+
+/// PowerShell's own questions as CI's installed pwsh and a release-zip pwsh wrote them, the second wrapping the path
+/// within a name at the terminal's width.
+#[test]
+fn reads_the_file_powershell_asks_about() {
+    let installed = "\u{1b}[0;97mDo you want to run software from this untrusted publisher?\r\n\u{1b}[0m\u{1b}[0mFile \
+        C:\\program files\\powershell\\7\\Modules\\PSReadLine\\PSReadLine.format.ps1xml is published by \r\nCN=Microsoft";
+    let wrapped = "Do you want to run software from this untrusted publisher?\u{1b}[m\r\nFile \r\nE:\\accounts\\someone\\\
+        pwsh7\\Modules\\PSReadLine\\PSReadL\r\nine.format.ps1xml is published by CN=Microsoft Corporation";
+    let format = r"\Modules\PSReadLine\PSReadLine.format.ps1xml";
+    assert_eq!(
+        publisher_file(installed, 0).as_deref(),
+        Some(&*format!(r"C:\program files\powershell\7{format}"))
+    );
+    assert_eq!(
+        publisher_file(wrapped, 0).as_deref(),
+        Some(&*format!(r"E:\accounts\someone\pwsh7{format}"))
+    );
+    let both = format!("{installed}\r\n[V] Never run (default is \"D\"): R\r\n{wrapped}");
+    assert_eq!(
+        publisher_file(&both, 1).as_deref(),
+        Some(&*format!(r"E:\accounts\someone\pwsh7{format}"))
+    );
+    assert_eq!(publisher_file(&both, 2), None, "no third question");
+    let arriving = "Do you want to run software from this untrusted publisher?\r\nFile C:\\program fi";
+    assert_eq!(
+        publisher_file(arriving, 0),
+        None,
+        "a question still arriving names no file yet"
+    );
+}
+
 #[tokio::test]
 async fn powershell_marks_prompts_and_commands_with_their_status_under_every_execution_policy() {
     let installed = Installed::new();
@@ -878,6 +928,8 @@ async fn powershell_marks_prompts_and_commands_with_their_status_under_every_exe
             until_state(&mut client, &session.id, SessionState::Running).await;
         }
         let stream = attach(&mut client, request_id + 1, &session.id).await;
+        let shell = Path::new(&session.profile.path);
+        client.trusted.insert(stream, shell.parent().unwrap().join("Modules"));
         marks_commands(&mut client, stream, policy).await;
     }
 }
