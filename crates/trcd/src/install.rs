@@ -475,12 +475,24 @@ mod tests {
         );
     }
 
+    /// Checked as another account: the install is refused because that account does not own it, or, where an elevated
+    /// administrator created it and Administrators owns it, which the check trusts as it trusts SYSTEM, because the
+    /// creator may still change it (as on CI's runners).
     #[test]
     fn rejects_an_install_owned_by_someone_else() {
+        let creator = Sid::current().unwrap();
         let layout = installed();
         let other = Sid::parse("S-1-5-32-545").unwrap();
+        let (security, _) = security_of(&layout.root).unwrap();
         let error = check_layout(&layout, &other).unwrap_err();
-        assert!(matches!(error, InstallError::ForeignOwner { .. }), "{error}");
+        if security.owner == creator {
+            assert!(matches!(error, InstallError::ForeignOwner { .. }), "{error}");
+        } else {
+            assert!(
+                matches!(&error, InstallError::Writable { account, .. } if *account == creator.text()),
+                "{error}"
+            );
+        }
     }
 
     #[test]

@@ -12,11 +12,13 @@ if (-not $Global:__TrcHooked) {
     $Global:__TrcBound = $false
     $Global:__TrcHistoryId = -1
     $Global:__TrcError = $null
+    $Global:__TrcExit = $null
     $Global:__TrcPrompt = $function:prompt
 
     # Whether the failed command was a cmdlet: it left an error record of its
     # own, not one a program's exit code or error output makes. A cmdlet that
     # fails after a program did would otherwise report the program's code.
+    # A command whose $LASTEXITCODE changed ran a program, whose code counts.
     function Global:__TrcCmdletFailed {
         if ($Global:Error.Count -eq 0) {
             return $false
@@ -69,7 +71,8 @@ if (-not $Global:__TrcHooked) {
                 $status = 0
                 if (-not $succeeded) {
                     $status = 1
-                    if (($exitCode -is [int]) -and ($exitCode -ne 0) -and -not (__TrcCmdletFailed)) {
+                    $ran = -not [object]::Equals($exitCode, $Global:__TrcExit)
+                    if (($exitCode -is [int]) -and ($exitCode -ne 0) -and ($ran -or -not (__TrcCmdletFailed))) {
                         $status = $exitCode
                     }
                 }
@@ -96,6 +99,7 @@ if (-not $Global:__TrcHooked) {
             $text = 'PS ' + $location + '> '
         }
         $Global:__TrcPrompted = $true
+        $Global:__TrcExit = $Global:LASTEXITCODE
         if ($Global:Error.Count -gt 0) {
             $Global:__TrcError = $Global:Error[0]
         }

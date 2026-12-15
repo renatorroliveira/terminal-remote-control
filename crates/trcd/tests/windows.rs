@@ -390,12 +390,15 @@ async fn runs_a_session_in_conpty_with_input_resize_and_stop() {
 }
 
 /// What a PowerShell session types to leave its pseudoconsole and keep running, as a program that ignores the close
-/// request would: it prints a marker the typed line does not hold, then detaches and sleeps.
-const DETACH_AND_SLEEP: &str = concat!(
-    "Add-Type -Name Detach -Namespace Trc -MemberDefinition ",
-    "'[DllImport(\"kernel32.dll\")] public static extern bool FreeConsole();'; ",
-    "Write-Host ('trc-det' + 'ached'); [void][Trc.Detach]::FreeConsole(); Start-Sleep 60\r",
-);
+/// request would: it detaches, then writes `marker`, which says the close request can no longer reach it, and sleeps.
+fn detach_and_sleep(marker: &Path) -> String {
+    format!(
+        "Add-Type -Name Detach -Namespace Trc -MemberDefinition \
+         '[DllImport(\"kernel32.dll\")] public static extern bool FreeConsole();'; \
+         [void][Trc.Detach]::FreeConsole(); Set-Content -LiteralPath '{}' -Value detached; Start-Sleep 60\r",
+        marker.display()
+    )
+}
 
 /// US-6.2.4: Stop asks first, by closing the pseudoconsole, and ends the session's job once the grace period has
 /// passed, so a program that outlives the close request ends then, not before and not at Windows' own 5 s timeout.
@@ -411,11 +414,13 @@ async fn stop_ends_a_program_that_outlives_the_close_request_once_the_grace_peri
     }
     let stream = attach(&mut client, 2, &session.id).await;
     client.until(|c| marks(&c.text(stream), "B") >= 1).await;
-    client.input(stream, DETACH_AND_SLEEP);
-    client
-        .until(|c| visible(&c.text(stream)).contains("trc-detached"))
-        .await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    let marker = installed.base.join("detached.txt");
+    client.input(stream, &detach_and_sleep(&marker));
+    let started = Instant::now();
+    while !marker.exists() {
+        assert!(started.elapsed() < WAIT, "the session never detached");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     let sent = Instant::now();
     client.send(&ClientMessage::Stop {
         request_id: 3,
@@ -542,7 +547,9 @@ async fn runs_a_wsl_distribution_in_its_home_folder() {
     }
     let stream = attach(&mut client, 2, &session.id).await;
     client.input(stream, "echo trc-wsl-$((40+2)) $(uname -s) \"$PWD\" \"$HOME\" $TERM\r");
-    client.until(|c| c.text(stream).contains("trc-wsl-42 Linux \"")).await;
+    client
+        .until(|c| visible(&c.text(stream)).contains("trc-wsl-42Linux\""))
+        .await;
     let text = visible(&client.text(stream));
     let line = text.split("trc-wsl-42Linux").nth(1).unwrap_or_default();
     let mut quoted = line.split('"').skip(1).step_by(2);
@@ -840,7 +847,8 @@ async fn powershell_marks_prompts_and_commands_with_their_status_under_every_exe
 
 /// Checks that a PowerShell session under `policy` marks its prompts, says where it is, and ends each command with
 /// its status: 3 from a program, which the app also hears about as a background event (US-5.3), 1 from a cmdlet that
-/// fails after it, not the program's 3 again, and 0 from one that succeeds.
+/// fails after it, not the program's 3 again, 6 from a program that fails after a cmdlet's recorded error, and 0 from
+/// a cmdlet that succeeds.
 async fn marks_commands(client: &mut AppClient, stream: u32, policy: &str) {
     client.until(|c| marks(&c.text(stream), "B") >= 1).await;
     assert!(client.text(stream).contains("\u{1b}]7;file://"), "{policy}: no OSC 7");
@@ -865,6 +873,19 @@ async fn marks_commands(client: &mut AppClient, stream: u32, policy: &str) {
         "{policy}: {:?}",
         client.text(stream)
     );
+    marks_failures_after_others(client, stream, policy).await;
+    client.input(stream, "Write-Output ('policy=' + (Get-ExecutionPolicy))\r");
+    client.until(|c| marks(&c.text(stream), "D;0") == 1).await;
+    assert!(
+        client.text(stream).contains(&format!("policy={policy}")),
+        "{:?}",
+        client.text(stream)
+    );
+}
+
+/// After a program failed with 3: a cmdlet that fails reports 1, not 3 again, and a program that fails after a
+/// cmdlet's recorded error reports its own 6 (P-117).
+async fn marks_failures_after_others(client: &mut AppClient, stream: u32, policy: &str) {
     client.input(stream, "Get-Item 'C:\\trc-missing-item'\r");
     client.until(|c| marks(&c.text(stream), "D;1") == 1).await;
     assert_eq!(
@@ -873,13 +894,11 @@ async fn marks_commands(client: &mut AppClient, stream: u32, policy: &str) {
         "{policy}: {:?}",
         client.text(stream)
     );
-    client.input(stream, "Write-Output ('policy=' + (Get-ExecutionPolicy))\r");
-    client.until(|c| marks(&c.text(stream), "D;0") == 1).await;
-    assert!(
-        client.text(stream).contains(&format!("policy={policy}")),
-        "{:?}",
-        client.text(stream)
+    client.input(
+        stream,
+        "Get-Item 'C:\\trc-missing-item' -ErrorAction SilentlyContinue; cmd /c exit 6\r",
     );
+    client.until(|c| marks(&c.text(stream), "D;6") == 1).await;
 }
 
 /// Makes the running core look like an older release's, as its lock file says which version it runs.
