@@ -182,5 +182,8 @@ These need a person, the owner's Windows session or another account, which P-103
    account's core refuses a pipe it serves.
 4. A session in a WSL distribution, on a computer with one (`TRC_TEST_WSL_DISTRO` runs
    `runs_a_wsl_distribution_in_its_home_folder`).
-5. PowerShell 7 on Windows as the default profile, with its marks.
+5. PowerShell 7 on Windows as the default profile, with its marks, in the app; the daemon's PowerShell tests run it on
+   CI's Windows runners under every execution policy.
 6. Settings, Apps, Startup and Task Manager's Startup apps show the entry as TRC daemon.
+7. PowerShell 7.6 or later with NVDA or JAWS running, where PSReadLine loads in its screen-reader mode: each command's
+   start, end and status are still marked, and command navigation moves between them.
