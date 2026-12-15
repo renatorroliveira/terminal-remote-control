@@ -2,9 +2,12 @@
 # P-102). The holder starts PowerShell with -NoExit and this script as an
 # encoded command, which no execution policy refuses, so it runs after the
 # user's profile. It wraps the prompt to mark each prompt and the end of each
-# command with OSC 133 and to report the working folder with OSC 7, and binds
-# PSReadLine's Enter, once PSReadLine has loaded, to mark where each command
-# starts. It changes no file, and marks never make TRC act (SEC-06).
+# command with OSC 133 and to report the working folder with OSC 7, and marks
+# where each command starts: from PSReadLine's Enter once PSReadLine has
+# loaded, or, without it (pwsh leaves it out while a screen reader runs and
+# under the Restricted policy), as PowerShell looks up the line's commands,
+# or, should something replace that hook, at the next prompt. It changes no
+# file, and marks never make TRC act (SEC-06).
 
 if (-not $Global:__TrcHooked) {
     $Global:__TrcHooked = $true
@@ -13,6 +16,11 @@ if (-not $Global:__TrcHooked) {
     $Global:__TrcHistoryId = -1
     $Global:__TrcError = $null
     $Global:__TrcExit = $null
+    $Global:__TrcStarted = $false
+    $Global:__TrcInPrompt = $false
+    $Global:__TrcLookupHooked = $false
+    $Global:__TrcReadLine = $false
+    $Global:__TrcSucceeded = $null
     $Global:__TrcPrompt = $function:prompt
 
     # Whether the failed command was a cmdlet: it left an error record of its
@@ -44,20 +52,66 @@ if (-not $Global:__TrcHooked) {
         $builder.ToString()
     }
 
+    # Marks a command's start from PSReadLine's Enter, bound again whenever
+    # PSReadLine is loaded anew, or without PSReadLine from the lookup hook.
     function Global:__TrcBindEnter {
-        if ($Global:__TrcBound -or -not (Get-Module -Name PSReadLine)) {
+        $readLine = Get-Module -Name PSReadLine
+        $Global:__TrcReadLine = $null -ne $readLine
+        if ($null -eq $readLine) {
+            __TrcHookLookup
             return
         }
-        $Global:__TrcBound = $true
+        if ([object]::ReferenceEquals($readLine, $Global:__TrcBound)) {
+            return
+        }
+        $Global:__TrcBound = $readLine
         Set-PSReadLineKeyHandler -Chord Enter -ScriptBlock {
             [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+            $Global:__TrcStarted = $true
             [Console]::Write([string][char]27 + ']133;C' + [char]7)
+        }
+    }
+
+    # Without PSReadLine, marks a command's start once per line as PowerShell
+    # looks up the line's first command, or the Out-Default it adds to every
+    # line, which it looks up for the host (CommandOrigin Runspace): scripts,
+    # functions and tab completion look theirs up internally, and the host's
+    # own lookups of prompt and TabExpansion2 do not count, nor any once
+    # PSReadLine is back. It hands
+    # every lookup on to any handler set before, which may set $? as it runs,
+    # so it keeps $? for the prompt first. Otherwise it only tests conditions,
+    # as a statement sets $? just before the prompt reads it, and it calls no
+    # function, as each call would be a lookup of its own.
+    function Global:__TrcHookLookup {
+        if ($Global:__TrcLookupHooked) {
+            return
+        }
+        $Global:__TrcLookupHooked = $true
+        $Global:__TrcLookup = $ExecutionContext.InvokeCommand.PreCommandLookupAction
+        $ExecutionContext.InvokeCommand.PreCommandLookupAction = {
+            param($name, $lookup)
+            if ($null -ne $Global:__TrcLookup -and $name -eq 'prompt') {
+                $Global:__TrcSucceeded = $?
+            }
+            if (-not $Global:__TrcStarted -and -not $Global:__TrcInPrompt -and -not $Global:__TrcReadLine -and
+                [string]$lookup.CommandOrigin -eq 'Runspace' -and $name -ne 'prompt' -and $name -ne 'TabExpansion2') {
+                $Global:__TrcStarted = $true
+                [Console]::Write([string][char]27 + ']133;C' + [char]7)
+            }
+            if ($null -ne $Global:__TrcLookup) {
+                $Global:__TrcLookup.Invoke($name, $lookup)
+            }
         }
     }
 
     function Global:prompt {
         $succeeded = $Global:?
         $exitCode = $Global:LASTEXITCODE
+        if ($null -ne $Global:__TrcSucceeded) {
+            $succeeded = $Global:__TrcSucceeded
+            $Global:__TrcSucceeded = $null
+        }
+        $Global:__TrcInPrompt = $true
         $esc = [string][char]27
         $bel = [string][char]7
         $marks = ''
@@ -75,6 +129,9 @@ if (-not $Global:__TrcHooked) {
                     if (($exitCode -is [int]) -and ($exitCode -ne 0) -and ($ran -or -not (__TrcCmdletFailed))) {
                         $status = $exitCode
                     }
+                }
+                if (-not $Global:__TrcStarted) {
+                    $marks += $esc + ']133;C' + $bel
                 }
                 $marks += $esc + ']133;D;' + $status + $bel
             } else {
@@ -100,6 +157,8 @@ if (-not $Global:__TrcHooked) {
         }
         $Global:__TrcPrompted = $true
         $Global:__TrcExit = $Global:LASTEXITCODE
+        $Global:__TrcStarted = $false
+        $Global:__TrcInPrompt = $false
         if ($Global:Error.Count -gt 0) {
             $Global:__TrcError = $Global:Error[0]
         }
