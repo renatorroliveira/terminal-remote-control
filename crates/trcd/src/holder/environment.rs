@@ -1,5 +1,6 @@
 //! The environment a session's shell starts with (TECH_STACK §8). Nothing is inherited from the daemon, whose
-//! environment carries stale `SSH_*` values from whichever connection started it.
+//! environment carries stale `SSH_*` values from whichever connection started it. On macOS sessions also get the
+//! user's `TMPDIR`, which launchd gives every login session.
 
 use std::collections::BTreeMap;
 
@@ -42,6 +43,10 @@ pub fn session_environment(
     .into_iter()
     .map(|(key, value)| (key.to_owned(), value.to_owned()))
     .collect();
+    #[cfg(target_os = "macos")]
+    if let Some(folder) = darwin_user_temp_dir() {
+        env.insert("TMPDIR".to_owned(), folder);
+    }
     for (key, value) in overrides.iter().flat_map(|layer| layer.iter()) {
         match value {
             Some(value) => env.insert(key.clone(), value.clone()),
@@ -49,6 +54,20 @@ pub fn session_environment(
         };
     }
     env
+}
+
+/// The user's own temporary folder, which launchd gives every macOS login session as `TMPDIR`, so sessions have it as
+/// Terminal's do: without it, .NET's named locks fail, and with them PowerShell's line editor (US-6.3.1).
+#[cfg(target_os = "macos")]
+fn darwin_user_temp_dir() -> Option<String> {
+    let mut buffer = vec![0_u8; 1024];
+    // SAFETY: `buffer` holds `buffer.len()` bytes, into which confstr writes a NUL-terminated string, cut to fit.
+    let needed = unsafe { libc::confstr(libc::_CS_DARWIN_USER_TEMP_DIR, buffer.as_mut_ptr().cast(), buffer.len()) };
+    if needed == 0 || needed > buffer.len() {
+        return None;
+    }
+    buffer.truncate(needed - 1);
+    String::from_utf8(buffer).ok().filter(|folder| folder.starts_with('/'))
 }
 
 /// Builds the environment on Windows: the one Windows gives the user's new programs, from their token, the terminal
@@ -148,7 +167,11 @@ mod tests {
 
     #[test]
     fn sets_terminal_and_account_variables_only() {
-        let env = session_environment(&account(), "0.1.0", &[]);
+        let mut env = session_environment(&account(), "0.1.0", &[]);
+        if cfg!(target_os = "macos") {
+            let folder = env.remove("TMPDIR").expect("macOS sessions get the user's TMPDIR");
+            assert!(folder.starts_with('/'), "{folder}");
+        }
         assert_eq!(
             pairs(&env),
             [
