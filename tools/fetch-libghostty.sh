@@ -12,9 +12,13 @@ cache="${TRC_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/trc}/libghostty-vt/$vers
 stamp="$cache/verified"
 expected="$source_sha256 $deps_sha256"
 
-if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$expected" ]; then
-    echo "libghostty-vt $version already verified in $cache"
-    exit 0
+# A cache checked by hash alone says so in its stamp, so a run with minisign checks its signatures again.
+if [ -f "$stamp" ]; then
+    verified=$(cat "$stamp")
+    if [ "$verified" = "$expected" ] || { [ "${TRC_LIBGHOSTTY_HASH_ONLY:-}" = 1 ] && [ "$verified" = "$expected hash-only" ]; }; then
+        echo "libghostty-vt $version already verified in $cache"
+        exit 0
+    fi
 fi
 
 # TRC_LIBGHOSTTY_HASH_ONLY=1 checks the pinned SHA-256 alone where minisign cannot be had: CI's Intel macOS runner,
@@ -55,5 +59,9 @@ fetch "libghostty-vt-$version-deps.tar.gz" "$deps_sha256"
 mkdir -p "$cache/src"
 tar -xzf "$download/libghostty-vt-$version.tar.gz" -C "$cache/src"
 tar -xzf "$download/libghostty-vt-$version-deps.tar.gz" -C "$cache/src"
-printf '%s' "$expected" > "$stamp"
+if [ "$signatures" = 1 ]; then
+    printf '%s' "$expected" > "$stamp"
+else
+    printf '%s' "$expected hash-only" > "$stamp"
+fi
 echo "libghostty-vt $version verified and extracted into $cache"
