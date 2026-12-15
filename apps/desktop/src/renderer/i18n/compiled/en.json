@@ -120,7 +120,7 @@
   "announce.commandIntegrationUnsupported": [
     {
       "type": 0,
-      "value": "Moving between commands needs shell integration, which bash, zsh and fish have and "
+      "value": "Moving between commands needs shell integration, which bash, zsh, fish and PowerShell have and "
     },
     {
       "type": 1,
@@ -638,7 +638,7 @@
     },
     {
       "type": 0,
-      "value": "’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If TRC’s daemon is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of "
+      "value": "’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If TRC daemon is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of "
     },
     {
       "type": 1,
@@ -4527,7 +4527,7 @@
   "setting.shellIntegration.description": [
     {
       "type": 0,
-      "value": "Bash, zsh and fish mark each prompt and command, so you can move between commands and hear when one fails. TRC changes none of your shell’s files. A change applies when a shell next starts."
+      "value": "Bash, zsh, fish and PowerShell mark each prompt and command, so you can move between commands and hear when one fails. TRC changes none of your shell’s files. A change applies when a shell next starts."
     }
   ],
   "setting.shortcuts": [

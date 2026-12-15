@@ -1,23 +1,73 @@
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LinkService } from './link-service';
+import { hasExecuteBit, LinkService } from './link-service';
 
 /** Windows has no POSIX modes; the user profile's ACL keeps these files private there (SEC-02, E6). */
 const POSIX_MODES = process.platform !== 'win32';
 
-function service(contents?: string, platform: NodeJS.Platform = 'darwin') {
+function service(contents?: string, platform: NodeJS.Platform = 'darwin', executables: readonly string[] = []) {
     const home = mkdtempSync(join(tmpdir(), 'trc-links-'));
     if (contents !== undefined) {
         writeFileSync(join(home, 'accept_urls.json'), contents);
     }
     const opened: string[] = [];
+    const revealed: string[] = [];
     const open = async (url: string): Promise<void> => {
         opened.push(url);
     };
-    return { home, links: new LinkService(home, open, platform), opened };
+    const files = {
+        reveal: (path: string) => revealed.push(path),
+        isExecutable: async (path: string) => executables.includes(path),
+    };
+    return { home, links: new LinkService(home, open, platform, files), opened, revealed };
 }
+
+describe('LinkService: file links never run what they name (SEC-06, P-113)', () => {
+    it('shows a program, script, shortcut or installer in its folder on Windows, and opens other files', async () => {
+        const { links, opened, revealed } = service(undefined, 'win32');
+        for (const name of ['invoice.exe', 'SETUP.CMD', 'run.ps1', 'Tools.lnk', 'package.msi', 'notes.txt.exe. ']) {
+            await links.open(`file:///E:/Accounts/someone/Downloads/${encodeURIComponent(name)}`, false);
+        }
+        await links.open('file:///E:/Accounts/someone/notes.txt', false);
+        await links.open('file:///E:/Accounts/someone/project', false);
+        expect(revealed).toEqual([
+            'E:\\Accounts\\someone\\Downloads\\invoice.exe',
+            'E:\\Accounts\\someone\\Downloads\\SETUP.CMD',
+            'E:\\Accounts\\someone\\Downloads\\run.ps1',
+            'E:\\Accounts\\someone\\Downloads\\Tools.lnk',
+            'E:\\Accounts\\someone\\Downloads\\package.msi',
+            'E:\\Accounts\\someone\\Downloads\\notes.txt.exe. ',
+        ]);
+        expect(opened).toEqual(['file:///E:/Accounts/someone/notes.txt', 'file:///E:/Accounts/someone/project']);
+    });
+
+    it('shows an app, a command file or any file with an execute bit in its folder on macOS', async () => {
+        const { links, opened, revealed } = service(undefined, 'darwin', ['/home/me/bin/tool']);
+        await links.open('file:///home/me/Downloads/Installer.app', false);
+        await links.open('file:///home/me/run.command', false);
+        await links.open('file:///home/me/bin/tool', false);
+        await links.open('file:///home/me/notes.txt', false);
+        await links.open('https://example.com/setup.exe', false);
+        expect(revealed).toEqual(['/home/me/Downloads/Installer.app', '/home/me/run.command', '/home/me/bin/tool']);
+        expect(opened).toEqual(['file:///home/me/notes.txt', 'https://example.com/setup.exe']);
+    });
+
+    it.skipIf(process.platform === 'win32')('tells a file with an execute bit from one without', async () => {
+        const folder = mkdtempSync(join(tmpdir(), 'trc-exec-'));
+        const program = join(folder, 'program');
+        const text = join(folder, 'text');
+        writeFileSync(program, '');
+        writeFileSync(text, '');
+        chmodSync(program, 0o755);
+        chmodSync(text, 0o644);
+        expect(await hasExecuteBit(program)).toBe(true);
+        expect(await hasExecuteBit(text)).toBe(false);
+        expect(await hasExecuteBit(folder)).toBe(false);
+        expect(await hasExecuteBit(join(folder, 'missing'))).toBe(false);
+    });
+});
 
 describe('LinkService on Windows: no network shares (SEC-06.2, P-106)', () => {
     it('refuses a file link naming a host, which Windows would open over SMB, and opens local files', async () => {

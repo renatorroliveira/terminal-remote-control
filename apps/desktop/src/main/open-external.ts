@@ -19,3 +19,21 @@ export function openExternalFor({ openedLinks, shellOpen }: OpenExternalSources)
     }
     return (url) => appendFile(openedLinks, `${url}\n`, { mode: 0o600 });
 }
+
+/** What decides how a file is shown in its folder. */
+export interface RevealSources {
+    /** The test seam's link log (P-14); release builds have none. */
+    readonly openedLinks: string | undefined;
+    /** The OS's own, `shell.showItemInFolder`. */
+    readonly shellReveal: (path: string) => void;
+}
+
+/** Shows files in their folder with the OS; a test build with a link log appends `reveal:<path>` to it instead (P-14). */
+export function revealFor({ openedLinks, shellReveal }: RevealSources): (path: string) => void {
+    if (openedLinks === undefined) {
+        return shellReveal;
+    }
+    return (path) => {
+        void appendFile(openedLinks, `reveal:${path}\n`, { mode: 0o600 });
+    };
+}

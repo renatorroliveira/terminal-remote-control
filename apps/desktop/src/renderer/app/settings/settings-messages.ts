@@ -241,7 +241,7 @@ export const settingDescriptionMessages = defineMessages({
     shellIntegration: {
         id: 'setting.shellIntegration.description',
         defaultMessage:
-            'Bash, zsh and fish mark each prompt and command, so you can move between commands and hear when one fails. TRC changes none of your shell’s files. A change applies when a shell next starts.',
+            'Bash, zsh, fish and PowerShell mark each prompt and command, so you can move between commands and hear when one fails. TRC changes none of your shell’s files. A change applies when a shell next starts.',
         description: 'Setting description.',
     },
     commandSucceededCue: {

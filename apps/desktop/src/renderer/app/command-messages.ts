@@ -51,7 +51,7 @@ export const commandAnnouncements = defineMessages({
     integrationUnsupported: defineMessage<{ shell: string }>({
         id: 'announce.commandIntegrationUnsupported',
         defaultMessage:
-            'Moving between commands needs shell integration, which bash, zsh and fish have and {shell} doesn’t.',
+            'Moving between commands needs shell integration, which bash, zsh, fish and PowerShell have and {shell} doesn’t.',
         description: 'Command navigation refused: the session’s shell has no integration (US-5.2.3).',
     }),
     integrationMissing: {

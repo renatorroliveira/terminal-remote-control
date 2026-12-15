@@ -25,12 +25,12 @@ import { type InvokeHandlers, registerHandlers } from './ipc';
 import { KnownHosts } from './known-hosts';
 import { tuneInputLatency } from './latency-switches';
 import { migrateLegacyState } from './legacy-state';
-import { LinkService } from './link-service';
+import { hasExecuteBit, LinkService } from './link-service';
 import { localHostRoot } from './local-host';
 import { type MenuOptions, menuTemplate, terminalContextMenu } from './menu';
 import { refuseNavigation } from './navigation-guard';
 import { disableNetworkSwitches, lockDownNetwork } from './network-guard';
-import { openExternalFor } from './open-external';
+import { openExternalFor, revealFor } from './open-external';
 import { OsNotifications } from './os-notifications';
 import { Pacer } from './pacer';
 import { makeFoldersPrivate } from './private-folders';
@@ -223,7 +223,11 @@ function linkHandlers(home: string): Pick<InvokeHandlers, 'links:check' | 'links
         openedLinks: testSeam.openedLinks,
         shellOpen: (url) => shell.openExternal(url),
     });
-    const links = new LinkService(home, openExternal);
+    const reveal = revealFor({
+        openedLinks: testSeam.openedLinks,
+        shellReveal: (path) => shell.showItemInFolder(path),
+    });
+    const links = new LinkService(home, openExternal, process.platform, { reveal, isExecutable: hasExecuteBit });
     const guide = new GuideWindow({ icon: appIconPath(resources), openExternal, background });
     return {
         'links:check': (target) => links.check(target),

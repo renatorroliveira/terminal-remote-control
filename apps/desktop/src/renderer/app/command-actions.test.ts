@@ -158,7 +158,7 @@ describe('CommandActions: why commands can’t be reached (US-5.2.3)', () => {
         });
         expect(said).toEqual([
             'Moving between commands needs shell integration, which is off for devbox-1. Turn it on in Settings, under Hosts; it applies when a shell next starts.',
-            'Moving between commands needs shell integration, which bash, zsh and fish have and sh doesn’t.',
+            'Moving between commands needs shell integration, which bash, zsh, fish and PowerShell have and sh doesn’t.',
             'No command has run in this session yet.',
             'Moving between commands needs shell integration, which this session started without, before TRC 0.6. A new session has it; this one keeps working as it is.',
         ]);

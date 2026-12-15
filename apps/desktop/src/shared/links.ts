@@ -62,6 +62,88 @@ function decodedPath(path: string): string {
     }
 }
 
+/**
+ * Extensions Windows runs when a file is opened, or hands to a program that runs or installs what the file holds:
+ * the default PATHEXT, scripts, shortcuts, installers and the other types browsers warn before opening (SEC-06).
+ */
+const WINDOWS_RUNNABLE: ReadonlySet<string> = new Set([
+    'appref-ms',
+    'appinstaller',
+    'appx',
+    'appxbundle',
+    'bat',
+    'chm',
+    'cmd',
+    'com',
+    'cpl',
+    'diagcab',
+    'exe',
+    'gadget',
+    'hta',
+    'inf',
+    'ins',
+    'isp',
+    'jar',
+    'js',
+    'jse',
+    'lnk',
+    'library-ms',
+    'msc',
+    'msi',
+    'msix',
+    'msixbundle',
+    'msp',
+    'mst',
+    'pif',
+    'ps1',
+    'psm1',
+    'reg',
+    'scf',
+    'scr',
+    'search-ms',
+    'settingcontent-ms',
+    'sys',
+    'url',
+    'vb',
+    'vbe',
+    'vbs',
+    'website',
+    'ws',
+    'wsc',
+    'wsf',
+    'wsh',
+    'xll',
+]);
+
+/** Extensions macOS runs when a file is opened, or hands to a program that runs or installs what it holds. */
+const MAC_RUNNABLE: ReadonlySet<string> = new Set([
+    'action',
+    'app',
+    'applescript',
+    'command',
+    'jar',
+    'mpkg',
+    'pkg',
+    'prefpane',
+    'scpt',
+    'scptd',
+    'terminal',
+    'tool',
+    'workflow',
+]);
+
+/**
+ * Whether opening the file at `path` would run something, by its extension, on `platform`: a program, a script, a
+ * shortcut or an installer. Terminal output is untrusted, so a link to one shows it in its folder instead (SEC-06).
+ */
+export function runsWhenOpened(path: string, platform: NodeJS.Platform): boolean {
+    // Windows drops a name's trailing dots and spaces, so `setup.exe. ` opens `setup.exe`.
+    const name = (path.split(/[\\/]/).at(-1) ?? '').replace(/[. ]+$/, '');
+    const dot = name.lastIndexOf('.');
+    const extension = dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
+    return (platform === 'win32' ? WINDOWS_RUNNABLE : MAC_RUNNABLE).has(extension);
+}
+
 /** The scheme and host of a link, such as `https://google.com`, or undefined for a link without a host. */
 export function linkOrigin(target: string): string | undefined {
     const url = parse(target);

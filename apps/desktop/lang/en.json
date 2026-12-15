@@ -36,7 +36,7 @@
     "description": "Command navigation refused: the user turned shell integration off for the host (US-5.2.3)."
   },
   "announce.commandIntegrationUnsupported": {
-    "defaultMessage": "Moving between commands needs shell integration, which bash, zsh and fish have and {shell} doesn’t.",
+    "defaultMessage": "Moving between commands needs shell integration, which bash, zsh, fish and PowerShell have and {shell} doesn’t.",
     "description": "Command navigation refused: the session’s shell has no integration (US-5.2.3)."
   },
   "announce.commandLast": {
@@ -176,7 +176,7 @@
     "description": "Announced when a command needs an open session."
   },
   "announce.noSignInStart": {
-    "defaultMessage": "{host}’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If TRC’s daemon is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of {host}.",
+    "defaultMessage": "{host}’s daemon is not set to start when you sign in, so your sessions come back only once the app connects again. If TRC daemon is turned off in Settings, Apps, Startup, turn it on. Then choose Restart daemon in the details of {host}.",
     "description": "Announced and listed when This computer’s daemon on Windows will not start at sign-in (US-6.2.1)."
   },
   "announce.openEnded": {
@@ -1914,7 +1914,7 @@
     "description": "Setting: one switch per host."
   },
   "setting.shellIntegration.description": {
-    "defaultMessage": "Bash, zsh and fish mark each prompt and command, so you can move between commands and hear when one fails. TRC changes none of your shell’s files. A change applies when a shell next starts.",
+    "defaultMessage": "Bash, zsh, fish and PowerShell mark each prompt and command, so you can move between commands and hear when one fails. TRC changes none of your shell’s files. A change applies when a shell next starts.",
     "description": "Setting description."
   },
   "setting.shortcuts": {
