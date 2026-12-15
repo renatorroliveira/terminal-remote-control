@@ -1,0 +1,10 @@
+{
+  "alternateScreen": false,
+  "cursor": [
+    5,
+    6
+  ],
+  "plain": "Microsoft Windows [Version 10.0.26300.10253]\n(c) Microsoft Corporation. All rights reserved.\n\ntrc> echo hello from cmd\nhello from cmd\n\ntrc>",
+  "replies": "\u001b[?62;22c",
+  "scrollbackRows": 0
+}

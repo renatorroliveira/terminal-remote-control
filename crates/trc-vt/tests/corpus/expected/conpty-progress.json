@@ -1,0 +1,10 @@
+{
+  "alternateScreen": false,
+  "cursor": [
+    15,
+    6
+  ],
+  "plain": "Windows PowerShell 5.1\nCopyright (C) Microsoft Corporation. All rights reserved.\n\nPS C:\\Windows> 1..20 | % { Write-Progress -Activity Copying -Status \"$_ of 20\" -\nPercentComplete ($_ * 5); Start-Sleep -Milliseconds 40 }; 'cop' + 'ied'\ncopied\nPS C:\\Windows>",
+  "replies": "\u001b[?62;22c",
+  "scrollbackRows": 0
+}

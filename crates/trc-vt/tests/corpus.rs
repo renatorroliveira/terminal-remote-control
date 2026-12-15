@@ -49,7 +49,10 @@ fn corpus_outputs_match_the_golden_files() {
         .filter(|path| path.extension().is_some_and(|ext| ext == "vt"))
         .collect();
     samples.sort();
-    assert!(samples.len() >= 16, "the S1 corpus has 16 samples");
+    assert!(
+        samples.len() >= 20,
+        "the S1 corpus has 16 samples, and S15 four of ConPTY"
+    );
     for sample in samples {
         let name = sample.file_stem().unwrap().to_string_lossy().into_owned();
         let mut term = GhosttyTerminal::new(&config()).unwrap();

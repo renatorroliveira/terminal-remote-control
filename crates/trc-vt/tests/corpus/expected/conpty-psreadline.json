@@ -1,0 +1,10 @@
+{
+  "alternateScreen": false,
+  "cursor": [
+    15,
+    5
+  ],
+  "plain": "Windows PowerShell 5.1\nCopyright (C) Microsoft Corporation. All rights reserved.\n\nPS C:\\Windows> Write-Output ('edi' + 'ted')\nedited\nPS C:\\Windows>",
+  "replies": "\u001b[?62;22c",
+  "scrollbackRows": 0
+}

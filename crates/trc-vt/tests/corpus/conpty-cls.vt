@@ -1,0 +1,41 @@
+[1t[c[?1004h[?9001h[?7l[?7hMicrosoft Windows [Version 10.0.26300.10253]
+(c) Microsoft Corporation. All rights reserved.
+
+trc> [4;6Hfor /l %i in (1,1,30) do @echo line %i[4;44H[4;44H
+]0;C:\WINDOWS\system32\cmd.exe - echo  line 1\line 1
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 2\line 2
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 3\line 3
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 4\line 4
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 5\line 5
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 6\line 6
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 7\line 7
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 8\line 8
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 9\line 9
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 10\line 10
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 11\line 11
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 12\line 12
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 13\line 13
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 14\line 14
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 15\line 15
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 16\line 16
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 17\line 17
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 18\line 18
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 19\line 19
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 20\line 20
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 21\line 21
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 22\line 22
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 23\line 23
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 24\line 24
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 25\line 25
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 26\line 26
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 27\line 27
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 28\line 28
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 29\line 29
+]0;C:\WINDOWS\system32\cmd.exe\]0;C:\WINDOWS\system32\cmd.exe - echo  line 30\line 30
+]0;C:\WINDOWS\system32\cmd.exe\
+trc> [24;6Hcls[24;9H[24;9H
+]0;C:\WINDOWS\system32\cmd.exe - cls\[H[2J[3J[1;1H]0;C:\WINDOWS\system32\cmd.exe\
+trc> [2;6Hecho after cls[2;20H[2;20H
+]0;C:\WINDOWS\system32\cmd.exe - echo  after cls\after cls
+]0;C:\WINDOWS\system32\cmd.exe\
+trc> 

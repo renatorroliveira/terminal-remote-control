@@ -1,0 +1,10 @@
+{
+  "alternateScreen": false,
+  "cursor": [
+    5,
+    4
+  ],
+  "plain": "\ntrc> echo after cls\nafter cls\n\ntrc>",
+  "replies": "\u001b[?62;22c",
+  "scrollbackRows": 0
+}
