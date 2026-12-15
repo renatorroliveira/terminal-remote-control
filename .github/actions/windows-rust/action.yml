@@ -17,15 +17,18 @@ runs:
         - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
           with:
               version: 0.17.1
-        - shell: bash
+        # PowerShell unpacks the zip: the runners' Git Bash no longer has unzip.
+        - shell: pwsh
           env:
               MINISIGN_SHA256: 37b600344e20c19314b2e82813db2bfdcc408b77b876f7727889dbd46d539479
           run: |
-              cd "$RUNNER_TEMP"
-              curl -sSfL -o minisign.zip https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip
-              echo "$MINISIGN_SHA256  minisign.zip" | sha256sum -c -
-              unzip -q minisign.zip
-              case "$RUNNER_ARCH" in ARM64) folder=aarch64 ;; *) folder=x86_64 ;; esac
-              echo "$RUNNER_TEMP/minisign-win64/$folder" >> "$GITHUB_PATH"
+              Set-Location $env:RUNNER_TEMP
+              curl.exe -sSfL -o minisign.zip https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip
+              if ($LASTEXITCODE -ne 0) { throw 'minisign.zip did not download' }
+              $hash = (Get-FileHash minisign.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+              if ($hash -ne $env:MINISIGN_SHA256) { throw "minisign.zip has SHA-256 $hash" }
+              Expand-Archive -LiteralPath minisign.zip -DestinationPath . -Force
+              $folder = if ($env:RUNNER_ARCH -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
+              Add-Content -LiteralPath $env:GITHUB_PATH -Value (Join-Path $env:RUNNER_TEMP "minisign-win64\$folder")
         - shell: bash
           run: tools/fetch-libghostty.sh
