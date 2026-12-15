@@ -154,6 +154,18 @@ fn fish(scripts: &Path, mut start: ShellStart) -> ShellStart {
 /// TRC's PowerShell script, which the holder passes inline rather than as a file (P-102).
 pub const POWERSHELL_SCRIPT: &str = include_str!("../../shell-integration/powershell/trc.ps1");
 
+// A build that read the script while something rewrote it would otherwise start every PowerShell session with an
+// empty encoded command, which PowerShell refuses.
+const _: () = assert!(
+    !POWERSHELL_SCRIPT.is_empty(),
+    "trc.ps1 was empty when this build read it"
+);
+
+/// The most characters the encoded script may take: `CreateProcessW` takes 32,767 for the whole command line, which
+/// also holds the program's path and the other arguments.
+#[cfg(test)]
+const ENCODED_SCRIPT_BUDGET: usize = 28_000;
+
 /// Starts PowerShell with `-NoExit` and TRC's script as an encoded command: it runs after the user's profile, and
 /// Windows PowerShell's default policy, Restricted, refuses only script files (P-102).
 fn powershell(mut start: ShellStart) -> ShellStart {
@@ -214,6 +226,26 @@ mod powershell_tests {
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
         assert_eq!(encoded_command("dir"), "ZABpAHIA");
+    }
+
+    #[test]
+    fn embeds_the_whole_script_within_the_command_line_limit() {
+        assert!(
+            POWERSHELL_SCRIPT.contains("if (-not $Global:__TrcHooked) {"),
+            "the script's guard is missing"
+        );
+        // The whole script is one block, so a script cut short leaves a brace open.
+        let opened = POWERSHELL_SCRIPT.matches('{').count();
+        assert_eq!(
+            opened,
+            POWERSHELL_SCRIPT.matches('}').count(),
+            "the script is cut short"
+        );
+        let encoded = encoded_command(POWERSHELL_SCRIPT).len();
+        assert!(
+            encoded <= ENCODED_SCRIPT_BUDGET,
+            "the encoded script takes {encoded} characters of the command line, over {ENCODED_SCRIPT_BUDGET}"
+        );
     }
 
     #[test]
