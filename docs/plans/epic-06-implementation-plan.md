@@ -333,6 +333,24 @@ Review round 2 (2026-11-26), over `6231541..527ccbb`, with what became of each f
 - The full suites on both OSes, then the reviews over every commit after v0.7.0, as in ST-84.
 - The owner's confirmation (§6), then `pnpm release minor` to 0.8.0.
 
+Review rounds for 0.8.0 (2026-12-14 and 15), over the commits after v0.7.0 and then each round's fixes, with what
+became of each critical and high finding; the release waited until a round had none (P-107):
+
+| Round | Review            | Found (C/H/M/L) | Critical and high findings, and what became of them                                                                                                                                                    |
+| ----- | ----------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | code-reviewer     | 1/0/3/5         | C1 the core adopted a holder's pipe without checking the account serving it (`37ba1e1`)                                                                                                                |
+| 1     | technical-auditor | 0/0/5/9         | —                                                                                                                                                                                                      |
+| 2     | code-reviewer     | 0/1/1/4         | H1 a runnable file link with a trailing `/` still opened (`40e7638`, documents and folders only)                                                                                                       |
+| 2     | technical-auditor | 0/2/4/5         | H1 the install test on CI's elevated runners (`4336040`); H2 macOS links that name a host, now read as this computer's path (P-106)                                                                    |
+| 3     | code-reviewer     | 0/1/1/4         | H1 a link or junction leading to a share (`db02dcf`)                                                                                                                                                   |
+| 3     | technical-auditor | 0/1/3/6         | H1 a test path CI's 8.3 temporary folder broke (`db02dcf`)                                                                                                                                             |
+| 4     | code-reviewer     | 0/0/1/3         | — (M1 NT paths, `3c047a7`, which a recheck passed)                                                                                                                                                     |
+| 4     | technical-auditor | 0/1/0/4         | H1 CI's Windows Rust step never seen green: it was red on elevated runners (`52be0b7`), CI's 8.3 temporary folder (`a219163`) and pwsh 7 (`32dc99e`, `80229c2`), then green in run 49503553743         |
+| 5     | code-reviewer     | 0/1/0/3         | H1, unverified: two early failures of the PowerShell test, traced to another reviewer rewriting `trc.ps1` while it built; 30 stress rounds passed, and an empty script now fails the build (`6951f94`) |
+| 5     | technical-auditor | 0/1/2/1         | H1 the policy test hung at pwsh 7's own question under AllSigned (`80229c2`, `b6ab264`)                                                                                                                |
+| 6     | code-reviewer     | 0/0/0/3         | — (L1 and L2 `6951f94`)                                                                                                                                                                                |
+| 6     | technical-auditor | 0/0/1/2         | — (M1 the macOS arm64 job, which GitHub had no runner for, passed when run again; L2 `50bd82f`)                                                                                                        |
+
 ## 5. Traceability
 
 | PRD item                  | Stories               | PRD item               | Stories                    |
@@ -382,7 +400,7 @@ instead (P-103).
 | ST-90 | Done; no WSL integration (P-102); pwsh 7 on Windows runs on CI only                     | 7c7dd4d, ffd7cb3, a889cf9, 4336040, 32dc99e          |
 | ST-91 | Done                                                                                    | 15f6397                                              |
 | ST-92 | Done; NFR-09 per session to confirm (P-115); NFR-10, sign-out and restart soaks not run | c4ef43f, 30e3ca9                                     |
-| ST-93 | In progress                                                                             |                                                      |
+| ST-93 | Done; released as v0.8.0                                                                | 0e52547                                              |
 
 Part 1's Done rows cover what the automated checks verify; by the owner's decisions, these parts were not done for
 0.7.0:
