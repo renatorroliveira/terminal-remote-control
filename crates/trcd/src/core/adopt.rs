@@ -204,6 +204,17 @@ mod tests {
         assert!(matches!(greeting(Some(HolderEvent::Exiting)), Greeting::Silent));
     }
 
+    /// A pipe under the holders' names that another account serves, as another user who took the name first would:
+    /// the core never adopts it, so it neither lists that account's session nor runs its shell (SEC-02.2).
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn never_adopts_a_pipe_another_account_serves() {
+        let foreign = std::path::PathBuf::from(format!(r"{}epmapper", crate::win::pipe::PIPE_NAMESPACE));
+        let id = crate::session_id::new_session_id().unwrap();
+        let introduced = introduce_at(&foreign, &id, Duration::from_secs(1)).await;
+        assert!(matches!(introduced, Introduction::Gone));
+    }
+
     #[tokio::test]
     async fn keeps_gathering_after_an_introduction_fails() {
         let mut asked = JoinSet::new();

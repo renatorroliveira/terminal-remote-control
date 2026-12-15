@@ -168,15 +168,27 @@ pub struct WindowsShells {
 
 #[cfg(windows)]
 impl WindowsShells {
-    /// Finds this computer's shells.
+    /// Finds this computer's shells where the user's new programs would: by the environment Windows gives them, as
+    /// sessions get it, not by this process's own, which differs as the core started at sign-in or from the app.
     pub fn find() -> Self {
-        let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        let user = crate::win::account::user_environment().unwrap_or_default();
+        Self::find_in(&|name: &str| {
+            user.iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.clone())
+                .or_else(|| std::env::var(name).ok())
+        })
+    }
+
+    /// Finds the shells by the environment `variable` reads.
+    fn find_in(variable: &dyn Fn(&str) -> Option<String>) -> Self {
+        let system_root = variable("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
         let system32 = Path::new(&system_root).join("System32");
-        let program_files = std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into());
+        let program_files = variable("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into());
         let installed = Path::new(&program_files).join(r"PowerShell\7\pwsh.exe");
         let pwsh = Some(installed)
             .filter(|path| path.is_file())
-            .or_else(|| on_path("pwsh.exe"))
+            .or_else(|| on_path(variable("PATH").as_deref(), "pwsh.exe"))
             .map(|path| path.to_string_lossy().into_owned());
         let wsl = Some(system32.join("wsl.exe"))
             .filter(|path| path.is_file())
@@ -192,8 +204,7 @@ impl WindowsShells {
                 .join(r"WindowsPowerShell\v1.0\powershell.exe")
                 .to_string_lossy()
                 .into_owned(),
-            cmd: std::env::var("ComSpec")
-                .ok()
+            cmd: variable("ComSpec")
                 .filter(|path| Path::new(path).is_file())
                 .unwrap_or_else(|| system32.join("cmd.exe").to_string_lossy().into_owned()),
             wsl,
@@ -266,9 +277,9 @@ fn windows_profile(id: String, name: String, origin: ProfileOrigin, path: &str, 
 }
 
 #[cfg(windows)]
-fn on_path(name: &str) -> Option<PathBuf> {
-    std::env::var_os("PATH").and_then(|path| {
-        std::env::split_paths(&path)
+fn on_path(path: Option<&str>, name: &str) -> Option<PathBuf> {
+    path.and_then(|path| {
+        std::env::split_paths(path)
             .map(|dir| dir.join(name))
             .find(|candidate| candidate.is_file())
     })
@@ -342,6 +353,30 @@ mod windows_tests {
         let found = WindowsShells::find();
         assert!(Path::new(found.default_shell()).is_file());
         assert_eq!(detect_profiles("")[0].path, found.default_shell());
+    }
+
+    /// A pwsh the user installed outside Program Files, on their PATH, is the default whatever this process's own
+    /// environment holds, as a core the app started gets only a few variables.
+    #[test]
+    fn finds_pwsh_on_the_users_path_outside_program_files() {
+        let base = std::env::temp_dir().join(format!("trcd-shells-{}", std::process::id()));
+        let tools = base.join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::create_dir_all(base.join("empty")).unwrap();
+        std::fs::write(tools.join("pwsh.exe"), b"").unwrap();
+        let path = format!(r"{};C:\nowhere", tools.display());
+        let empty = base.join("empty").to_string_lossy().into_owned();
+        let shells = WindowsShells::find_in(&|name: &str| match name {
+            "PATH" => Some(path.clone()),
+            "ProgramFiles" => Some(empty.clone()),
+            _ => None,
+        });
+        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(
+            shells.pwsh.as_deref().map(Path::new),
+            Some(tools.join("pwsh.exe").as_path())
+        );
+        assert_eq!(shells.default_shell(), shells.pwsh.as_deref().unwrap_or_default());
     }
 }
 

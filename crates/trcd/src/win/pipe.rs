@@ -30,6 +30,8 @@ pub const PIPE_NAMESPACE: &str = r"\\.\pipe\";
 /// How long a client waits for a busy pipe, between one connection and the server's next instance.
 const BUSY_WAIT: Duration = Duration::from_secs(2);
 const BUSY_RETRY: Duration = Duration::from_millis(5);
+/// Why [`connect`] refused a pipe.
+const ANOTHER_ACCOUNT: &str = "another account serves the pipe";
 
 /// A security descriptor whose protected DACL allows the user full access and no one else anything.
 struct UserOnly {
@@ -131,7 +133,10 @@ fn create(name: &Path, security: &UserOnly, first: bool) -> io::Result<NamedPipe
     }
 }
 
-/// Connects to the pipe `name`, waiting while every instance is busy. Fails at once when no process serves it.
+/// Connects to the pipe `name`, waiting while every instance is busy. Fails at once when no process serves it, and
+/// with [`io::ErrorKind::PermissionDenied`] when the process serving it runs as another account: the pipe namespace is
+/// shared by every account, so another one may have taken a name first, and nothing is sent to it or read from it
+/// (SEC-02.2).
 pub async fn connect(name: &Path) -> io::Result<PipeStream> {
     let deadline = tokio::time::Instant::now() + BUSY_WAIT;
     loop {
@@ -139,7 +144,13 @@ pub async fn connect(name: &Path) -> io::Result<PipeStream> {
             .security_qos_flags(SECURITY_IDENTIFICATION)
             .open(name)
         {
-            Ok(client) => return Ok(PipeStream::Client(client)),
+            Ok(client) => {
+                let stream = PipeStream::Client(client);
+                if !stream.is_same_user() {
+                    return Err(io::Error::new(io::ErrorKind::PermissionDenied, ANOTHER_ACCOUNT));
+                }
+                return Ok(stream);
+            }
             Err(error)
                 if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) && tokio::time::Instant::now() < deadline =>
             {
@@ -312,6 +323,17 @@ mod tests {
             server.write_all(&byte).await.unwrap();
             assert_eq!(client.await.unwrap(), round);
         }
+    }
+
+    /// The RPC endpoint mapper's pipe, which the system serves as Network Service and every user may open: a pipe
+    /// another account serves, as one another user took first would be.
+    #[tokio::test]
+    async fn refuses_a_pipe_another_account_serves() {
+        let name = PathBuf::from(format!("{PIPE_NAMESPACE}epmapper"));
+        assert!(is_served(&name), "the endpoint mapper's pipe is missing");
+        let refused = connect(&name).await.unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(refused.to_string(), ANOTHER_ACCOUNT);
     }
 
     #[tokio::test]
