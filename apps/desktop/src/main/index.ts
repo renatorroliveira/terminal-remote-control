@@ -18,6 +18,7 @@ import { platformLineBreaks, writeHostClipboard } from './clipboard-writes';
 import { startConnectionHost } from './connection-host';
 import { refuseRemoteDebugging } from './debugging-guard';
 import { DisplayRelay } from './display-relay';
+import { inspectPath } from './file-links';
 import { GuideWindow } from './guide-window';
 import { suggestedAddresses } from './host-suggestions';
 import { installRootFor } from './install-root';
@@ -25,7 +26,7 @@ import { type InvokeHandlers, registerHandlers } from './ipc';
 import { KnownHosts } from './known-hosts';
 import { tuneInputLatency } from './latency-switches';
 import { migrateLegacyState } from './legacy-state';
-import { hasExecuteBit, LinkService } from './link-service';
+import { LinkService } from './link-service';
 import { localHostRoot } from './local-host';
 import { type MenuOptions, menuTemplate, terminalContextMenu } from './menu';
 import { refuseNavigation } from './navigation-guard';
@@ -227,7 +228,7 @@ function linkHandlers(home: string): Pick<InvokeHandlers, 'links:check' | 'links
         openedLinks: testSeam.openedLinks,
         shellReveal: (path) => shell.showItemInFolder(path),
     });
-    const links = new LinkService(home, openExternal, process.platform, { reveal, isExecutable: hasExecuteBit });
+    const links = new LinkService(home, openExternal, process.platform, { reveal, inspect: inspectPath });
     const guide = new GuideWindow({ icon: appIconPath(resources), openExternal, background });
     return {
         'links:check': (target) => links.check(target),

@@ -1,6 +1,4 @@
-import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
     type LinkCheck,
@@ -9,29 +7,19 @@ import {
     matchesPrefix,
     normalizeLink,
     reachesNetworkShare,
-    runsWhenOpened,
 } from '../shared/links';
+import { fileLinkAction, type InspectPath } from './file-links';
 import { JsonStore } from './json-store';
 
 /** Opens a URL in the app the OS assigns to its scheme, as `shell.openExternal` does. */
 export type OpenExternal = (url: string) => Promise<void>;
 
-/** What the service does with a file a link names, rather than opening it, when opening would run it. */
+/** How the service reaches the files `file:` links name. */
 export interface FileActions {
     /** Shows the file selected in its folder, as `shell.showItemInFolder` does, without opening it. */
     readonly reveal: (path: string) => void;
-    /** Whether the file is a program by its mode, which macOS runs in Terminal when it is opened. */
-    readonly isExecutable: (path: string) => Promise<boolean>;
-}
-
-/** Whether a regular file has an execute bit set; a missing file is not. */
-export async function hasExecuteBit(path: string): Promise<boolean> {
-    try {
-        const found = await stat(path);
-        return found.isFile() && (found.mode & 0o111) !== 0;
-    } catch {
-        return false;
-    }
+    /** Finds what a path leads to, following links. */
+    readonly inspect: InspectPath;
 }
 
 const PREFIXES: z.ZodType<readonly string[]> = z
@@ -44,8 +32,8 @@ const PREFIXES: z.ZodType<readonly string[]> = z
  * Opens links from the terminal (US-1.12.3, US-1.12.4). A link opens without asking only when it starts with a
  * prefix in `accept_urls.json` in the TRC home; otherwise the renderer confirms it first, and the confirmation can
  * trust the link's origin. Targets the app must never open are refused (SEC-06), and on Windows network shares too
- * (P-106). A `file:` link to a program, a script, a shortcut or an installer, which opening would run, shows the file
- * in its folder instead (SEC-06, P-113).
+ * (P-106). A `file:` link opens only a document type or a plain folder; anything else, which opening might run, is
+ * shown in its folder instead (SEC-06, P-113).
  */
 export class LinkService {
     readonly #store: JsonStore<readonly string[]>;
@@ -86,24 +74,16 @@ export class LinkService {
         if (trustOrigin && origin !== undefined) {
             await this.#trust(origin);
         }
-        const runnable = await this.#runnableFile(link);
-        if (runnable !== undefined) {
-            this.#files.reveal(runnable);
+        if (!link.startsWith('file:')) {
+            await this.#openExternal(link);
             return;
         }
-        await this.#openExternal(link);
-    }
-
-    /** The path of the file a `file:` link names when opening it would run it, or undefined. */
-    async #runnableFile(link: string): Promise<string | undefined> {
-        if (!link.startsWith('file:')) {
-            return undefined;
+        const action = await fileLinkAction(link, this.#platform, this.#files.inspect);
+        if (action.kind === 'open') {
+            await this.#openExternal(action.url);
+        } else if (action.kind === 'reveal') {
+            this.#files.reveal(action.path);
         }
-        const path = fileURLToPath(link, { windows: this.#platform === 'win32' });
-        const runs =
-            runsWhenOpened(path, this.#platform) ||
-            (this.#platform !== 'win32' && (await this.#files.isExecutable(path)));
-        return runs ? path : undefined;
     }
 
     #opens(target: string): string | undefined {
