@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { launchApp } from '../e2e/support/launch';
-import { launchLocal, localMissing, removeLocalDaemon, scratchLocal } from '../e2e/support/local-host';
+import { launchLocal, localMissing, removeLocalDaemon, scratchLocal, startLocal } from '../e2e/support/local-host';
 import {
     launchWithTestHosts,
     openTerminal,
@@ -55,12 +55,25 @@ async function screen(terminal: Locator): Promise<string> {
     return (await rowTexts(terminal)).join('\n');
 }
 
-async function ready(window: Page, terminal: Locator): Promise<void> {
+/** The shell a measured session runs: sh on the hosts and on a Mac, PowerShell on This computer on Windows. */
+type MeasuredShell = 'sh' | 'powershell';
+
+/** The shell This computer's sessions start: PowerShell on Windows (US-6.2.2), the login shell elsewhere. */
+const LOCAL_SHELL: MeasuredShell = process.platform === 'win32' ? 'powershell' : 'sh';
+
+/** The key that empties the line being typed: Control+U in sh's line editors, Escape in PSReadLine's Windows mode. */
+function clearLineKey(shell: MeasuredShell): string {
+    return shell === 'powershell' ? 'Escape' : 'Control+U';
+}
+
+async function ready(window: Page, terminal: Locator, shell: MeasuredShell = 'sh'): Promise<void> {
     await terminal.focus();
-    await expect.poll(() => screen(terminal), { timeout: 30_000 }).toMatch(/[$#%] *$/m);
-    await window.keyboard.type(`PS1='${PROMPT}'`);
+    await expect
+        .poll(() => screen(terminal), { timeout: 30_000 })
+        .toMatch(shell === 'powershell' ? /> *$/m : /[$#%] *$/m);
+    await window.keyboard.type(shell === 'powershell' ? `function prompt { '${PROMPT}' }` : `PS1='${PROMPT}'`);
     await window.keyboard.press('Enter');
-    await window.keyboard.type('clear');
+    await window.keyboard.type(shell === 'powershell' ? 'Clear-Host' : 'clear');
     await window.keyboard.press('Enter');
     await expect.poll(() => screen(terminal)).toMatch(/^trc-ready\$\s*$/m);
 }
@@ -101,8 +114,8 @@ function probeEcho(terminal: Locator): Promise<void> {
 }
 
 /** Starts a new line of typing: clears the shell's line and the probe's position in it. */
-async function newLine(window: Page, terminal: Locator): Promise<void> {
-    await window.keyboard.press('Control+U');
+async function newLine(window: Page, terminal: Locator, shell: MeasuredShell): Promise<void> {
+    await window.keyboard.press(clearLineKey(shell));
     await terminal.evaluate(() => {
         const probe = (globalThis as ProbeWindow).__trcEcho;
         if (probe !== undefined) {
@@ -125,12 +138,23 @@ function parsedTimes(terminal: Locator): Promise<readonly number[]> {
     });
 }
 
+/** How letters are typed: `gapMs` apart, into `shell` (sh unless given). */
+interface Typing {
+    readonly gapMs: number;
+    readonly shell?: MeasuredShell;
+}
+
 /** Types `letters` letters `gapMs` apart, wider than the round trip, so each echo pairs with its own keydown. */
-async function typeAndTimeEcho(window: Page, terminal: Locator, letters: number, gapMs: number): Promise<EchoTimes> {
+async function typeAndTimeEcho(
+    window: Page,
+    terminal: Locator,
+    letters: number,
+    { gapMs, shell = 'sh' }: Typing,
+): Promise<EchoTimes> {
     await probeEcho(terminal);
     for (let index = 0; index < letters; index += 1) {
         if (index > 0 && index % 25 === 0) {
-            await newLine(window, terminal);
+            await newLine(window, terminal, shell);
         }
         await window.keyboard.press(String.fromCharCode(97 + (index % 25)));
         await window.waitForTimeout(gapMs);
@@ -138,7 +162,7 @@ async function typeAndTimeEcho(window: Page, terminal: Locator, letters: number,
     await window.waitForTimeout(300);
     const parsed = await parsedTimes(terminal);
     const surface = await terminal.evaluate(() => [...((globalThis as ProbeWindow).__trcEcho?.surface ?? [])]);
-    await window.keyboard.press('Control+U');
+    await window.keyboard.press(clearLineKey(shell));
     return { parsed, surface };
 }
 
@@ -288,7 +312,7 @@ test.describe('UI echo latency on live hosts (NFR-02)', () => {
                 await ready(window, terminal);
                 const linkTimes = await roundTrips(await connectLive(alias), LINK_SAMPLES, 40);
                 const gap = Math.ceil(percentile(linkTimes, 50)) + 40;
-                const { parsed, surface } = await typeAndTimeEcho(window, terminal, ECHO_SAMPLES, gap);
+                const { parsed, surface } = await typeAndTimeEcho(window, terminal, ECHO_SAMPLES, { gapMs: gap });
                 expect(parsed, 'one echo per typed letter').toHaveLength(ECHO_SAMPLES);
                 const link = linkBaseline(linkTimes);
                 const app99 = percentile(parsed, ECHO_PERCENTILE);
@@ -335,8 +359,11 @@ test.describe('UI echo latency on This computer (NFR-01)', () => {
             await window.getByRole('button', { name: 'New session on This computer' }).click();
             const terminal = window.getByRole('textbox', { name: /, This computer$/ });
             await terminal.waitFor({ timeout: 30_000 });
-            await ready(window, terminal);
-            const { parsed, surface } = await typeAndTimeEcho(window, terminal, ECHO_SAMPLES, 40);
+            await ready(window, terminal, LOCAL_SHELL);
+            const { parsed, surface } = await typeAndTimeEcho(window, terminal, ECHO_SAMPLES, {
+                gapMs: 40,
+                shell: LOCAL_SHELL,
+            });
             expect(parsed, 'one echo per typed letter').toHaveLength(ECHO_SAMPLES);
             const app99 = percentile(parsed, ECHO_PERCENTILE);
             for (const p of [50, 95, ECHO_PERCENTILE]) {
@@ -526,6 +553,54 @@ test.describe('restoring and reconnecting on live hosts (NFR-06, NFR-07)', () =>
         } finally {
             await app.close();
             removeInstall('trc-ubuntu', root);
+        }
+    });
+});
+
+/** Five launches' delays from an interactive window to This computer's session listed as running, after one launch made it. */
+async function localListingDelays(local: ReturnType<typeof scratchLocal>): Promise<readonly number[]> {
+    const first = await launchLocal(local);
+    await first.window.getByRole('button', { name: 'New session on This computer' }).click();
+    await first.window.getByRole('textbox', { name: /, This computer$/ }).waitFor({ timeout: 30_000 });
+    await first.app.close();
+    const delays: number[] = [];
+    for (let round = 0; round < 5; round += 1) {
+        const app = await startLocal(local);
+        try {
+            const window = await app.firstWindow();
+            await window.getByRole('combobox', { name: 'New host' }).focus();
+            const interactive = performance.now();
+            await window
+                .getByRole('treeitem', { name: /, Running$/ })
+                .first()
+                .waitFor({ timeout: 10_000 });
+            delays.push(Math.max(0, performance.now() - interactive));
+        } finally {
+            await app.close();
+        }
+    }
+    return delays;
+}
+
+test.describe('listing This computer’s sessions at launch (NFR-06)', () => {
+    const missingLocal = localMissing();
+    test.skip(missingLocal !== undefined, missingLocal);
+    test.setTimeout(240_000);
+
+    test('lists This computer’s running sessions within 1 s of an interactive window (NFR-06)', async () => {
+        const local = scratchLocal();
+        try {
+            const worst = Math.max(...(await localListingDelays(local)));
+            record({
+                id: 'NFR-06',
+                what: 'This computer: interactive window to its sessions listed as running, worst of 5',
+                value: worst,
+                unit: 'ms',
+                target: '≤ 1,000 ms',
+            });
+            expect(worst).toBeLessThanOrEqual(1_000);
+        } finally {
+            await removeLocalDaemon(local.trcHome);
         }
     });
 });

@@ -1,8 +1,19 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { basename, dirname } from 'node:path';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { windowsTrcd } from '../../src/shared/windows-helper';
 import { bootOutAgent } from '../mac-hosts';
-import { LiveHost, type LiveOptions, type LiveSession, LOCAL_ALIAS, ssh, waitFor } from '../nfr/live-host';
+import {
+    LiveHost,
+    type LiveOptions,
+    type LiveSession,
+    LOCAL_ALIAS,
+    localInstallRoot,
+    ssh,
+    waitFor,
+} from '../nfr/live-host';
 import { percentile, record } from '../nfr/stats';
 import { dockerContextArguments, killMatching } from '../test-platform';
 
@@ -47,6 +58,11 @@ interface Watched {
 export class SoakRun {
     readonly alias: string;
     readonly root = `.trc-soak-${randomBytes(4).toString('hex')}`;
+    /**
+     * Whether the run is on This computer on Windows, whose sessions run PowerShell and whose files this process
+     * reaches directly, where every other host's sessions run sh and its files are reached with ssh (US-6.2).
+     */
+    readonly #powershell: boolean;
     /** How long each cycle's connection took to come back, in ms. */
     readonly #reconnects: number[] = [];
     #watched: readonly Watched[] = [];
@@ -61,6 +77,7 @@ export class SoakRun {
     /** A run on `alias`. */
     constructor(alias: string) {
         this.alias = alias;
+        this.#powershell = alias === LOCAL_ALIAS && process.platform === 'win32';
     }
 
     /** The connection the last cycle checked over. */
@@ -118,7 +135,9 @@ export class SoakRun {
      * host's sshd, so it starts no login.
      */
     away(cycle: number): void {
-        if (this.alias.startsWith('trc-mac') || this.alias === LOCAL_ALIAS) {
+        if (this.#powershell) {
+            writeFileSync(this.#awayFlag(cycle), '');
+        } else if (this.alias.startsWith('trc-mac') || this.alias === LOCAL_ALIAS) {
             ssh(this.alias, `touch ${this.#awayFlag(cycle)}`);
         } else {
             onHost(this.alias, ['touch', this.#awayFlag(cycle)]);
@@ -148,7 +167,9 @@ export class SoakRun {
             await this.#showsAway(session, cycle, index);
             const marker = `soak-${cycle}-${index}-ok`;
             const echoed = session.next(marker, 15_000);
-            session.type(`echo soak-${cycle}-${index}-o''k\r`);
+            session.type(
+                this.#powershell ? `'soak-${cycle}-${index}-o' + 'k'\r` : `echo soak-${cycle}-${index}-o''k\r`,
+            );
             await echoed.catch((error: unknown) => {
                 throw new Error(`cycle ${cycle}: session ${watched.id} does not run what is typed: ${String(error)}`);
             });
@@ -182,6 +203,13 @@ export class SoakRun {
     /** Stops the run's daemon, with its systemd unit or LaunchAgent, and removes its install (P-58). */
     remove(): void {
         this.#host?.connection.close();
+        if (this.#powershell) {
+            removeWindowsInstall(localInstallRoot(this.root));
+            for (let cycle = 1; existsSync(this.#awayFlag(cycle)); cycle += 1) {
+                rmSync(this.#awayFlag(cycle), { force: true });
+            }
+            return;
+        }
         const root = `$HOME/${this.root}`;
         const unit = `systemctl --user stop "trcd-$(printf %s "${root}" | sha256sum | cut -c1-8).service" 2>/dev/null`;
         const stop = `kill $(head -n 1 ${root}/run/core.lock 2>/dev/null) 2>/dev/null; pkill -f "[/]${this.root}/versions"`;
@@ -203,14 +231,24 @@ export class SoakRun {
                 throw new Error(`cycle ${cycle}: session ${watched.id} is not attached`);
             }
             const armed = session.next(`away-${cycle}-${index}-armed`, 15_000);
-            const wait = `until [ -e ${this.#awayFlag(cycle)} ]; do sleep 0.05; done`;
-            session.type(`echo away-${cycle}-${index}-ar''med; ${wait}; echo away-${cycle}-${index}-d''one\r`);
+            session.type(this.#awayCommand(cycle, index));
             await armed;
         }
     }
 
+    /** What a session types to say it is armed, wait for the cycle's flag and then print its marker. */
+    #awayCommand(cycle: number, index: number): string {
+        const flag = this.#awayFlag(cycle);
+        if (this.#powershell) {
+            const wait = `while (-not (Test-Path '${flag}')) { Start-Sleep -Milliseconds 50 }`;
+            return `'away-${cycle}-${index}-ar' + 'med'; ${wait}; 'away-${cycle}-${index}-d' + 'one'\r`;
+        }
+        const wait = `until [ -e ${flag} ]; do sleep 0.05; done`;
+        return `echo away-${cycle}-${index}-ar''med; ${wait}; echo away-${cycle}-${index}-d''one\r`;
+    }
+
     #awayFlag(cycle: number): string {
-        return `/tmp/${this.root}-away-${cycle}`;
+        return this.#powershell ? join(tmpdir(), `${this.root}-away-${cycle}`) : `/tmp/${this.root}-away-${cycle}`;
     }
 
     /** Attaches to a session again: from where the stalled connection's output stood, which must replay a delta. */
@@ -252,7 +290,21 @@ export function onHost(alias: string, command: readonly string[]): string {
 
 /** The PID of the run's core, from its lock. */
 export function corePid(run: SoakRun): string {
+    if (run.alias === LOCAL_ALIAS && process.platform === 'win32') {
+        const lock = join(localInstallRoot(run.root), 'run', 'core.lock');
+        return existsSync(lock) ? (readFileSync(lock, 'utf8').split('\n')[0] ?? '').trim() : '';
+    }
     return ssh(run.alias, `head -n 1 ~/${run.root}/run/core.lock 2>/dev/null`).trim();
+}
+
+/** Removes This computer's daemon installed at `root` on Windows, as Remove daemon does, with the bundled bootstrap. */
+function removeWindowsInstall(root: string): void {
+    const trcd = windowsTrcd(resolve(import.meta.dirname, '../../resources'), process.arch);
+    spawnSync(trcd, ['bootstrap'], {
+        input: `TRC_NONCE='0ff'\nTRC_ROOT='${root}'\nREMOVE\nEXIT\n`,
+        windowsHide: true,
+        timeout: 60_000,
+    });
 }
 
 /**

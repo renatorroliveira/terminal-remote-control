@@ -1,14 +1,15 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { ClientMessage, CreateSessionSpec, Replay, ServerMessage } from '@trc/protocol';
-import { parseDaemonManifest } from '../../src/connection-host/bootstrap/manifest';
+import { binaryName, parseDaemonManifest } from '../../src/connection-host/bootstrap/manifest';
 import { type ConnectionRuntime, HostConnection } from '../../src/connection-host/connection/host-connection';
 import { createAppLogger } from '../../src/connection-host/logging/app-log';
 import type { ConnectionState } from '../../src/shared/connection';
+import { windowsTrcd } from '../../src/shared/windows-helper';
 import { bootOutAgent } from '../mac-hosts';
 import { dockerContextArguments, testRuntimeSsh, testSshTool } from '../test-platform';
 import { percentile } from './stats';
@@ -17,6 +18,9 @@ const repository = resolve(import.meta.dirname, '../../../..');
 const run = join(repository, 'tools/test-hosts/.run');
 const resources = join(repository, 'apps/desktop/resources');
 const scratch = mkdtempSync(join(tmpdir(), 'trc-nfr-'));
+const windows = process.platform === 'win32';
+/** The `trcd.exe` the Windows app bundles, which bootstraps This computer there (US-6.2). */
+const LOCAL_TRCD = windowsTrcd(resources, process.arch);
 const TAIL = 64 * 1024;
 /** The line the test hosts' .bashrc prints on every login (tools/test-hosts/images/common/noisy.bashrc). */
 const LOGIN_BANNER = 'Welcome to the trc test host';
@@ -89,7 +93,7 @@ export class LiveHost {
             local ? { ...connectionRuntime, localHome: localHome() } : connectionRuntime,
             alias,
             local
-                ? { destination: 'localhost', installRoot: `~/${root}`, local: true }
+                ? { destination: 'localhost', installRoot: localInstallRoot(root), local: true }
                 : { destination: alias, installRoot: `~/${root}` },
             {
                 state: (state) => this.states.push(state),
@@ -299,6 +303,9 @@ export async function roundTrips(host: LiveHost, samples: number, gapMs = 0): Pr
 /** Runs `script` on `alias` over a plain ssh connection and returns its stdout, without the hosts' login banner. */
 export function ssh(alias: string, script: string): string {
     if (alias === LOCAL_ALIAS) {
+        if (windows) {
+            throw new Error('This computer on Windows runs no sh; measure it with windows-local.nfr.test.ts');
+        }
         return execFileSync('/bin/sh', ['-c', script], {
             encoding: 'utf8',
             env: { ...process.env, HOME: localHome() },
@@ -331,6 +338,14 @@ export async function waitFor(condition: () => boolean, timeoutMs = 30_000): Pro
 
 /** Stops the daemon under the host's scratch root and removes it; `[/]` keeps pkill off the shell running it. */
 function removeInstall(host: LiveHost): void {
+    if (windows && host.alias === LOCAL_ALIAS) {
+        spawnSync(LOCAL_TRCD, ['bootstrap'], {
+            input: `TRC_NONCE='0ff'\nTRC_ROOT='${localInstallRoot(host.root)}'\nREMOVE\nEXIT\n`,
+            windowsHide: true,
+            timeout: 60_000,
+        });
+        return;
+    }
     const script = `${bootOutAgent(`~/${host.root}`)}; kill $(head -n 1 ~/${host.root}/run/core.lock 2>/dev/null) 2>/dev/null; pkill -f "[/]${host.root}/versions"; rm -rf ~/${host.root}`;
     try {
         ssh(host.alias, script);
@@ -398,7 +413,9 @@ function runtime(
     daemons = join(resources, 'daemon'),
 ): ConnectionRuntime {
     const knownHosts = join(mkdtempSync(join(scratch, 'kh-')), 'known_hosts');
-    copyFileSync(join(run, 'known_hosts.smoke'), knownHosts);
+    if (existsSync(join(run, 'known_hosts.smoke'))) {
+        copyFileSync(join(run, 'known_hosts.smoke'), knownHosts);
+    }
     const manifest = parseDaemonManifest(readFileSync(join(daemons, 'manifest.json'), 'utf8'));
     return {
         ...testRuntimeSsh(),
@@ -408,8 +425,9 @@ function runtime(
         appVersion: manifest.version,
         bootstrapTemplate: readFileSync(join(resources, 'bin/bootstrap.sh'), 'utf8'),
         manifest,
-        readBinary: async (platform) => readFile(join(daemons, platform, 'trcd')),
+        readBinary: async (platform) => readFile(join(daemons, platform, binaryName(platform))),
         log: createAppLogger(APP_LOGS),
+        localTrcd: windows ? LOCAL_TRCD : undefined,
     };
 }
 
@@ -418,6 +436,14 @@ function runtime(
  * This computer.
  */
 function localHome(): string {
-    localHomeFolder ??= mkdtempSync('/tmp/trcn-');
+    localHomeFolder ??= mkdtempSync(windows ? join(tmpdir(), 'trcn-') : '/tmp/trcn-');
     return localHomeFolder;
+}
+
+/**
+ * Where This computer's daemon installs for the install root `root`: under the scratch home, which its sh finds as
+ * `~` on macOS, and as a path from the drive on Windows, where the bootstrap reads the user's own profile for `~`.
+ */
+export function localInstallRoot(root: string): string {
+    return windows ? join(localHome(), root) : `~/${root}`;
 }

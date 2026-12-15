@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { ssh, testHostsMissing, waitFor } from '../nfr/live-host';
+import { join, resolve } from 'node:path';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { windowsTrcd } from '../../src/shared/windows-helper';
+import { closeLiveHosts, LOCAL_ALIAS, ssh, testHostsMissing, waitFor } from '../nfr/live-host';
 import { CYCLES, corePid, ended, OLD_DAEMONS, SoakRun } from './soak';
 
 /**
@@ -14,6 +15,17 @@ afterEach(() => {
         run.remove();
     }
 });
+afterAll(() => {
+    closeLiveHosts();
+});
+
+/** Why This computer on Windows cannot be soaked here, or `undefined`. */
+const windowsLocalMissing =
+    process.platform !== 'win32'
+        ? 'This computer on Windows runs only on Windows'
+        : existsSync(windowsTrcd(resolve(import.meta.dirname, '../../resources'), process.arch))
+          ? undefined
+          : 'build the daemons with pnpm build:daemon';
 
 const oldMissing = existsSync(join(OLD_DAEMONS, 'manifest.json'))
     ? undefined
@@ -39,7 +51,11 @@ async function stopCore(run: SoakRun): Promise<void> {
     const host = run.host;
     const state = host.states.at(-1);
     const systemd = state?.status === 'connected' && state.daemon.service?.manager === 'systemd';
-    ssh(run.alias, `kill -KILL ${before}`);
+    if (run.alias === LOCAL_ALIAS && process.platform === 'win32') {
+        process.kill(Number(before), 'SIGKILL');
+    } else {
+        ssh(run.alias, `kill -KILL ${before}`);
+    }
     await ended(host);
     if (systemd) {
         await waitFor(() => corePid(run) !== before, SYSTEMD_RESTART_MS).catch(() => undefined);
@@ -91,6 +107,19 @@ describe.skipIf(testHostsMissing() !== undefined)('soak: the daemon dies (NFR-11
         run.report(`daemon kill, ${how}`, CYCLES);
     });
 });
+
+describe.skipIf(windowsLocalMissing !== undefined)(
+    'soak: This computer’s core dies on Windows (NFR-11, US-6.2.3)',
+    () => {
+        it('kills the core, which TerminateProcess ends, and every session stays', async () => {
+            const run = new SoakRun(LOCAL_ALIAS);
+            runs.push(run);
+            await run.start(3);
+            await run.soak(CYCLES, (_, cycle) => killCore(run, cycle));
+            run.report('daemon kill, This computer on Windows', CYCLES);
+        });
+    },
+);
 
 describe.skipIf(testHostsMissing() !== undefined || oldMissing !== undefined)(
     'soak: daemon upgrades (NFR-11, US-2.5.3)',
