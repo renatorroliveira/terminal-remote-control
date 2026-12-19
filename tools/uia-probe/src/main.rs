@@ -21,7 +21,19 @@ const EXIT_USAGE: u8 = 64;
 
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(windows)]
+    use_physical_pixels();
     run(&args)
+}
+
+/// Makes the probe aware of each monitor's scale, so the points it takes and the bounds it reports are in physical
+/// screen pixels, as the tests compute them, rather than scaled for a process unaware of DPI.
+#[cfg(windows)]
+fn use_physical_pixels() {
+    use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+    // SAFETY: sets this process's own DPI awareness once, before it creates or reads any window; a failure, as when
+    // something set it already, leaves the default.
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 }
 
 #[cfg(windows)]

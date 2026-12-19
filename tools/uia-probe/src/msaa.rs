@@ -122,7 +122,8 @@ fn describe(report: &mut Object, accessible: &IAccessible, child: &VARIANT) {
     }
 }
 
-/// What the client object of a window, as its own WM_GETOBJECT answers, hit-tests at the point, or `null`.
+/// What the client object of a window, as its own WM_GETOBJECT answers, hit-tests at the point, or `null`, also when
+/// the point is outside it (VT_EMPTY).
 fn content_hit(window: HWND, point: POINT) -> String {
     let mut raw = std::ptr::null_mut();
     // SAFETY: the out-pointer is valid for the call; on success it holds an IAccessible reference this function owns.
@@ -136,6 +137,9 @@ fn content_hit(window: HWND, point: POINT) -> String {
     let Ok(hit) = (unsafe { client.accHitTest(point.x, point.y) }) else {
         return String::from("null");
     };
+    if hit.is_empty() {
+        return String::from("null");
+    }
     let mut report = Object::default();
     if let Some(target) = IDispatch::try_from(&hit)
         .ok()

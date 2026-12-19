@@ -220,12 +220,19 @@ describe.skipIf(skip !== undefined)('the terminal in UI Automation and MSAA (A11
     });
 });
 
-/** MSAA's hit test and IAccessible2's text at the terminal's first cell, which holds `hi`, read its line. */
+/**
+ * MSAA's hit test at the terminal's first cell, which holds `hi`, lands in the terminal, on its text box or on a text
+ * inside it, and IAccessible2's text there reads that line.
+ */
 async function checkMsaaLine(launched: TestHostApp): Promise<void> {
     const cell = await cellInPage(launched.window, 0, 0);
     const report = await msaaAt(launched, cell.x + cell.width / 2, cell.y + cell.height / 2);
-    expect(report.hit?.roleId, JSON.stringify(report)).toBe(ROLE_SYSTEM_TEXT);
-    expect(report.hit?.line?.trim()).toBe('hi');
+    const chain = [report.hit, ...(report.hit?.ancestors ?? [])];
+    expect(
+        chain.map((object) => object?.roleId),
+        JSON.stringify(report),
+    ).toContain(ROLE_SYSTEM_TEXT);
+    expect(report.hit?.line?.trim(), JSON.stringify(report)).toBe('hi');
 }
 
 /**

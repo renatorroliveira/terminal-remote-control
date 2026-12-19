@@ -14,6 +14,17 @@ test('the window opens on the app scheme with an accessible main region', async 
     await app.close();
 });
 
+test("hides Windows' empty content view, where NVDA's and JAWS' hit tests stopped (A11Y-06.5)", async () => {
+    test.skip(process.platform !== 'win32', 'the view is hidden on Windows only');
+    const app = await launchApp();
+    await app.firstWindow();
+    const visible = await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]?.contentView.getVisible(),
+    );
+    expect(visible).toBe(false);
+    await app.close();
+});
+
 test('starts the connection host as a utility process (US-1.5)', async () => {
     const app = await launchApp();
     await app.firstWindow();
