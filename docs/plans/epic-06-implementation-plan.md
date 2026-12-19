@@ -1,11 +1,11 @@
 # Epic 6 implementation plan: Windows desktop
 
-| Field  | Value                                                                                                                                                                               |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status | Approved by the owner on 2026-11-21                                                                                                                                                 |
-| Owner  | Renato Oliveira                                                                                                                                                                     |
-| Scope  | PRD §9.6 (US-6.1 to US-6.3) plus every global requirement for what E6 delivers, in two releases (P-85)                                                                              |
-| Inputs | [PRD.md](../PRD.md) v0.20, [TECH_STACK.md](../TECH_STACK.md) v1.11 (v1.13 after part 2), the E1 to E5 plans, v0.6.1, [E6-windows-bringup.md](../verification/E6-windows-bringup.md) |
+| Field  | Value                                                                                                                                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status | Approved by the owner on 2026-11-21                                                                                                                                                                   |
+| Owner  | Renato Oliveira                                                                                                                                                                                       |
+| Scope  | PRD §9.6 (US-6.1 to US-6.3) plus every global requirement for what E6 delivers, in two releases (P-85)                                                                                                |
+| Inputs | [PRD.md](../PRD.md) v0.20 (v0.21 for 0.8.1), [TECH_STACK.md](../TECH_STACK.md) v1.11 (v1.13 after part 2), the E1 to E5 plans, v0.6.1, [E6-windows-bringup.md](../verification/E6-windows-bringup.md) |
 
 ## 1. Context
 
@@ -413,35 +413,56 @@ Part 1's Done rows cover what the automated checks verify; by the owner's decisi
 - NFR-05's two echo checks at scale miss P-35's budget on Windows and stay open, as the owner kept the median
   baseline (P-105 declined, 2026-11-28; `E6-nfr.md`).
 
-The owner found these defects in 0.8.0 on 2026-12-18:
+The owner found these defects in 0.8.0 on 2026-12-18, and 0.8.1 fixes all but the last:
 
 - PowerShell sessions on This computer showed no folder before their name (P-48): the session list read only
-  `/`-rooted folders, and Windows reports `C:\…`. Fixed in 0.8.1: the list reads drive and share folders, keeps
-  their backslashes and compares them without regard to case, and `trcd` reports a share's folder as
-  `\\server\share\…`.
+  `/`-rooted folders, and Windows reports `C:\…`. The list now reads drive and share folders, with or without a
+  `\\?\` prefix, keeps their backslashes and compares their names one character at a time without regard to case,
+  as Windows does; `trcd` reports a share's folder as `\\server\share\…`.
 - NVDA's mouse tracking read nothing over the app's own content, the session list and the terminal included
-  (A11Y-06.5), and JAWS' mouse echo takes the same route. Since Electron 30 a BrowserWindow's default content view, an
-  empty view, lies over the page, and MSAA hit tests, which start at the top-level window, stop on it as a nameless
-  pane (electron/electron#42945; VS Code has the same defect). UI Automation's hit tests go around it, so Narrator,
-  Magnifier and `uia-probe at` never showed it. Fixed in 0.8.1 by hiding that view on Windows
-  (`pointer-hit-test.ts`), until Electron fixes it. `uia-probe msaa-at` makes NVDA's calls, and `test:ax:win`
-  checks a terminal line and a session through them. Linux's AT-SPI hit tests stop on the same view, so E7 needs the
-  fix there too; whether macOS accessibility hit tests (Speak items under the pointer, Hover Text) stop on it is
-  unchecked, as `ax-probe` makes no hit test yet.
-- The owner asked for every platform accessibility interface to become must-have scope: PRD v0.21 adds A11Y-13, names
-  each OS's interfaces in §7.3, and adds A11Y-09.6 and R11. Its audit found two more gaps on Windows, both open: the
-  terminal surface takes no pointer events while a program has mouse reporting on, so pointer reading likely fails
-  there (A11Y-06.5, unchecked), and `ats-input.ts` appends an input method's or dictation's replacement text and
-  sends one DEL for a delete of any length (A11Y-09.6).
-- Under a screen reader Windows PowerShell 5.1, and pwsh 7.5 and earlier, start without PSReadLine, so TRC hooks
-  PowerShell's command lookups at the first prompt. A lookup handler set after that replaced TRC's hook, and its
-  statements set `$?` before the prompt read it, so every command ended with status 0 and no failure was announced
-  (US-5.3). The tests missed it: CI loads PSReadLine at startup, so their handler was set before TRC hooked the
-  lookups. Fixed in 0.8.1: each prompt hooks the lookups again around whatever replaced the hook, a handler that hands
-  lookups back to TRC's runs once, and a test sets the handler in the screen-reader order. A local e2e failure that
-  looked like the same defect came from a bundled `trcd.exe` built before `32dc99e`; the local e2e tests now refuse a
-  daemon older than its sources.
+  (A11Y-06.5); the owner sees the same in VS Code, and electron/electron#56093 names JAWS' mouse echo too, which no
+  one has checked here. Since Electron 30 a BrowserWindow's default content view, an empty view, lies over the page,
+  and MSAA hit tests, which start at the top-level window, stop on it as a nameless pane (electron/electron#42945).
+  UI Automation's hit tests reach the page past it, as Narrator, Magnifier and `uia-probe at` showed, so no check
+  saw the defect. The app now hides that view on Windows (`pointer-hit-test.ts`), until Electron fixes it:
+  `uia-probe msaa-at` makes NVDA's calls, and from the top-level window they then reach the page's controls, where
+  they stopped at the empty pane before. `test:ax:win` gains checks of a terminal line and a session through them,
+  and an e2e test checks that the view is hidden. On Linux, electron/electron#53460's author found AT-SPI2 hit tests
+  stopping on the same view, so E7 needs the fix there too; whether macOS accessibility hit tests (Speak items under
+  the pointer, Hover Text) stop on it is unchecked, as `ax-probe` makes no hit test yet.
+- Failed PowerShell commands ended with status 0, and no failure was announced (US-5.3), whenever a lookup handler
+  other than TRC's ran as the prompt was looked up, as its statements set `$?` before the prompt read it. Under a
+  screen reader PowerShell starts without PSReadLine (Windows PowerShell 5.1 printed so on the owner's computer, and
+  pwsh 7.5 and earlier do too), and TRC hooks the lookups at the first prompt, so a handler set after that replaced
+  TRC's hook; with PSReadLine TRC hooked no lookups at all, so any handler did. Each prompt now hooks the lookups
+  again around whatever replaced or cleared the hook, with PSReadLine or without, and a handler that hands lookups
+  back to TRC's finds it doing nothing then. A line that replaces the hook and fails still ends with 0, as the hook
+  comes back at the next prompt. The tests missed the defect: CI loads PSReadLine at startup, so their handler was set
+  before TRC hooked the lookups. Two tests now set it after, with PSReadLine and without. A local e2e failure that
+  looked like the same defect came from a bundled `trcd.exe` built before `32dc99e`; the local e2e tests now refuse
+  a daemon older than any file it is built from, which `pnpm build:daemon` stamps with its build's time.
+- Review round 1 found that after a host restart the core looked at a session's last folder before restoring it
+  there, and on Windows looking at a folder on a share connects to its server. The folder comes from the shell's
+  OSC 7, which terminal output can also send, so output alone could make the daemon connect to any server (SEC-06),
+  as in 0.8.0 already. A restored session on a share now starts in the home folder, with a line that says why, and
+  nothing looks at the share.
+- The owner asked for every platform accessibility interface to become must-have scope: PRD v0.21 adds A11Y-13, which
+  binds from E7, names each OS's interfaces in §7.3, and adds A11Y-09.6 and R11. Its audit found these gaps, all open:
+  no probe reads the MSAA or IAccessible2 caret, the selection through IAccessible2, or anything in review mode
+  through MSAA; the terminal surface takes no pointer events while a program has mouse reporting on, so pointer
+  reading likely fails there (A11Y-06.5, unchecked); and `ats-input.ts` appends an input method's or dictation's
+  replacement text and sends one DEL for a delete of any length (A11Y-09.6). F2 already renamed a session on every
+  platform (US-1.10.10); US-7.3.1 makes it rebindable.
 - Magnifier sometimes stops following keyboard focus until the owner switches windows with Alt+Tab and back. One
   trigger is Magnifier's read aloud in the terminal, after which Magnifier follows the reading position instead, but
   not every time. Open and not investigated, by the owner's decision; it may be Magnifier's own behavior. Pass 9 of
   `E6-manual-at.md` checks it.
+
+Review rounds for 0.8.1 (2026-12-18), over the commits after v0.8.0 and then each round's fixes. By the owner's rule,
+a reviewer's rounds end once a round of theirs has no critical or high finding, and every finding of every round is
+fixed:
+
+| Round | Review            | Found (C/H/M/L) | Critical and high findings, and what became of them                                                         |
+| ----- | ----------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1     | code-reviewer     | 0/0/3/5         | — (all eight fixed; its rounds end)                                                                         |
+| 1     | technical-auditor | 0/1/3/6         | H1 the pointer fix had only the probe's evidence: `test:ax:win` and the owner's NVDA check run before 0.8.1 |

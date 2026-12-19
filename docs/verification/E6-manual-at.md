@@ -48,6 +48,8 @@ it gates (§11.6).
    with the session and host, followed by "Alt F1: accessibility help."
 3. Press Ctrl+F6 back to the session list. **Expect:** Up and Down Arrow read each session with its state; Enter
    opens it; Shift+F10 and the Menu key open one menu of its actions, read with its name.
+4. With NVDA's mouse tracking (on by default) or JAWS' mouse echo, move the pointer over a host, a session, a button
+   and the Settings link. **Expect:** the screen reader reads what is under the pointer (A11Y-06.5).
 
 ## 3. Typing and reading the terminal (A11Y-01, A11Y-02, A11Y-06)
 
@@ -58,6 +60,9 @@ it gates (§11.6).
 3. Run `seq 1 2000`. **Expect:** after the burst the app says how many lines arrived, and a key press stops
    speech.
 4. Run `htop`, then press q. **Expect:** the line at the cursor is read as it changes; the shell prompt comes back.
+5. With NVDA's mouse tracking or JAWS' mouse echo, move the pointer over lines of output, then run `htop` and do the
+   same while it runs. **Expect:** the screen reader reads the text under the pointer, also in `htop`, which turns
+   mouse reporting on (A11Y-06.5).
 
 ## 4. Selection, copy and paste (A11Y-04, A11Y-04.6, P-86)
 
@@ -102,7 +107,7 @@ it gates (§11.6).
 2. Turn on "Ctrl+C copies when text is selected". Select a word and press Ctrl+C. **Expect:** it is copied, and the
    shell gets no interrupt; with nothing selected, Ctrl+C interrupts.
 
-## 9. Magnifier follows the cursor and reads aloud (A11Y-04.2, A11Y-06.5, P-88)
+## 9. Magnifier follows the cursor and reads aloud (A11Y-04.2, A11Y-06.3, A11Y-06.5, P-88)
 
 1. Turn on Magnifier at 300% and type in the terminal. **Expect:** the magnified view follows the cursor.
 2. Select a word and press Ctrl+Alt+Enter, Magnifier's default. **Expect:** Magnifier starts reading at the
