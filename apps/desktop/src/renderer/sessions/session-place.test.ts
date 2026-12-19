@@ -73,6 +73,9 @@ describe('sessionPlace: Windows working directories, as local Windows sessions r
     it('compares folder names one character at a time, as Windows does', () => {
         expect(sessionPlace('E:\\Accounts\\STRASSE\\x', 'E:\\Accounts\\strasse')).toBe('~\\x');
         expect(sessionPlace('E:\\Accounts\\straße\\x', 'E:\\Accounts\\STRASSE')).toBe('straße\\x');
+        expect(sessionPlace('E:\\Accounts\\ıs\\x', 'E:\\Accounts\\IS')).toBe('ıs\\x');
+        expect(sessionPlace('E:\\Accounts\\ſam\\x', 'E:\\Accounts\\sam')).toBe('ſam\\x');
+        expect(sessionPlace('E:\\Accounts\\émile\\x', 'E:\\Accounts\\ÉMILE')).toBe('~\\x');
     });
 
     it('shows nothing for a path relative to a drive or a folder', () => {

@@ -2,6 +2,7 @@ import { stripControlCharacters } from '../../shared/text';
 
 const HOME_MARK = '~';
 const SHOWN_FOLDERS = 2;
+const ASCII_LAST = 0x7f;
 
 /** A drive path, `C:\Accounts\me`, also as `C:/Accounts/me` or the bare drive `C:`. */
 const DRIVE = /^([A-Za-z]:)(?:[\\/]|$)/;
@@ -87,13 +88,15 @@ function isWithin(path: SplitPath, home: SplitPath): boolean {
 }
 
 /**
- * A folder name as Windows compares it: each character in uppercase where that is one character, as Windows maps
- * names one character at a time, so `ß` stays `ß` and never matches `SS`.
+ * A folder name close to how Windows compares it, one character at a time: each character in uppercase where that is
+ * one character and not one of ASCII's for a character outside it, so `ß` never matches `SS`, nor `ı` `I`, nor `ſ`
+ * `S`, as on Windows.
  */
 function windowsName(name: string): string {
     return Array.from(name, (character) => {
         const upper = character.toUpperCase();
-        return upper.length === character.length ? upper : character;
+        const intoAscii = character.charCodeAt(0) > ASCII_LAST && upper.charCodeAt(0) <= ASCII_LAST;
+        return upper.length === character.length && !intoAscii ? upper : character;
     }).join('');
 }
 
