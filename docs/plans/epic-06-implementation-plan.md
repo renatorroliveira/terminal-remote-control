@@ -427,7 +427,9 @@ The owner found these defects in 0.8.0 on 2026-12-18, and 0.8.1 fixes all but th
   saw the defect. The app now hides that view on Windows (`pointer-hit-test.ts`), until Electron fixes it:
   `uia-probe msaa-at` makes NVDA's calls, and from the top-level window they then reach the page's controls, where
   they stopped at the empty pane before. `test:ax:win` gains checks of a terminal line and a session through them,
-  and an e2e test checks that the view is hidden. On Linux, electron/electron#53460's author found AT-SPI2 hit tests
+  which passed on the owner's computer, and an e2e test checks that the view is hidden. The owner checks NVDA itself
+  on the release candidate; no one has checked JAWS. `uia-probe` now takes physical pixels at any display scale,
+  checked only at 100%. On Linux, electron/electron#53460's author found AT-SPI2 hit tests
   stopping on the same view, so E7 needs the fix there too; whether macOS accessibility hit tests (Speak items under
   the pointer, Hover Text) stop on it is unchecked, as `ax-probe` makes no hit test yet.
 - Failed PowerShell commands ended with status 0, and no failure was announced (US-5.3), whenever a lookup handler
@@ -444,8 +446,11 @@ The owner found these defects in 0.8.0 on 2026-12-18, and 0.8.1 fixes all but th
 - Review round 1 found that after a host restart the core looked at a session's last folder before restoring it
   there, and on Windows looking at a folder on a share connects to its server. The folder comes from the shell's
   OSC 7, which terminal output can also send, so output alone could make the daemon connect to any server (SEC-06),
-  as in 0.8.0 already. A restored session on a share now starts in the home folder, with a line that says why, and
-  nothing looks at the share.
+  as in 0.8.0 already. Round 2 found that Windows reaches a share through spellings no list can close, such as
+  `\\.\GLOBALROOT\Device\Mup\…`, so on Windows a restore now looks only at a folder on a drive letter; any
+  other starts the shell in the home folder, unseen, with a line that says why (US-3.1.7).
+- Review round 2 found that the user guide's Windows uninstall commands, added for 0.8.0, scrolled sideways in a code
+  block the keyboard could not reach, which failed axe in `shell.spec.ts` (A11Y-10.4). Code blocks now wrap.
 - The owner asked for every platform accessibility interface to become must-have scope: PRD v0.21 adds A11Y-13, which
   binds from E7, names each OS's interfaces in §7.3, and adds A11Y-09.6 and R11. Its audit found these gaps, all open:
   no probe reads the MSAA or IAccessible2 caret, the selection through IAccessible2, or anything in review mode
@@ -462,7 +467,8 @@ Review rounds for 0.8.1 (2026-12-18), over the commits after v0.8.0 and then eac
 a reviewer's rounds end once a round of theirs has no critical or high finding, and every finding of every round is
 fixed:
 
-| Round | Review            | Found (C/H/M/L) | Critical and high findings, and what became of them                                                         |
-| ----- | ----------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
-| 1     | code-reviewer     | 0/0/3/5         | — (all eight fixed; its rounds end)                                                                         |
-| 1     | technical-auditor | 0/1/3/6         | H1 the pointer fix had only the probe's evidence: `test:ax:win` and the owner's NVDA check run before 0.8.1 |
+| Round | Review            | Found (C/H/M/L) | Critical and high findings, and what became of them                                                                                                                                             |
+| ----- | ----------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | code-reviewer     | 0/0/3/5         | — (all eight fixed; its rounds end)                                                                                                                                                             |
+| 1     | technical-auditor | 0/1/3/6         | H1 the pointer fix had only the probe's evidence: `test:ax:win` then passed with both MSAA checks, and the owner checks NVDA on the release candidate                                           |
+| 2     | technical-auditor | 0/2/1/6         | H1 output could still reach a share at restore through spellings such as `\\.\GLOBALROOT\…` (`ebe9eb9`, drive letters only); H2 the user guide's code block failed axe, since 0.8.0 (`5e2ece6`) |
