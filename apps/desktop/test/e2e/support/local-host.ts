@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { type ElectronApplication, expect, type Page } from '@playwright/test';
+import { changedSince, daemonInputs } from '../../../../../tools/build-daemon/daemon-inputs';
 import { launchApp, skipFirstQuitNotice } from './launch';
 import { rowTexts } from './test-host';
 
@@ -33,28 +34,15 @@ export function localMissing(): string | undefined {
     return existsSync(LOCAL_DAEMON) ? undefined : 'needs pnpm build:daemon';
 }
 
-/** What the bundled daemon is built from: a change to any of it after the build leaves the daemon stale. */
-const DAEMON_SOURCES = [join(repository, 'crates'), join(repository, 'Cargo.lock')];
-
 /**
- * Why the bundled daemon is older than the newest change to its sources, or `undefined` when it is not. Local tests
- * refuse a stale daemon rather than test an earlier build's code, as one built before PowerShell's command starts
- * were marked without PSReadLine once made them fail for no fault of the code (US-6.3). Uncommitted changes count, as
- * it compares modification times.
+ * Why the bundled daemon is older than the newest change to a file it is built from, or `undefined` when it is not.
+ * Local tests refuse a stale daemon rather than test an earlier build's code, as one built before PowerShell's command
+ * starts were marked without PSReadLine once made them fail for no fault of the code (US-6.3). Uncommitted changes
+ * count, as it compares modification times, and `pnpm build:daemon` stamps the daemon with its build's time.
  */
 export function staleLocalDaemon(): string | undefined {
-    const built = statSync(LOCAL_DAEMON).mtimeMs;
-    const newer = DAEMON_SOURCES.flatMap(filesIn).find((file) => statSync(file).mtimeMs > built);
+    const newer = changedSince(daemonInputs(repository), statSync(LOCAL_DAEMON).mtimeMs);
     return newer === undefined ? undefined : `${LOCAL_DAEMON} is older than ${newer}: run pnpm build:daemon`;
-}
-
-function filesIn(path: string): readonly string[] {
-    if (!statSync(path).isDirectory()) {
-        return [path];
-    }
-    return readdirSync(path, { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile())
-        .map((entry) => join(entry.parentPath, entry.name));
 }
 
 /** This computer's scratch folders: the TRC home its daemon installs in, and the home its LaunchAgent plist goes to. */

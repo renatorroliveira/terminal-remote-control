@@ -10,7 +10,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONPTY_FILES, type ConptyFile, fetchConpty } from '../fetch-conpty/fetch-conpty.ts';
 
@@ -149,6 +149,10 @@ function buildPlatform(repository: string, output: string, build: DaemonBuild, c
     if (built !== undefined) {
         copyFileSync(join(repository, built), destination);
     }
+    // Stamped with this build's time, even when cargo found nothing to rebuild, so the local e2e tests can tell a
+    // daemon built after its sources' last change (daemon-inputs.ts).
+    const now = new Date();
+    utimesSync(destination, now, now);
     for (const file of companionsOf(build)) {
         if (conpty === undefined) {
             throw new Error(`${build.platform} needs the ConPTY files; fetch them first`);
