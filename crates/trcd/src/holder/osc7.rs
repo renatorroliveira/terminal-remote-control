@@ -1,7 +1,8 @@
 //! Working directories reported with OSC 7 (`file://host/path`, percent-encoded).
 
 /// Returns the path of an OSC 7 `file://` URL, or `None` for anything else. On Windows a drive path,
-/// `file://host/C:/Accounts/me`, becomes `C:\Accounts\me`.
+/// `file://host/C:/Accounts/me`, becomes `C:\Accounts\me`, and a share's, `file://host//server/share/me`,
+/// `\\server\share\me`.
 pub fn path_from_file_url(url: &str) -> Option<String> {
     let rest = url.strip_prefix("file://")?;
     let path = percent_decode(&rest[rest.find('/')?..])?;
@@ -11,9 +12,14 @@ pub fn path_from_file_url(url: &str) -> Option<String> {
     Some(path)
 }
 
-/// A URL path on a drive, `/C:/Accounts/me`, as Windows writes it; any other path as it is.
+/// A URL path on a drive, `/C:/Accounts/me`, or on a network share, `//server/share/me` (as `trc.ps1` reports a
+/// share's folder), as Windows writes it; any other path as it is.
 fn windows_path(path: &str) -> String {
     let bytes = path.as_bytes();
+    let on_share = bytes.len() >= 3 && bytes[0] == b'/' && bytes[1] == b'/' && bytes[2] != b'/';
+    if on_share {
+        return path.replace('/', "\\");
+    }
     let on_drive = bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b':';
     if !on_drive {
         return path.to_owned();
@@ -74,6 +80,13 @@ mod tests {
         assert_eq!(windows_path("/C:/Accounts/me/my dir"), r"C:\Accounts\me\my dir");
         assert_eq!(windows_path("/D:"), r"D:\");
         assert_eq!(windows_path("/home/me"), "/home/me");
+    }
+
+    #[test]
+    fn turns_a_share_path_into_a_windows_path() {
+        assert_eq!(windows_path("//files/team/my dir"), r"\\files\team\my dir");
+        assert_eq!(windows_path("//files/team"), r"\\files\team");
+        assert_eq!(windows_path("///x"), "///x");
     }
 
     #[test]
