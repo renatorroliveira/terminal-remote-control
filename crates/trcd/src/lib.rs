@@ -23,6 +23,7 @@ pub mod logging;
 #[cfg(unix)]
 pub mod peer;
 pub mod private_dir;
+pub mod reported_folder;
 pub mod run_dir;
 #[cfg(unix)]
 pub mod service;

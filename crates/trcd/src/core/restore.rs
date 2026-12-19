@@ -4,6 +4,7 @@
 use trc_protocol::{EndCause, ExitStatus, SessionState};
 
 use super::store::SessionMeta;
+use crate::reported_folder::{reaches_only_drives, unreached_folder_note};
 use crate::time::format_utc;
 
 /// What happens to a session whose holder is gone.
@@ -75,33 +76,18 @@ pub fn missing_folder_note(folder: &str) -> String {
     format!("The folder {folder} no longer exists, so the shell starts in your home folder.")
 }
 
-/// The line that says a restored shell starts in the home folder, as its folder is on none of this computer's drives.
-pub fn unreached_folder_note(folder: &str) -> String {
-    format!(
-        "The folder {folder} is not on one of this computer's drives, and a restore reaches no other computer, so the shell starts in your home folder."
-    )
-}
-
 /// Why a restored shell cannot start in `folder`, as the line to show, or `None` when it can. On Windows only a
-/// folder on a drive letter is looked at, and any other is refused unseen: the shell reported it, so terminal output
-/// may have named it, and looking at a folder on a share connects to its server, which no escape sequence may make
-/// happen without a user action (SEC-06). Windows reaches a share through many spellings, so none is listed.
+/// folder that reaches only this computer's drives is looked at, and any other is refused unseen: the shell reported it,
+/// so terminal output may have named it, and looking at a folder on a share connects to its server, which no escape
+/// sequence may make happen without a user action (SEC-06, `reported_folder`).
 pub fn folder_refusal(folder: &str, windows: bool, exists: impl FnOnce(&str) -> bool) -> Option<String> {
-    if windows && !is_drive_path(folder) {
+    if windows && !reaches_only_drives(folder) {
         Some(unreached_folder_note(folder))
     } else if exists(folder) {
         None
     } else {
         Some(missing_folder_note(folder))
     }
-}
-
-/// Whether a Windows path is on a drive letter, `C:\…` or `C:/…`, also behind `\\?\`. A letter mapped to a share
-/// reaches only a server the user connected it to.
-pub fn is_drive_path(path: &str) -> bool {
-    let local = path.strip_prefix(r"\\?\").unwrap_or(path);
-    let bytes = local.as_bytes();
-    bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && (bytes[2] == b'\\' || bytes[2] == b'/')
 }
 
 /// The exit status of a session its processes ended without (P-41).
@@ -207,37 +193,15 @@ mod tests {
         assert!(missing_folder_note("/gone").contains("/gone"));
     }
 
-    /// Spellings Windows resolves to a share, review round 2 found, besides the plain ones (SEC-06).
-    const SHARES: [&str; 8] = [
-        r"\\files\team",
-        "//files/team/x",
-        r"\\?\UNC\files\team",
-        r"\\?\unc\files\team",
-        r"\\.\UNC\files\team",
-        r"\\.\\UNC\files\team",
-        r"\\.\GLOBALROOT\Device\Mup\files\team",
-        r"\\?\GLOBALROOT\Device\Mup\files\team",
-    ];
-
-    #[test]
-    fn takes_only_drive_letters_for_local_folders() {
-        for local in [r"C:\Accounts\me", "c:/x", r"\\?\C:\Accounts\me", r"D:\"] {
-            assert!(is_drive_path(local), "{local}");
-        }
-        for other in SHARES
-            .iter()
-            .copied()
-            .chain([r"\\.\C:\x", "C:", "C:x", r"Accounts\me", "/home/me", ""])
-        {
-            assert!(!is_drive_path(other), "{other}");
-        }
-    }
-
     #[test]
     fn refuses_a_folder_off_the_drives_on_windows_without_looking_at_it_sec_06() {
-        for share in SHARES {
+        for share in [
+            r"\\files\team",
+            r"\\.\GLOBALROOT\Device\Mup\files\team",
+            r"\\.\\UNC\files\team",
+        ] {
             let note = folder_refusal(share, true, |folder| panic!("looked at {folder}")).unwrap();
-            assert!(note.contains("not on one of this computer's drives"), "{note}");
+            assert_eq!(note, unreached_folder_note(share));
         }
         assert_eq!(folder_refusal("//files/team", false, |_| true), None);
         assert_eq!(folder_refusal(r"C:\Accounts\me", true, |_| true), None);

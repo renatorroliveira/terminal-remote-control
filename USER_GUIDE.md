@@ -276,9 +276,10 @@ while it was running, the daemon brings the session back the next time TRC conne
 place in the list and environment, in the folder it was last in, below its saved scrollback and a line such as
 "Session restored after restart on 2026-11-16 09:30:00 UTC. Previous processes ended." Only the shell starts;
 nothing that ran in it runs again, and variables you exported in the shell are gone. If its folder no longer exists,
-or on Windows is not on one of your drive letters, such as a folder on a network share, it starts in your home folder
-and says so: a restore never connects to another computer. The saved scrollback is history you can read, select and copy, in review
-mode too; new output continues below the line.
+or on Windows leads off your drive letters, such as a folder on a network share or a link to one, it starts in your
+home folder and says so: a restore never looks at a folder outside your drive letters. Restarting a session does the
+same. The saved scrollback is history you can read, select and copy, in review mode too; new output continues below
+the line.
 
 TRC says how many sessions each host restored, such as "devbox-1 restarted: 3 sessions restored", lists it in
 Notifications, and marks each session "restored" until you open it on this Mac. Sessions you stopped or that had

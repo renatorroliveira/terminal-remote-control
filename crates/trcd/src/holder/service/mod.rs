@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 use tokio::time::{Instant, Interval, MissedTickBehavior, interval, sleep_until};
 use trc_protocol::frame::{self, Frame, FrameKind};
 use trc_protocol::{ExitStatus, Integration, SessionState, ShellIntegration, ShellKind, TerminalSize};
-use trc_vt::{GhosttyTerminal, Rgb, TerminalConfig, TerminalEvent, TerminalState};
+use trc_vt::{GhosttyTerminal, Rgb, TerminalConfig, TerminalEvent, TerminalState, strip_controls};
 
 mod activity;
 mod saving;
@@ -31,6 +31,7 @@ use super::stop_plan::{DEFAULT_GRACE, StopSignal, stop_plan};
 use crate::accept_backoff::AcceptBackoff;
 use crate::frame_io::{FrameReader, FrameSender};
 use crate::ipc::{Listener, ReadHalf, Stream, is_same_user};
+use crate::reported_folder::restart_folder;
 use crate::shell_integration::start::{Shell, ShellStart, integrated, probe_bash_major};
 use crate::time::{format_utc, now_millis};
 
@@ -465,16 +466,23 @@ impl Holder {
         }
     }
 
+    /// Starts the shell again below a marker, in the folder its shell last reported, unless on Windows that one leads
+    /// off this computer's drives, which terminal output may have named: then in the home folder, with a line that
+    /// says why (SEC-06).
     fn respawn_with_marker(&mut self) {
         self.forget_command();
-        let marker = format!(
+        let mut marker = format!(
             "\x1b[?1049l\x1b]133;D\x07\x1b[0m\r\n[Restarted at {}]\r\n",
             format_utc(now_millis())
         );
-        self.on_output(Some(marker.into_bytes()));
         if let (Some(spec), Some(cwd)) = (&mut self.spec, &self.status.cwd) {
-            spec.cwd = Some(cwd.clone());
+            let (folder, note) = restart_folder(cwd, &spec.home, cfg!(windows));
+            if let Some(note) = note {
+                marker.push_str(&format!("{}\r\n", strip_controls(&note)));
+            }
+            spec.cwd = Some(folder);
         }
+        self.on_output(Some(marker.into_bytes()));
         self.spawn();
     }
 
