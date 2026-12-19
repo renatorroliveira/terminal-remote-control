@@ -4,8 +4,9 @@
 # user's profile. It wraps the prompt to mark each prompt and the end of each
 # command with OSC 133 and to report the working folder with OSC 7, and marks
 # where each command starts: from PSReadLine's Enter once PSReadLine has
-# loaded, or, without it (pwsh 7.5 and earlier leave it out while a screen
-# reader runs, and pwsh 7 may under the Restricted policy), as PowerShell
+# loaded, or, without it (Windows PowerShell 5.1 and pwsh 7.5 and earlier
+# leave it out while a screen reader runs, and pwsh 7 may under the
+# Restricted policy), as PowerShell
 # looks up the line's commands, or, should something replace that hook, at
 # the next prompt, which hooks the lookups again. With PSReadLine or without,
 # it keeps each command's status from any other lookup handler. It changes no
