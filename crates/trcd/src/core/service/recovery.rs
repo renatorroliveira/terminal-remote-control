@@ -175,7 +175,7 @@ struct Recovered {
 }
 
 /// Sets a session up to start its shell again in its last folder, or the home folder when that one is gone or, on
-/// Windows, on a network share (SEC-06).
+/// Windows, not on a drive letter (SEC-06).
 fn restoring(
     info: &mut SessionInfo,
     spec: &mut HolderSpec,
