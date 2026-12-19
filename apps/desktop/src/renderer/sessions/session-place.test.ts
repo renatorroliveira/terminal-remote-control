@@ -58,6 +58,9 @@ describe('sessionPlace: Windows working directories, as local Windows sessions r
         ['\\\\files\\team', '\\\\files\\team\\'],
         ['\\\\files\\team\\docs\\q4', '\\\\files\\team\\docs\\q4'],
         ['\\\\files\\team\\docs\\q4\\drafts', 'q4\\drafts'],
+        ['\\\\?\\E:\\Accounts\\jordan\\src', '~\\src'],
+        ['\\\\?\\UNC\\files\\team', '\\\\files\\team\\'],
+        ['\\\\?\\unc\\files\\team\\docs\\q4\\drafts', 'q4\\drafts'],
     ])('shows %s as %s, with backslashes and the home folder as ~', (cwd, place) => {
         expect(sessionPlace(cwd, WINDOWS_HOME)).toBe(place);
     });
@@ -65,6 +68,11 @@ describe('sessionPlace: Windows working directories, as local Windows sessions r
     it('never takes a Unix folder for a Windows home, nor the other way round', () => {
         expect(sessionPlace('/Accounts/jordan/src', WINDOWS_HOME)).toBe('jordan/src');
         expect(sessionPlace('E:\\home\\jordan\\src', HOME)).toBe('jordan\\src');
+    });
+
+    it('compares folder names one character at a time, as Windows does', () => {
+        expect(sessionPlace('E:\\Accounts\\STRASSE\\x', 'E:\\Accounts\\strasse')).toBe('~\\x');
+        expect(sessionPlace('E:\\Accounts\\straße\\x', 'E:\\Accounts\\STRASSE')).toBe('straße\\x');
     });
 
     it('shows nothing for a path relative to a drive or a folder', () => {

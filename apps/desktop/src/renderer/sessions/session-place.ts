@@ -7,6 +7,8 @@ const SHOWN_FOLDERS = 2;
 const DRIVE = /^([A-Za-z]:)(?:[\\/]|$)/;
 /** A path on a network share, `\\server\share\folder`. */
 const SHARE = /^\\\\([^\\/]+)\\([^\\/]+)(?:[\\/]|$)/;
+/** A verbatim or device path's prefix, `\\?\` or `\\.\`, with `UNC\` when the path is on a share. */
+const VERBATIM = /^\\\\[?.]\\(UNC\\)?/i;
 
 /** An absolute working directory: where it starts, its folders below that, and the separator its system writes. */
 interface SplitPath {
@@ -20,7 +22,7 @@ interface SplitPath {
  * Where a session is, as its list item shows it before its name (P-48): the last two folders of its working
  * directory, with the home folder as `~` counted as one folder. A path that fits in two folders shows whole, from
  * `/`, the drive, the share or `~`; none shows without an absolute working directory. Windows paths keep their
- * backslashes, and Windows compares folder names without regard to case.
+ * backslashes, lose any `\\?\` prefix, and compare their folder names as Windows does, without regard to case.
  */
 export function sessionPlace(cwd: string | undefined, home: string | undefined): string | undefined {
     const path = cwd === undefined ? undefined : splitPath(cwd);
@@ -41,25 +43,36 @@ function splitPath(path: string): SplitPath | undefined {
     if (path.startsWith('/')) {
         return { root: '/', folders: foldersOf(path, '/'), windows: false };
     }
-    const share = SHARE.exec(path);
+    const windows = withoutVerbatimPrefix(path);
+    const share = SHARE.exec(windows);
     if (share !== null) {
         const [whole, server, name] = share;
         return {
             root: `\\\\${server}\\${name}\\`,
-            folders: foldersOf(path.slice(whole.length), /[\\/]/),
+            folders: foldersOf(windows.slice(whole.length), /[\\/]/),
             windows: true,
         };
     }
-    const drive = DRIVE.exec(path);
+    const drive = DRIVE.exec(windows);
     if (drive !== null) {
         const [whole, letter] = drive;
         return {
             root: `${letter?.toUpperCase()}\\`,
-            folders: foldersOf(path.slice(whole.length), /[\\/]/),
+            folders: foldersOf(windows.slice(whole.length), /[\\/]/),
             windows: true,
         };
     }
     return undefined;
+}
+
+/** A Windows path without its `\\?\` or `\\.\` prefix: `\\?\C:\x` as `C:\x`, `\\?\UNC\server\share` as `\\server\share`. */
+function withoutVerbatimPrefix(path: string): string {
+    const prefix = VERBATIM.exec(path);
+    if (prefix === null) {
+        return path;
+    }
+    const rest = path.slice(prefix[0].length);
+    return prefix[1] === undefined ? rest : `\\\\${rest}`;
 }
 
 /** Whether a path is the home folder or below it; a home that is a root holds no `~`. */
@@ -68,9 +81,20 @@ function isWithin(path: SplitPath, home: SplitPath): boolean {
         return false;
     }
     const same = path.windows
-        ? (a: string | undefined, b: string) => a?.toUpperCase() === b.toUpperCase()
+        ? (a: string | undefined, b: string) => a !== undefined && windowsName(a) === windowsName(b)
         : (a: string | undefined, b: string) => a === b;
     return same(path.root, home.root) && home.folders.every((folder, index) => same(path.folders[index], folder));
+}
+
+/**
+ * A folder name as Windows compares it: each character in uppercase where that is one character, as Windows maps
+ * names one character at a time, so `ß` stays `ß` and never matches `SS`.
+ */
+function windowsName(name: string): string {
+    return Array.from(name, (character) => {
+        const upper = character.toUpperCase();
+        return upper.length === character.length ? upper : character;
+    }).join('');
 }
 
 function foldersOf(path: string, separator: string | RegExp): readonly string[] {
