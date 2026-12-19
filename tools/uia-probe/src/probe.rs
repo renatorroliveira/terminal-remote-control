@@ -191,11 +191,13 @@ fn bounding_rects(range: &IUIAutomationTextRange) -> Result<Vec<[f64; 4]>> {
     }
 }
 
-fn error_text(message: &str) -> String {
+/// A report that holds only an error message.
+pub fn error_text(message: &str) -> String {
     format!("{{\"error\":{}}}", quote(message))
 }
 
-fn outcome(result: Result<String>) -> Report {
+/// A read's report: its JSON, or its error as one.
+pub fn outcome(result: Result<String>) -> Report {
     match result {
         Ok(text) => Report {
             ok: !text.starts_with("{\"error\""),

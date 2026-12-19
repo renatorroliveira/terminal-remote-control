@@ -77,6 +77,24 @@ async function onScreen({ app }: TestHostApp, x: number, y: number): Promise<{ x
     return { x: (content.x + x) * scale, y: (content.y + y) * scale, scale };
 }
 
+/** MSAA's standard roles, as `uia-probe msaa-at` reports them in `roleId` (its `role` text is localized). */
+const ROLE_SYSTEM_OUTLINEITEM = 36;
+const ROLE_SYSTEM_TEXT = 42;
+
+/** An object as `uia-probe msaa-at` reports it. */
+interface MsaaObject {
+    readonly roleId?: number;
+    readonly name?: string;
+    readonly line?: string;
+    readonly ancestors?: readonly MsaaObject[];
+}
+
+/** What MSAA hit-tests at a point of the page, in CSS pixels, as NVDA's mouse tracking and JAWS' mouse echo do. */
+async function msaaAt(launched: TestHostApp, x: number, y: number): Promise<{ readonly hit?: MsaaObject }> {
+    const point = await onScreen(launched, x, y);
+    return (await probe(['msaa-at', String(Math.round(point.x)), String(Math.round(point.y))])) as { hit?: MsaaObject };
+}
+
 /** A terminal cell in the page's CSS pixels. */
 async function cellInPage(window: TestHostApp['window'], row: number, column: number): Promise<Rect> {
     const cell = await window.evaluate(
@@ -136,7 +154,7 @@ const skip =
         ? 'UI Automation is Windows only'
         : (testHostsMissing() ?? (existsSync(PROBE) ? undefined : 'build tools/uia-probe'));
 
-describe.skipIf(skip !== undefined)('the terminal in Windows UI Automation (A11Y-01, A11Y-04, A11Y-06, S9)', () => {
+describe.skipIf(skip !== undefined)('the terminal in UI Automation and MSAA (A11Y-01, A11Y-04, A11Y-06, S9)', () => {
     let launched: TestHostApp;
     const root = scratchInstallRoot();
     const pid = (): string => String(electronMainPid(launched.app.process().pid ?? 0));
@@ -183,6 +201,12 @@ describe.skipIf(skip !== undefined)('the terminal in Windows UI Automation (A11Y
         expect(String(report['line']).trim()).toBe('hi');
     });
 
+    it('reads the line under the pointer through MSAA and IAccessible2, as NVDA and JAWS do (A11Y-06.5)', () =>
+        checkMsaaLine(launched));
+
+    it('finds the session under the pointer through MSAA, past the window frame (A11Y-06.5)', () =>
+        checkMsaaSession(launched));
+
     it('exposes a word chosen with the mouse as the text pattern selection (A11Y-04.1)', async () => {
         const cell = await cellInPage(launched.window, 0, 0);
         await launched.window.mouse.dblclick(cell.x + cell.width / 2, cell.y + cell.height / 2);
@@ -195,6 +219,31 @@ describe.skipIf(skip !== undefined)('the terminal in Windows UI Automation (A11Y
         await checkReviewMode(launched, pid());
     });
 });
+
+/** MSAA's hit test and IAccessible2's text at the terminal's first cell, which holds `hi`, read its line. */
+async function checkMsaaLine(launched: TestHostApp): Promise<void> {
+    const cell = await cellInPage(launched.window, 0, 0);
+    const report = await msaaAt(launched, cell.x + cell.width / 2, cell.y + cell.height / 2);
+    expect(report.hit?.roleId, JSON.stringify(report)).toBe(ROLE_SYSTEM_TEXT);
+    expect(report.hit?.line?.trim()).toBe('hi');
+}
+
+/**
+ * MSAA's hit test at the first session row lands on that row or inside it, not on the window's frame, where Electron
+ * 30 and later stopped it (A11Y-13.4).
+ */
+async function checkMsaaSession(launched: TestHostApp): Promise<void> {
+    const row = await launched.window.locator('[role="treeitem"][data-session-key]').first().boundingBox();
+    if (row === null) {
+        throw new Error('no session row to point at');
+    }
+    const report = await msaaAt(launched, row.x + row.width / 2, row.y + row.height / 2);
+    const chain = [report.hit, ...(report.hit?.ancestors ?? [])];
+    expect(
+        chain.map((object) => object?.roleId),
+        JSON.stringify(report),
+    ).toContain(ROLE_SYSTEM_OUTLINEITEM);
+}
 
 /** Whether `locator`'s element has focus in its page. */
 function focused(locator: Locator): Promise<boolean> {

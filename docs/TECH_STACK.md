@@ -1496,16 +1496,16 @@ max_line_length = 120
 
 ### 9.6 Testing
 
-| Level                     | Tool                                                                                                                       | Covers                                                                         |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| TypeScript unit           | Vitest 5 projects for main, connection host and shared code                                                                | Reducers, framing, ssh arguments, parsers                                      |
-| Renderer components       | Vitest browser mode (`@vitest/browser-playwright`, Chromium) + vitest-browser-react + axe-core                             | Keyboard behavior, ARIA, WCAG rules for each component state                   |
-| Protocol contract         | Shared golden fixtures, checked by Rust tests and Vitest                                                                   | Compatibility of versions N and N−1 (NFR-12)                                   |
-| Rust unit and integration | cargo-nextest 0.9; on Linux, the musl test binaries as root in containers (`pnpm test:daemon`)                             | Holder, core, bridge, persistence, bootstrap; Linux-only and other-user checks |
-| Daemon over real SSH      | Vitest integration project with `sshd` in a container on Linux CI                                                          | US-1.1–US-1.5 end to end; no listeners (SEC-01)                                |
-| App end to end            | Playwright 1.65 `_electron` + `@axe-core/playwright` 4.14 + ARIA snapshots                                                 | User-story flows; WCAG 2.2 AA rules on every view; tree snapshots (PRD §11.2)  |
-| OS accessibility tree     | `tools/ax-probe`: a Swift CLI reading `AXUIElement` attributes; `tools/uia-probe`: a Rust CLI reading UI Automation (D-69) | A11Y-04 and A11Y-06 attributes: selected text, ranges, caret, focus            |
-| Screen readers            | Scripted manual passes per user story (PRD §11.3)                                                                          | Announcements, NFR-04 timing, everything automation cannot judge               |
+| Level                     | Tool                                                                                                                                                                 | Covers                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| TypeScript unit           | Vitest 5 projects for main, connection host and shared code                                                                                                          | Reducers, framing, ssh arguments, parsers                                      |
+| Renderer components       | Vitest browser mode (`@vitest/browser-playwright`, Chromium) + vitest-browser-react + axe-core                                                                       | Keyboard behavior, ARIA, WCAG rules for each component state                   |
+| Protocol contract         | Shared golden fixtures, checked by Rust tests and Vitest                                                                                                             | Compatibility of versions N and N−1 (NFR-12)                                   |
+| Rust unit and integration | cargo-nextest 0.9; on Linux, the musl test binaries as root in containers (`pnpm test:daemon`)                                                                       | Holder, core, bridge, persistence, bootstrap; Linux-only and other-user checks |
+| Daemon over real SSH      | Vitest integration project with `sshd` in a container on Linux CI                                                                                                    | US-1.1–US-1.5 end to end; no listeners (SEC-01)                                |
+| App end to end            | Playwright 1.65 `_electron` + `@axe-core/playwright` 4.14 + ARIA snapshots                                                                                           | User-story flows; WCAG 2.2 AA rules on every view; tree snapshots (PRD §11.2)  |
+| OS accessibility tree     | `tools/ax-probe`: a Swift CLI reading `AXUIElement` attributes; `tools/uia-probe`: a Rust CLI reading UI Automation, and MSAA with IAccessible2 for hit tests (D-69) | A11Y-04 and A11Y-06 attributes: selected text, ranges, caret, focus            |
+| Screen readers            | Scripted manual passes per user story (PRD §11.3)                                                                                                                    | Announcements, NFR-04 timing, everything automation cannot judge               |
 
 Notes:
 
