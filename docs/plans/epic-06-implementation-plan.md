@@ -416,14 +416,14 @@ Part 1's Done rows cover what the automated checks verify; by the owner's decisi
 The owner found these defects in 0.8.0 on 2026-12-18:
 
 - PowerShell sessions on This computer showed no folder before their name (P-48): the session list read only
-  `/`-rooted folders, and Windows reports `C:\…`. Fixed for 0.9.0: the list reads drive and share folders, keeps
+  `/`-rooted folders, and Windows reports `C:\…`. Fixed in 0.8.1: the list reads drive and share folders, keeps
   their backslashes and compares them without regard to case, and `trcd` reports a share's folder as
   `\\server\share\…`.
 - NVDA's mouse tracking read nothing over the app's own content, the session list and the terminal included
   (A11Y-06.5), and JAWS' mouse echo takes the same route. Since Electron 30 a BrowserWindow's default content view, an
   empty view, lies over the page, and MSAA hit tests, which start at the top-level window, stop on it as a nameless
   pane (electron/electron#42945; VS Code has the same defect). UI Automation's hit tests go around it, so Narrator,
-  Magnifier and `uia-probe at` never showed it. Fixed for 0.9.0 by hiding that view on Windows
+  Magnifier and `uia-probe at` never showed it. Fixed in 0.8.1 by hiding that view on Windows
   (`pointer-hit-test.ts`), until Electron fixes it. `uia-probe msaa-at` makes NVDA's calls, and `test:ax:win`
   checks a terminal line and a session through them. Linux's AT-SPI hit tests stop on the same view, so E7 needs the
   fix there too; whether macOS accessibility hit tests (Speak items under the pointer, Hover Text) stop on it is
@@ -433,6 +433,14 @@ The owner found these defects in 0.8.0 on 2026-12-18:
   terminal surface takes no pointer events while a program has mouse reporting on, so pointer reading likely fails
   there (A11Y-06.5, unchecked), and `ats-input.ts` appends an input method's or dictation's replacement text and
   sends one DEL for a delete of any length (A11Y-09.6).
+- Under a screen reader Windows PowerShell 5.1, and pwsh 7.5 and earlier, start without PSReadLine, so TRC hooks
+  PowerShell's command lookups at the first prompt. A lookup handler set after that replaced TRC's hook, and its
+  statements set `$?` before the prompt read it, so every command ended with status 0 and no failure was announced
+  (US-5.3). The tests missed it: CI loads PSReadLine at startup, so their handler was set before TRC hooked the
+  lookups. Fixed in 0.8.1: each prompt hooks the lookups again around whatever replaced the hook, a handler that hands
+  lookups back to TRC's runs once, and a test sets the handler in the screen-reader order. A local e2e failure that
+  looked like the same defect came from a bundled `trcd.exe` built before `32dc99e`; the local e2e tests now refuse a
+  daemon older than its sources.
 - Magnifier sometimes stops following keyboard focus until the owner switches windows with Alt+Tab and back. One
   trigger is Magnifier's read aloud in the terminal, after which Magnifier follows the reading position instead, but
   not every time. Open and not investigated, by the owner's decision; it may be Magnifier's own behavior. Pass 9 of
