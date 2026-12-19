@@ -412,3 +412,28 @@ Part 1's Done rows cover what the automated checks verify; by the owner's decisi
 - NFR-04 with Narrator on (P-97) was not measured; the owner moved it to the same passes (2026-11-28).
 - NFR-05's two echo checks at scale miss P-35's budget on Windows and stay open, as the owner kept the median
   baseline (P-105 declined, 2026-11-28; `E6-nfr.md`).
+
+The owner found these defects in 0.8.0 on 2026-12-18:
+
+- PowerShell sessions on This computer showed no folder before their name (P-48): the session list read only
+  `/`-rooted folders, and Windows reports `C:\…`. Fixed for 0.9.0: the list reads drive and share folders, keeps
+  their backslashes and compares them without regard to case, and `trcd` reports a share's folder as
+  `\\server\share\…`.
+- NVDA's mouse tracking read nothing over the app's own content, the session list and the terminal included
+  (A11Y-06.5), and JAWS' mouse echo takes the same route. Since Electron 30 a BrowserWindow's default content view, an
+  empty view, lies over the page, and MSAA hit tests, which start at the top-level window, stop on it as a nameless
+  pane (electron/electron#42945; VS Code has the same defect). UI Automation's hit tests go around it, so Narrator,
+  Magnifier and `uia-probe at` never showed it. Fixed for 0.9.0 by hiding that view on Windows
+  (`pointer-hit-test.ts`), until Electron fixes it. `uia-probe msaa-at` makes NVDA's calls, and `test:ax:win`
+  checks a terminal line and a session through them. Linux's AT-SPI hit tests stop on the same view, so E7 needs the
+  fix there too; whether macOS accessibility hit tests (Speak items under the pointer, Hover Text) stop on it is
+  unchecked, as `ax-probe` makes no hit test yet.
+- The owner asked for every platform accessibility interface to become must-have scope: PRD v0.21 adds A11Y-13, names
+  each OS's interfaces in §7.3, and adds A11Y-09.6 and R11. Its audit found two more gaps on Windows, both open: the
+  terminal surface takes no pointer events while a program has mouse reporting on, so pointer reading likely fails
+  there (A11Y-06.5, unchecked), and `ats-input.ts` appends an input method's or dictation's replacement text and
+  sends one DEL for a delete of any length (A11Y-09.6).
+- Magnifier sometimes stops following keyboard focus until the owner switches windows with Alt+Tab and back. One
+  trigger is Magnifier's read aloud in the terminal, after which Magnifier follows the reading position instead, but
+  not every time. Open and not investigated, by the owner's decision; it may be Magnifier's own behavior. Pass 9 of
+  `E6-manual-at.md` checks it.

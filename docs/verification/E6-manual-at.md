@@ -108,6 +108,9 @@ it gates (§11.6).
 2. Select a word and press Ctrl+Alt+Enter, Magnifier's default. **Expect:** Magnifier starts reading at the
    selection.
 3. Ctrl+Alt+click a line of output, in the terminal and in review mode. **Expect:** Magnifier reads from that point.
+4. After step 2 or 3, type in the terminal, then press Ctrl+F6 to the session list and move through it with the
+   arrow keys. **Expect:** the magnified view follows the cursor and then the focus, without Alt+Tab. Known to fail at
+   times in 0.8.0 (E6 plan, §7).
 
 ## 10. Keyboard only, contrast themes and text size (A11Y-05, A11Y-07, A11Y-08)
 
