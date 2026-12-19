@@ -31,8 +31,11 @@ pre {
     font-family: ui-monospace, monospace;
 }
 
+/* Long commands wrap rather than scroll, so no code block is a scrolling region the keyboard cannot reach, and a
+   magnified page never scrolls sideways within one (A11Y-07, WCAG 1.4.10, 2.1.1). Copying still takes the line whole. */
 pre {
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     padding: 0.75rem;
     border: 1px solid GrayText;
     border-radius: 4px;
