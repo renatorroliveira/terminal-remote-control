@@ -31,6 +31,12 @@ pre {
     font-family: ui-monospace, monospace;
 }
 
+/* Long paths in the text wrap too, so the page reflows at 320 CSS px, as at 400% zoom, with no sideways scrolling
+   (A11Y-07, WCAG 1.4.10). */
+code {
+    overflow-wrap: anywhere;
+}
+
 /* Long commands wrap rather than scroll, so no code block is a scrolling region the keyboard cannot reach, and a
    magnified page never scrolls sideways within one (A11Y-07, WCAG 1.4.10, 2.1.1). Copying still takes the line whole. */
 pre {

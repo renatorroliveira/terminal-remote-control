@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { shortcutKeys } from '../test-platform';
 import { axeViolations } from './support/axe';
 import { APP_DIRECTORY, launchApp, scratchProfile, testEnvironment } from './support/launch';
@@ -159,8 +159,23 @@ test('Accessibility help lists the shortcuts, and opens the user guide in its ow
     await expect(guide.getByRole('main')).toBeVisible();
     expect(await axeViolations(guide)).toEqual([]);
     await expect(help).toHaveCount(0);
+    await expectGuideReflows(app, guide);
     await app.close();
 });
+
+/** The guide at 320 CSS px wide, as at 400% zoom, scrolls only down, never sideways (A11Y-07, WCAG 1.4.10). */
+async function expectGuideReflows(app: ElectronApplication, guide: Page): Promise<void> {
+    await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+            .find((window) => window.getTitle().endsWith('user guide'))
+            ?.setContentSize(320, 600),
+    );
+    await expect.poll(() => guide.evaluate(() => document.documentElement.clientWidth)).toBeLessThanOrEqual(320);
+    const sideways = await guide.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(sideways).toBe(0);
+}
 
 test('the Settings shortcut opens the searchable settings page, and a theme change applies and is kept (A11Y-10.3)', async () => {
     const home = mkdtempSync(join(tmpdir(), 'trc-e2e-home-'));
