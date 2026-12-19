@@ -9,7 +9,7 @@ use trc_protocol::{EndCause, RestoreInfo, ServerMessage, SessionChange, SessionI
 
 use super::Core;
 use crate::core::registry::SessionRecord;
-use crate::core::restore::{Recovery, ended_exit, ended_marker, missing_folder_note, recovery, restore_marker};
+use crate::core::restore::{Recovery, ended_exit, ended_marker, folder_refusal, recovery, restore_marker};
 use crate::core::store::SessionMeta;
 use crate::holder::protocol::{HolderCommand, HolderRestore, HolderSpec};
 use crate::time::now_millis;
@@ -174,7 +174,8 @@ struct Recovered {
     restore: HolderRestore,
 }
 
-/// Sets a session up to start its shell again in its last folder, or the home folder when that one is gone.
+/// Sets a session up to start its shell again in its last folder, or the home folder when that one is gone or, on
+/// Windows, on a network share (SEC-06).
 fn restoring(
     info: &mut SessionInfo,
     spec: &mut HolderSpec,
@@ -183,13 +184,14 @@ fn restoring(
     now: u64,
 ) -> HolderRestore {
     let mut lines = vec![restore_marker(after_host_restart, now)];
-    match info.cwd.clone().or_else(|| spec.cwd.clone()) {
-        Some(folder) if Path::new(&folder).is_dir() => spec.cwd = Some(folder),
-        Some(folder) => {
-            lines.push(missing_folder_note(&folder));
-            spec.cwd = Some(home.to_owned());
+    if let Some(folder) = info.cwd.clone().or_else(|| spec.cwd.clone()) {
+        match folder_refusal(&folder, cfg!(windows), |folder| Path::new(folder).is_dir()) {
+            None => spec.cwd = Some(folder),
+            Some(note) => {
+                lines.push(note);
+                spec.cwd = Some(home.to_owned());
+            }
         }
-        None => {}
     }
     info.state = SessionState::Starting;
     info.cwd.clone_from(&spec.cwd);

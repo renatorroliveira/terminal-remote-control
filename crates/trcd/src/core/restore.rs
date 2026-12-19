@@ -75,6 +75,42 @@ pub fn missing_folder_note(folder: &str) -> String {
     format!("The folder {folder} no longer exists, so the shell starts in your home folder.")
 }
 
+/// The line that says a restored shell starts in the home folder, as its folder is on a network share.
+pub fn network_folder_note(folder: &str) -> String {
+    format!(
+        "The folder {folder} is on a network share, which a restore does not connect to, so the shell starts in your home folder."
+    )
+}
+
+/// Why a restored shell cannot start in `folder`, as the line to show, or `None` when it can. On Windows a folder on
+/// a network share is refused without being looked at: the shell reported it, so terminal output may have named it,
+/// and looking at it connects to its server, which no escape sequence may make happen without a user action (SEC-06).
+pub fn folder_refusal(folder: &str, windows: bool, exists: impl FnOnce(&str) -> bool) -> Option<String> {
+    if windows && is_share_path(folder) {
+        Some(network_folder_note(folder))
+    } else if exists(folder) {
+        None
+    } else {
+        Some(missing_folder_note(folder))
+    }
+}
+
+/// Whether a Windows path names a folder on a network share, `\\server\share\…` or `//server/share/…`; a `\\?\` or
+/// `\\.\` path does only through `UNC`.
+pub fn is_share_path(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    let separator = |byte: u8| byte == b'\\' || byte == b'/';
+    if bytes.len() < 3 || !separator(bytes[0]) || !separator(bytes[1]) {
+        return false;
+    }
+    match bytes[2] {
+        b'?' | b'.' => path
+            .get(4..8)
+            .is_some_and(|unc| unc.eq_ignore_ascii_case("UNC\\") || unc.eq_ignore_ascii_case("UNC/")),
+        byte => !separator(byte),
+    }
+}
+
 /// The exit status of a session its processes ended without (P-41).
 pub fn ended_exit(cause: EndCause) -> ExitStatus {
     ExitStatus {
@@ -176,5 +212,41 @@ mod tests {
             "Session ended by a restart of the host on 1970-01-01 00:00:00 UTC."
         );
         assert!(missing_folder_note("/gone").contains("/gone"));
+    }
+
+    #[test]
+    fn knows_a_share_path_from_a_local_one() {
+        for share in [
+            r"\\files\team",
+            "//files/team/x",
+            r"\\?\UNC\files\team",
+            r"\\?\unc\files\team",
+        ] {
+            assert!(is_share_path(share), "{share}");
+        }
+        for local in [
+            r"C:\Accounts\me",
+            "/home/me",
+            r"\\?\C:\Accounts\me",
+            r"\\.\C:\x",
+            "///x",
+            r"\\",
+            "",
+        ] {
+            assert!(!is_share_path(local), "{local}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_share_folder_on_windows_without_looking_at_it_sec_06() {
+        let never = |folder: &str| -> bool { panic!("looked at {folder}") };
+        let note = folder_refusal(r"\\attacker\share\x", true, never).unwrap();
+        assert!(note.contains("network share"), "{note}");
+        assert_eq!(folder_refusal("//attacker/share", false, |_| true), None);
+        assert_eq!(folder_refusal(r"C:\Accounts\me", true, |_| true), None);
+        assert_eq!(
+            folder_refusal(r"C:\gone", true, |_| false),
+            Some(missing_folder_note(r"C:\gone"))
+        );
     }
 }
