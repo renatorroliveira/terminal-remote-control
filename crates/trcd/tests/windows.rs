@@ -1125,6 +1125,48 @@ async fn powershell_keeps_statuses_once_a_handler_replaces_its_hook() {
     }
 }
 
+/// With PSReadLine loaded TRC hooked no lookups, so a lookup handler of the user's, set in their profile or later,
+/// made every command end with status 0. The prompt now wraps such a handler too, while PSReadLine's Enter still marks
+/// each command's start once (US-5.3, US-6.3).
+#[tokio::test]
+async fn powershell_keeps_statuses_with_psreadline_and_a_lookup_handler() {
+    let installed = Installed::new();
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let session = create(&mut client, 1, "login").await;
+    if session.state != SessionState::Running {
+        until_state(&mut client, &session.id, SessionState::Running).await;
+    }
+    let stream = attach(&mut client, 2, &session.id).await;
+    until_prompt(&mut client, stream, 1).await;
+    // Under a screen reader PowerShell left PSReadLine out; elsewhere it is loaded already.
+    assert_eq!(starts_marked(&mut client, stream, "Import-Module PSReadLine").await, 1);
+    let handler = "$ExecutionContext.InvokeCommand.PreCommandLookupAction = { param($n, $l) $null = $n }";
+    assert_eq!(starts_marked(&mut client, stream, handler).await, 1);
+    // The holder reports at most one finished command a second.
+    tokio::time::sleep(Duration::from_millis(1_100)).await;
+    assert_eq!(starts_marked(&mut client, stream, "cmd /c exit 3").await, 1);
+    client
+        .take(|m| {
+            matches!(
+                m,
+                ServerMessage::SessionEvent {
+                    change: SessionChange::Activity {
+                        activity: SessionActivity::CommandFinished { exit_code: Some(3), .. },
+                        ..
+                    }
+                }
+            )
+        })
+        .await;
+    let missing = "Get-Item 'C:\\trc-missing-item'";
+    assert_eq!(starts_marked(&mut client, stream, missing).await, 1);
+    let text = client.text(stream);
+    for status in ["D;3", "D;1"] {
+        assert_eq!(marks(&text, status), 1, "{status}: {text:?}");
+    }
+}
+
 /// Makes the running core look like an older release's, as its lock file says which version it runs.
 fn claim_older(installed: &Installed) {
     let run = installed.run();

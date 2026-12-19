@@ -159,8 +159,8 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
 - pwsh 7 may run without PSReadLine under Restricted, and 7.5 and earlier do
   while a screen reader runs; nothing in `trc.ps1` may depend on PSReadLine.
 - CI's PowerShell loads PSReadLine at startup and a screen reader's does not,
-  so TRC hooks command lookups before the user can there: a no-PSReadLine test
-  must also remove PSReadLine before setting up what it checks.
+  where TRC hooks command lookups before any handler of the user's: a
+  PowerShell test must cover both orders, removing PSReadLine first for one.
 - Under AllSigned, pwsh 7 asks before loading each Microsoft-signed module
   file; Windows tests answer "Run once", never "Always run" (trusts for good).
 - Start every child process with `windowsHide`, and give the test suites' own

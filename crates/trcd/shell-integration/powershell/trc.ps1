@@ -7,8 +7,9 @@
 # loaded, or, without it (pwsh 7.5 and earlier leave it out while a screen
 # reader runs, and pwsh 7 may under the Restricted policy), as PowerShell
 # looks up the line's commands, or, should something replace that hook, at
-# the next prompt, which hooks the lookups again. It changes no file, and
-# marks never make TRC act (SEC-06).
+# the next prompt, which hooks the lookups again. With PSReadLine or without,
+# it keeps each command's status from any other lookup handler. It changes no
+# file, and marks never make TRC act (SEC-06).
 
 if (-not $Global:__TrcHooked) {
     $Global:__TrcHooked = $true
@@ -56,11 +57,14 @@ if (-not $Global:__TrcHooked) {
 
     # Marks a command's start from PSReadLine's Enter, bound again whenever
     # PSReadLine is loaded anew, or without PSReadLine from the lookup hook.
+    # With PSReadLine the hook marks nothing, and only wraps another handler.
     function Global:__TrcBindEnter {
         $readLine = Get-Module -Name PSReadLine
         $Global:__TrcReadLine = $null -ne $readLine
-        if ($null -eq $readLine) {
+        if ($null -eq $readLine -or $null -ne $ExecutionContext.InvokeCommand.PreCommandLookupAction) {
             __TrcHookLookup
+        }
+        if ($null -eq $readLine) {
             return
         }
         if ([object]::ReferenceEquals($readLine, $Global:__TrcBound)) {
@@ -111,9 +115,11 @@ if (-not $Global:__TrcHooked) {
 
     # Hooks PowerShell's command lookups, keeping any handler already there,
     # and hooks them again at each prompt once something replaced or cleared
-    # the hook: under a screen reader PowerShell starts without PSReadLine, so
-    # the hook is in place before the user can set a handler of their own,
-    # whose statements would otherwise set $? before the prompt reads it.
+    # the hook, as another handler's statements would set $? before the prompt
+    # reads it. Under a screen reader PowerShell starts without PSReadLine, so
+    # the hook is in place before the user can set a handler of their own. A
+    # line that replaces the hook and then fails still ends with status 0, as
+    # the hook comes back only at the next prompt.
     function Global:__TrcHookLookup {
         $current = $ExecutionContext.InvokeCommand.PreCommandLookupAction
         if ([object]::ReferenceEquals($current, $Global:__TrcHook)) {
