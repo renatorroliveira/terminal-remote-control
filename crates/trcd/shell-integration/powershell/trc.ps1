@@ -7,7 +7,8 @@
 # loaded, or, without it (pwsh 7.5 and earlier leave it out while a screen
 # reader runs, and pwsh 7 may under the Restricted policy), as PowerShell
 # looks up the line's commands, or, should something replace that hook, at
-# the next prompt. It changes no file, and marks never make TRC act (SEC-06).
+# the next prompt, which hooks the lookups again. It changes no file, and
+# marks never make TRC act (SEC-06).
 
 if (-not $Global:__TrcHooked) {
     $Global:__TrcHooked = $true
@@ -18,7 +19,8 @@ if (-not $Global:__TrcHooked) {
     $Global:__TrcExit = $null
     $Global:__TrcStarted = $false
     $Global:__TrcInPrompt = $false
-    $Global:__TrcLookupHooked = $false
+    $Global:__TrcLookup = $null
+    $Global:__TrcInLookup = $false
     $Global:__TrcReadLine = $false
     $Global:__TrcSucceeded = $null
     $Global:__TrcPrompt = $function:prompt
@@ -78,30 +80,47 @@ if (-not $Global:__TrcHooked) {
     # functions and tab completion look theirs up internally, and the host's
     # own lookups of prompt and TabExpansion2 do not count, nor any once
     # PSReadLine is back. It hands
-    # every lookup on to any handler set before, which may set $? as it runs,
+    # every lookup on to the handler it found, which may set $? as it runs,
     # so it keeps $? for the prompt first. Otherwise it only tests conditions,
     # as a statement sets $? just before the prompt reads it, and it calls no
-    # function, as each call would be a lookup of its own.
-    function Global:__TrcHookLookup {
-        if ($Global:__TrcLookupHooked) {
+    # function, as each call would be a lookup of its own. A handler that
+    # hands lookups on to the one before it reaches this hook again, which
+    # then does nothing, so the lookup runs once through each.
+    $Global:__TrcHook = [EventHandler[System.Management.Automation.CommandLookupEventArgs]] {
+        param($name, $lookup)
+        if ($Global:__TrcInLookup) {
             return
         }
-        $Global:__TrcLookupHooked = $true
-        $Global:__TrcLookup = $ExecutionContext.InvokeCommand.PreCommandLookupAction
-        $ExecutionContext.InvokeCommand.PreCommandLookupAction = {
-            param($name, $lookup)
-            if ($null -ne $Global:__TrcLookup -and $name -eq 'prompt') {
-                $Global:__TrcSucceeded = $?
-            }
-            if (-not $Global:__TrcStarted -and -not $Global:__TrcInPrompt -and -not $Global:__TrcReadLine -and
-                [string]$lookup.CommandOrigin -eq 'Runspace' -and $name -ne 'prompt' -and $name -ne 'TabExpansion2') {
-                $Global:__TrcStarted = $true
-                [Console]::Write([string][char]27 + ']133;C' + [char]7)
-            }
-            if ($null -ne $Global:__TrcLookup) {
+        if ($null -ne $Global:__TrcLookup -and $name -eq 'prompt') {
+            $Global:__TrcSucceeded = $?
+        }
+        if (-not $Global:__TrcStarted -and -not $Global:__TrcInPrompt -and -not $Global:__TrcReadLine -and
+            [string]$lookup.CommandOrigin -eq 'Runspace' -and $name -ne 'prompt' -and $name -ne 'TabExpansion2') {
+            $Global:__TrcStarted = $true
+            [Console]::Write([string][char]27 + ']133;C' + [char]7)
+        }
+        if ($null -ne $Global:__TrcLookup) {
+            $Global:__TrcInLookup = $true
+            try {
                 $Global:__TrcLookup.Invoke($name, $lookup)
+            } finally {
+                $Global:__TrcInLookup = $false
             }
         }
+    }
+
+    # Hooks PowerShell's command lookups, keeping any handler already there,
+    # and hooks them again at each prompt once something replaced or cleared
+    # the hook: under a screen reader PowerShell starts without PSReadLine, so
+    # the hook is in place before the user can set a handler of their own,
+    # whose statements would otherwise set $? before the prompt reads it.
+    function Global:__TrcHookLookup {
+        $current = $ExecutionContext.InvokeCommand.PreCommandLookupAction
+        if ([object]::ReferenceEquals($current, $Global:__TrcHook)) {
+            return
+        }
+        $Global:__TrcLookup = $current
+        $ExecutionContext.InvokeCommand.PreCommandLookupAction = $Global:__TrcHook
     }
 
     function Global:prompt {

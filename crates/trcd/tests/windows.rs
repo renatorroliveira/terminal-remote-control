@@ -1016,8 +1016,10 @@ async fn starts_marked(client: &mut AppClient, stream: u32, line: &str) -> usize
 
 /// pwsh 7.5 and earlier leave PSReadLine out while a screen reader runs, and pwsh 7 may under the Restricted policy
 /// (US-6.3, A11Y-01): without it, a command's start is marked once as PowerShell looks up the line's commands, or at
-/// the next prompt once something replaced that hook. Tab completion marks nothing, a lookup handler of the user's
-/// changes no status, and PSReadLine loaded again marks as before; the app still hears each command finish.
+/// the next prompt once something replaced that hook, which hooks the lookups again. Tab completion marks nothing, a
+/// lookup handler of the user's changes no status, and PSReadLine loaded again marks as before; the app still hears
+/// each command finish. Here PSReadLine loads first, as without a screen reader, so the handler is set before TRC
+/// hooks the lookups; `powershell_keeps_statuses_once_a_handler_replaces_its_hook` sets it after.
 #[tokio::test]
 async fn powershell_marks_commands_without_psreadline() {
     let installed = Installed::new();
@@ -1069,6 +1071,56 @@ async fn powershell_marks_commands_without_psreadline() {
     assert_eq!(starts_marked(&mut client, stream, "cmd /c exit 5").await, 1);
     let text = client.text(stream);
     for status in ["D;3", "D;1", "D;4", "D;5"] {
+        assert_eq!(marks(&text, status), 1, "{status}: {text:?}");
+    }
+}
+
+/// Under a screen reader PowerShell starts without PSReadLine, so TRC hooks the lookups at the first prompt, before
+/// the user can set a handler of their own; a handler set then, whose statements set $? before the prompt reads it,
+/// made every command end with status 0. The next prompt now hooks the lookups again around whatever replaced the
+/// hook: a handler that hands lookups on to TRC's, which then runs once, not forever; no handler at all; and one that
+/// keeps lookups to itself. Each command still ends with its own status (US-5.3, US-6.3, A11Y-13).
+#[tokio::test]
+async fn powershell_keeps_statuses_once_a_handler_replaces_its_hook() {
+    let installed = Installed::new();
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let session = create(&mut client, 1, "login").await;
+    if session.state != SessionState::Running {
+        until_state(&mut client, &session.id, SessionState::Running).await;
+    }
+    let stream = attach(&mut client, 2, &session.id).await;
+    until_prompt(&mut client, stream, 1).await;
+    // Under a screen reader PSReadLine never loaded, and there is nothing to remove.
+    let removed = "Remove-Module PSReadLine -ErrorAction SilentlyContinue";
+    assert_eq!(starts_marked(&mut client, stream, removed).await, 1);
+    let chained = "$trcOld = $ExecutionContext.InvokeCommand.PreCommandLookupAction; \
+        $ExecutionContext.InvokeCommand.PreCommandLookupAction = { param($n, $l) $null = $n; $trcOld.Invoke($n, $l) }";
+    assert_eq!(starts_marked(&mut client, stream, chained).await, 1);
+    // The holder reports at most one finished command a second.
+    tokio::time::sleep(Duration::from_millis(1_100)).await;
+    assert_eq!(starts_marked(&mut client, stream, "cmd /c exit 3").await, 1);
+    client
+        .take(|m| {
+            matches!(
+                m,
+                ServerMessage::SessionEvent {
+                    change: SessionChange::Activity {
+                        activity: SessionActivity::CommandFinished { exit_code: Some(3), .. },
+                        ..
+                    }
+                }
+            )
+        })
+        .await;
+    let cleared = "$ExecutionContext.InvokeCommand.PreCommandLookupAction = $null";
+    assert_eq!(starts_marked(&mut client, stream, cleared).await, 1);
+    assert_eq!(starts_marked(&mut client, stream, "cmd /c exit 5").await, 1);
+    let kept = "$ExecutionContext.InvokeCommand.PreCommandLookupAction = { param($n, $l) $null = $n }";
+    assert_eq!(starts_marked(&mut client, stream, kept).await, 1);
+    assert_eq!(starts_marked(&mut client, stream, "cmd /c exit 4").await, 1);
+    let text = client.text(stream);
+    for status in ["D;3", "D;5", "D;4"] {
         assert_eq!(marks(&text, status), 1, "{status}: {text:?}");
     }
 }
