@@ -88,9 +88,9 @@ function isWithin(path: SplitPath, home: SplitPath): boolean {
 }
 
 /**
- * A folder name close to how Windows compares it, one character at a time: each character in uppercase where that is
- * one character and not one of ASCII's for a character outside it, so `ß` never matches `SS`, nor `ı` `I`, nor `ſ`
- * `S`, as on Windows.
+ * A folder name close to how Windows compares it, one character at a time: each character in uppercase, unless that
+ * takes more than one character (`ß` to `SS`) or turns a character outside ASCII into one inside it (`ı` to `I`,
+ * `ſ` to `S`), as Windows folds neither.
  */
 function windowsName(name: string): string {
     return Array.from(name, (character) => {

@@ -342,6 +342,7 @@ became of each critical and high finding; the release waited until a round had n
 | 1     | technical-auditor | 0/0/5/9         | —                                                                                                                                                                                                      |
 | 2     | code-reviewer     | 0/1/1/4         | H1 a runnable file link with a trailing `/` still opened (`40e7638`, documents and folders only)                                                                                                       |
 | 2     | technical-auditor | 0/2/4/5         | H1 the install test on CI's elevated runners (`4336040`); H2 macOS links that name a host, now read as this computer's path (P-106)                                                                    |
+| 3     | technical-auditor | 0/0/3/3         | — (all six fixed; its rounds end: a link to a share and a restart reached a share, and the guide scrolled sideways at 320 px)                                                                          |
 | 3     | code-reviewer     | 0/1/1/4         | H1 a link or junction leading to a share (`db02dcf`)                                                                                                                                                   |
 | 3     | technical-auditor | 0/1/3/6         | H1 a test path CI's 8.3 temporary folder broke (`db02dcf`)                                                                                                                                             |
 | 4     | code-reviewer     | 0/0/1/3         | — (M1 NT paths, `3c047a7`, which a recheck passed)                                                                                                                                                     |
@@ -448,9 +449,15 @@ The owner found these defects in 0.8.0 on 2026-12-18, and 0.8.1 fixes all but th
   OSC 7, which terminal output can also send, so output alone could make the daemon connect to any server (SEC-06),
   as in 0.8.0 already. Round 2 found that Windows reaches a share through spellings no list can close, such as
   `\\.\GLOBALROOT\Device\Mup\…`, so on Windows a restore now looks only at a folder on a drive letter; any
-  other starts the shell in the home folder, unseen, with a line that says why (US-3.1.7).
+  other starts the shell in the home folder, unseen, with a line that says why (US-3.1.7). Round 3 found two more
+  ways: a symbolic link on a drive letter that leads to a share, which Windows follows, and a restart, which started
+  the shell in the reported folder unchecked. Both now go through `reported_folder.rs`: a folder counts only when it
+  is on a drive letter and every link on its path, followed one at a time and never past 63, leads to one too
+  (US-1.10.3). A drive letter mapped to a share still reaches the server the user mapped it to.
 - Review round 2 found that the user guide's Windows uninstall commands, added for 0.8.0, scrolled sideways in a code
-  block the keyboard could not reach, which failed axe in `shell.spec.ts` (A11Y-10.4). Code blocks now wrap.
+  block the keyboard could not reach, which failed axe in `shell.spec.ts` (A11Y-10.4). Code blocks now wrap, and,
+  as round 3 found the page still scrolled sideways at 320 CSS px, so do long paths in the text; `shell.spec.ts`
+  checks the guide at that width (A11Y-07, WCAG 1.4.10).
 - The owner asked for every platform accessibility interface to become must-have scope: PRD v0.21 adds A11Y-13, which
   binds from E7, names each OS's interfaces in §7.3, and adds A11Y-09.6 and R11. Its audit found these gaps, all open:
   no probe reads the MSAA or IAccessible2 caret, the selection through IAccessible2, or anything in review mode

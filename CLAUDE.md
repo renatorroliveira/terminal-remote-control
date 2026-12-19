@@ -156,9 +156,9 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   source past CI's timeout); the `macos-15-intel` job installs no brew formula.
 - CI's Windows temporary folder is an 8.3 short path (`RUNNER~1`): canonicalize
   a path before comparing it with one Windows reports, such as a process's.
-- pwsh 7 may run without PSReadLine under Restricted, and 7.5 and earlier and
-  Windows PowerShell 5.1 do while a screen reader runs; nothing in `trc.ps1`
-  may depend on PSReadLine.
+- pwsh 7 may run without PSReadLine under Restricted, and 7.5 and earlier do
+  while a screen reader runs, as Windows PowerShell 5.1 was seen to; nothing in
+  `trc.ps1` may depend on PSReadLine.
 - CI's PowerShell loads PSReadLine at startup and a screen reader's does not,
   where TRC hooks command lookups before any handler of the user's: a
   PowerShell test must cover both orders, removing PSReadLine first for one.

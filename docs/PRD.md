@@ -939,7 +939,9 @@ Acceptance criteria:
    (SIGHUP, then SIGTERM, then SIGKILL).
 3. Restart: stop if running, then start with the same shell, arguments, last
    known working directory, environment and size. The scrollback stays, with a
-   "restarted" marker line.
+   "restarted" marker line. On Windows a working directory off the drive
+   letters gives way to the home directory, as in US-3.1.7 (SEC-06; owner,
+   E6).
 4. Close: stops the session if running and removes it and its scrollback, after
    a confirmation that names what will be deleted.
 5. Duplicate: new session on the same host, with the same shell and current
@@ -1208,9 +1210,10 @@ Acceptance criteria:
 5. Only the shell starts. Commands that were running are never re-executed.
 6. The app shows these sessions as Restored until each is opened on that
    computer, and announces the restore when the host reconnects.
-7. If the working directory no longer exists, or on Windows is not on a drive
-   letter, the session starts in the home directory and says so. A restore
-   never looks at a folder off the drive letters, such as a network share:
+7. If the working directory no longer exists, or on Windows leads off the
+   drive letters, the session starts in the home directory and says so. A
+   restore never looks at a folder off the drive letters, such as a network
+   share, nor through a symbolic link or junction that leads off them:
    terminal output may have named it, and looking at it connects to another
    computer (SEC-06; owner, E6).
 8. Sessions that are not restored (exited or stopped, or with restore off) stay
