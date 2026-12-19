@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { type ElectronApplication, expect, type Page } from '@playwright/test';
@@ -31,6 +31,30 @@ export function localMissing(): string | undefined {
         return 'needs macOS or Windows';
     }
     return existsSync(LOCAL_DAEMON) ? undefined : 'needs pnpm build:daemon';
+}
+
+/** What the bundled daemon is built from: a change to any of it after the build leaves the daemon stale. */
+const DAEMON_SOURCES = [join(repository, 'crates'), join(repository, 'Cargo.lock')];
+
+/**
+ * Why the bundled daemon is older than the newest change to its sources, or `undefined` when it is not. Local tests
+ * refuse a stale daemon rather than test an earlier build's code, as one built before PowerShell's command starts
+ * were marked without PSReadLine once made them fail for no fault of the code (US-6.3). Uncommitted changes count, as
+ * it compares modification times.
+ */
+export function staleLocalDaemon(): string | undefined {
+    const built = statSync(LOCAL_DAEMON).mtimeMs;
+    const newer = DAEMON_SOURCES.flatMap(filesIn).find((file) => statSync(file).mtimeMs > built);
+    return newer === undefined ? undefined : `${LOCAL_DAEMON} is older than ${newer}: run pnpm build:daemon`;
+}
+
+function filesIn(path: string): readonly string[] {
+    if (!statSync(path).isDirectory()) {
+        return [path];
+    }
+    return readdirSync(path, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name));
 }
 
 /** This computer's scratch folders: the TRC home its daemon installs in, and the home its LaunchAgent plist goes to. */
@@ -91,8 +115,15 @@ export async function removeLocalDaemon(trcHome: string): Promise<void> {
     rmSync(dirname(root), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 }
 
-/** Starts the test build with This computer installing in `local`'s scratch TRC home, without waiting for it. */
+/**
+ * Starts the test build with This computer installing in `local`'s scratch TRC home, without waiting for it; it
+ * refuses a stale bundled daemon ({@link staleLocalDaemon}).
+ */
 export async function startLocal(local: ScratchLocal, args: readonly string[] = []): Promise<ElectronApplication> {
+    const stale = staleLocalDaemon();
+    if (stale !== undefined) {
+        throw new Error(stale);
+    }
     skipFirstQuitNotice(local.trcHome);
     const app = await launchApp(args, { TRC_HOME: local.trcHome, TRC_TEST_LOCAL_HOME: local.localHome });
     open.add(app);
