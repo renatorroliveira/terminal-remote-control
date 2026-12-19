@@ -3,6 +3,7 @@ import { APP_IDENTITY } from '../shared/app-identity';
 import type { GuideSection } from '../shared/guide';
 import { backgroundWindowOptions, showInBackground } from './background-window';
 import type { OpenExternal } from './link-service';
+import { letPointerReachPage } from './pointer-hit-test';
 import { documentWebPreferences } from './security';
 import { guideNavigation, guideUrl } from './user-guide';
 
@@ -50,6 +51,7 @@ export class GuideWindow {
             show: false,
             webPreferences: documentWebPreferences(),
         });
+        letPointerReachPage(window, process.platform);
         window.webContents.on('will-navigate', (event, url) => {
             const decision = guideNavigation(url);
             if (decision !== 'allow') {

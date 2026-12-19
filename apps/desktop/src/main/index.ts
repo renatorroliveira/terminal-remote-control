@@ -34,6 +34,7 @@ import { disableNetworkSwitches, lockDownNetwork } from './network-guard';
 import { openExternalFor, revealFor } from './open-external';
 import { OsNotifications } from './os-notifications';
 import { Pacer } from './pacer';
+import { letPointerReachPage } from './pointer-hit-test';
 import { makeFoldersPrivate } from './private-folders';
 import { QuitGuard } from './quit-guard';
 import { ScreenReaderSetting, screenReaderFlag } from './screen-reader-mode';
@@ -431,6 +432,7 @@ function createWindow(
         show: !background,
         webPreferences: secureWebPreferences(join(import.meta.dirname, '../preload/index.cjs')),
     });
+    letPointerReachPage(window, process.platform);
     if (background) {
         window.once('ready-to-show', () => showInBackground(window));
     }
