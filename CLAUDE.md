@@ -174,6 +174,9 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   typed text instead of clicking a suggestion.
 - The pre-commit guard refuses a `C:\Users\<name>\` path anywhere, test
   fixtures included; use another folder, such as `E:\Accounts\someone`.
+- A local Windows session's working directory and the host's home reach the
+  renderer as `C:\…` or `\\server\share\…`, never `/`-rooted: renderer path
+  code must take both forms, and compare Windows folders without regard to case.
 
 ## What the product is
 

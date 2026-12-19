@@ -33,5 +33,42 @@ describe('sessionPlace: the last two folders of a working directory (P-48)', () 
 
     it('strips control characters, as working directories come from the host (SEC-06.4)', () => {
         expect(sessionPlace('/home/jordan/a\u001b[31mb', HOME)).toBe('~/a[31mb');
+        expect(sessionPlace('E:\\Accounts\\jordan\\a\u001b[31mb', WINDOWS_HOME)).toBe('~\\a[31mb');
+    });
+});
+
+const WINDOWS_HOME = 'E:\\Accounts\\jordan';
+
+describe('sessionPlace: Windows working directories, as local Windows sessions report them (P-48, US-6.2)', () => {
+    it.each([
+        ['E:\\Accounts\\jordan', '~'],
+        ['E:\\Accounts\\jordan\\', '~'],
+        ['E:\\Accounts\\jordan\\src', '~\\src'],
+        ['E:\\Accounts\\jordan\\src\\trc', 'src\\trc'],
+        ['E:\\Accounts\\jordan\\src\\trc\\apps', 'trc\\apps'],
+        ['e:\\accounts\\JORDAN\\src', '~\\src'],
+        ['E:/Accounts/jordan/src', '~\\src'],
+        ['E:\\Accounts\\jordanna\\x', 'jordanna\\x'],
+        ['D:\\Accounts\\jordan\\src', 'jordan\\src'],
+        ['C:\\', 'C:\\'],
+        ['c:', 'C:\\'],
+        ['D:\\tools', 'D:\\tools'],
+        ['D:\\tools\\bin', 'D:\\tools\\bin'],
+        ['D:\\tools\\bin\\x64', 'bin\\x64'],
+        ['\\\\files\\team', '\\\\files\\team\\'],
+        ['\\\\files\\team\\docs\\q4', '\\\\files\\team\\docs\\q4'],
+        ['\\\\files\\team\\docs\\q4\\drafts', 'q4\\drafts'],
+    ])('shows %s as %s, with backslashes and the home folder as ~', (cwd, place) => {
+        expect(sessionPlace(cwd, WINDOWS_HOME)).toBe(place);
+    });
+
+    it('never takes a Unix folder for a Windows home, nor the other way round', () => {
+        expect(sessionPlace('/Accounts/jordan/src', WINDOWS_HOME)).toBe('jordan/src');
+        expect(sessionPlace('E:\\home\\jordan\\src', HOME)).toBe('jordan\\src');
+    });
+
+    it('shows nothing for a path relative to a drive or a folder', () => {
+        expect(sessionPlace('C:src', WINDOWS_HOME)).toBeUndefined();
+        expect(sessionPlace('src\\trc', WINDOWS_HOME)).toBeUndefined();
     });
 });
