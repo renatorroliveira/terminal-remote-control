@@ -2,9 +2,9 @@
 
 | Field        | Value                           |
 | ------------ | ------------------------------- |
-| Status       | Draft v0.20                     |
+| Status       | Draft v0.21                     |
 | Owner        | Renato Oliveira                 |
-| Last updated | 2026-11-21                      |
+| Last updated | 2026-12-18                      |
 | Scope        | P0 in seven epics, then GA (E8) |
 | Name         | Terminal Remote Control (TRC)   |
 
@@ -155,16 +155,16 @@ this matrix, for each desktop platform an epic delivers (§7.4). A cell marked
 gate. "Current and previous" means the current and previous major release of the
 AT.
 
-| Capability               | macOS                                                                                         | Windows                                                  | Linux                                                   |
-| ------------------------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------- |
-| Platform API             | NSAccessibility                                                                               | UI Automation; MSAA / IAccessible2                       | AT-SPI2                                                 |
-| Screen readers           | VoiceOver                                                                                     | JAWS, NVDA (current and previous); Narrator              | Orca                                                    |
-| Braille                  | VoiceOver braille                                                                             | JAWS and NVDA braille                                    | Orca braille (BRLTTY)                                   |
-| Magnifier                | Zoom                                                                                          | Magnifier                                                | GNOME Magnifier                                         |
-| Voice control, dictation | Voice Control, Dictation                                                                      | Voice Access, Voice Typing                               | — (no OS-provided voice control; not gated)             |
-| Read aloud               | Spoken Content: Speak Selection, Speak items under the pointer                                | Narrator; Magnifier read aloud                           | Orca                                                    |
-| Keyboard access          | Full Keyboard Access                                                                          | Standard keyboard navigation                             | Standard keyboard navigation                            |
-| Display preferences      | Dark mode, Increase Contrast, Reduce Motion, Reduce Transparency, Differentiate Without Color | Dark mode, Contrast themes, Animation effects, Text size | Dark style, High Contrast, Reduce Animation, Large Text |
+| Capability               | macOS                                                                                             | Windows                                                                                                                                                                             | Linux                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Platform API             | NSAccessibility (text markers, hit testing, selection notifications); NSTextInputClient for input | UI Automation (TextPattern, TextEditPattern and their events); MSAA with WinEvents and the system caret; IAccessible2 (text, caret, hit testing); Text Services Framework for input | AT-SPI2 (Accessible, Component, Text, Action, Selection, Value and their events); IBus and Wayland text-input-v3 for input |
+| Screen readers           | VoiceOver                                                                                         | JAWS, NVDA (current and previous); Narrator                                                                                                                                         | Orca                                                                                                                       |
+| Braille                  | VoiceOver braille                                                                                 | JAWS and NVDA braille                                                                                                                                                               | Orca braille (BRLTTY)                                                                                                      |
+| Magnifier                | Zoom                                                                                              | Magnifier                                                                                                                                                                           | GNOME Magnifier                                                                                                            |
+| Voice control, dictation | Voice Control, Dictation                                                                          | Voice Access, Voice Typing                                                                                                                                                          | — (no OS-provided voice control; not gated)                                                                                |
+| Read aloud               | Spoken Content: Speak Selection, Speak items under the pointer                                    | Narrator; Magnifier read aloud                                                                                                                                                      | Orca                                                                                                                       |
+| Keyboard access          | Full Keyboard Access                                                                              | Standard keyboard navigation                                                                                                                                                        | Standard keyboard navigation                                                                                               |
+| Display preferences      | Dark mode, Increase Contrast, Reduce Motion, Reduce Transparency, Differentiate Without Color     | Dark mode, Contrast themes, Animation effects, Text size                                                                                                                            | Dark style, High Contrast, Reduce Animation, Large Text                                                                    |
 
 Dragon (Windows) and macOS Switch Control SHOULD work. They are not release gates
 for P0.
@@ -357,11 +357,12 @@ focus at any zoom level.
 3. macOS Zoom, Windows Magnifier and GNOME Magnifier follow the terminal cursor,
    and follow focus in the session list, menus and dialogs.
 4. IME candidate windows and OS dictation UI appear at the terminal cursor.
-5. Pointer-based reading works on terminal text: macOS "Speak items under the
-   pointer" and Hover Text, Windows Magnifier's read aloud from the pointer
-   (Ctrl+Alt+click), and screen readers' mouse-tracking features where they
-   provide them (for example NVDA mouse tracking), read the text under the
-   pointer.
+5. Pointer-based reading works on every surface, terminal text included:
+   macOS "Speak items under the pointer" and Hover Text, Windows Magnifier's
+   read aloud from the pointer (Ctrl+Alt+click), and screen readers'
+   mouse-tracking features (NVDA mouse tracking, JAWS mouse echo, Orca mouse
+   review) read the control or the text under the pointer, also while a
+   program in the terminal has mouse reporting on (A11Y-13).
 6. Every focusable element shows a visible focus indicator with at least 3:1
    contrast against adjacent colors, and app overlays (headers, toasts, panels)
    never fully hide the focused element. The terminal cursor has at least 3:1
@@ -425,6 +426,12 @@ Users MUST be able to drive the app by voice and dictate into the terminal.
 4. IME composition (CJK and others) works. Screen readers announce composition
    text as in native fields, and committed text reaches the process exactly once.
 5. macOS Full Keyboard Access operates every control.
+6. Input arrives through each OS's input framework (Text Services Framework,
+   NSTextInputClient, IBus and Wayland text-input-v3). Edits that an input
+   method, dictation or an on-screen keyboard makes to text it already
+   inserted (a correction that replaces a word, "delete that", a screen
+   keyboard's delete-surrounding) reach the process as the matching edit or
+   are refused with an announcement; they are never appended as new text.
 
 #### A11Y-10 — Accessibility help, settings and screen-reader mode
 
@@ -495,6 +502,29 @@ Every change the user needs to know about MUST reach them without moving focus.
    speech.
 4. Audio cues last under 3 seconds, have a volume control and an off switch,
    and always have a spoken or visual equivalent.
+
+#### A11Y-13 — Every platform accessibility interface carries every requirement
+
+Assistive technologies on one OS reach the app through different interfaces:
+on Windows, Narrator, Magnifier and Voice Access use UI Automation, while NVDA
+and JAWS use MSAA and IAccessible2. A requirement that holds through one
+interface MUST hold through every interface §7.3 names for that OS (owner, E6).
+
+1. Each A11Y requirement holds through each interface in §7.3's "Platform API"
+   row, not only through the one a check or a tool happens to use.
+2. Hit testing through each interface reaches the control or the text under
+   the pointer on every surface (A11Y-06.5): MSAA and IAccessible2 as well as
+   UI Automation on Windows, NSAccessibility on macOS and AT-SPI2 on Linux.
+3. The terminal caret is exposed through each interface (A11Y-06.2): the UI
+   Automation and IAccessible2 caret and the MSAA system caret on Windows, and
+   on Linux non-empty character bounds at the caret offset, the end of the
+   text included, which GNOME Magnifier follows.
+4. A defect in Chromium, Electron or the OS that breaks an interface is the
+   app's defect: the app works around it until the layer below fixes it,
+   records the workaround with its upstream issue, and removes it once the fix
+   ships.
+5. An automated probe verifies each interface by making the calls its
+   assistive technologies make (§11.2).
 
 ### 8.2 Security and privacy (SEC)
 
@@ -686,7 +716,7 @@ The implementation breakdown of each epic lives in a separate plan per epic,
 | [E4](#94-e4--local-sessions-on-the-mac-and-macos-hosts)            | Run persistent local sessions on the Mac, and add macOS hosts                                       | macOS                 | Linux, macOS, this Mac      | 5            |
 | [E5](#95-e5--command-aware-terminal)                               | Jump between commands, hear exit status and background events, reach any session fast               | macOS                 | Linux, macOS, this Mac      | 4            |
 | [E6](#96-e6--windows-desktop)                                      | Do everything above from Windows, with persistent local Windows sessions                            | macOS, Windows        | Linux, macOS, this computer | 3            |
-| [E7](#97-e7--linux-desktop)                                        | Do everything above from Linux, with persistent local Linux sessions                                | macOS, Windows, Linux | Linux, macOS, this computer | 2            |
+| [E7](#97-e7--linux-desktop)                                        | Do everything above from Linux, with persistent local Linux sessions                                | macOS, Windows, Linux | Linux, macOS, this computer | 3            |
 | [E8](#98-e8--general-availability-release)                         | Download signed releases from a website, verify where each one came from, and get automatic updates | macOS, Windows, Linux | Linux, macOS, this computer | 5            |
 
 ### 9.1 E1 — Accessible remote terminal: macOS app to Linux hosts
@@ -1438,7 +1468,7 @@ persistent local sessions.
 
 **Scope.** Linux desktop app with the local Linux daemon; Linux and macOS hosts.
 
-**Acceptance criteria.** US-7.1 and US-7.2 are fully implemented, and the epic
+**Acceptance criteria.** US-7.1 to US-7.3 are fully implemented, and the epic
 completion conditions in §9 hold on all cells of the AT matrix. Risks retired:
 R3.
 
@@ -1472,6 +1502,30 @@ Acceptance criteria:
    and they respawn after a reboot.
 3. Logging out ends local sessions unless lingering is enabled. Logout is then
    treated like a reboot.
+
+#### US-7.3 — Quicker renaming, shell choice and Settings
+
+> As **Jordan**, I want to rename a session, start a session in another shell
+> and find Settings in fewer steps, so that the session list keeps up with me.
+
+These apply to every desktop app delivered so far, not only Linux (owner, E6).
+
+Acceptance criteria:
+
+1. F2 renames the focused session list item, on every platform, macOS
+   included, where Return keeps opening the session (US-1.8.1). F2 is
+   rebindable (A11Y-05); while the terminal has focus, the program gets it.
+2. Each host's context menu and its new-session (+) button offer
+   "New session" followed by the host's shell profiles (for example
+   PowerShell 7, Command Prompt and Ubuntu (WSL) on Windows). Choosing one
+   creates the session in that shell without the dialog of US-1.7.2.
+3. Each host has a default shell profile setting, which "New session"
+   (US-1.7.1) uses. Unset, it is the login shell, or the default shell on
+   Windows.
+4. The Settings button at the foot of the sidebar shows a gear icon to the
+   left of its text. The icon is hidden from assistive technology, so the
+   button's accessible name stays "Settings", and it follows the OS contrast
+   theme (A11Y-07).
 
 ### 9.8 E8 — General availability release
 
@@ -1628,7 +1682,7 @@ navigable, selectable — but not for the semantics of a program's own layout.
 | 3.3.4       | Error Prevention (Legal, Financial, Data) | AA    | Deleting user data (close session, remove daemon, forget host) requires confirmation.                                                                                                                                      | A11Y-11, US-1.10, US-3.3          |
 | 3.3.7       | Redundant Entry                           | A     | Previously entered hosts and session settings are offered again.                                                                                                                                                           | A11Y-11, US-1.1                   |
 | 3.3.8       | Accessible Authentication (Minimum)       | AA    | Key-based SSH: no passwords and no cognitive test. Host-key fingerprints are copyable for comparison.                                                                                                                      | US-1.1, US-1.2                    |
-| 4.1.2       | Name, Role, Value                         | A     | Every control and the terminal expose name, role, state and value.                                                                                                                                                         | A11Y-01, A11Y-11                  |
+| 4.1.2       | Name, Role, Value                         | A     | Every control and the terminal expose name, role, state and value.                                                                                                                                                         | A11Y-01, A11Y-11, A11Y-13         |
 | 4.1.3       | Status Messages                           | AA    | State changes, progress, results and errors are announced without moving focus.                                                                                                                                            | A11Y-12, A11Y-04, US-8.5          |
 
 WCAG 2.2 removed 4.1.1 Parsing as obsolete; it is not listed.
@@ -1648,6 +1702,11 @@ WCAG 2.2 removed 4.1.1 Parsing as obsolete; it is not listed.
       cursor colors.
     - Accessibility tree snapshot tests for the terminal, review mode and session
       list where the platform allows scripted inspection.
+    - Platform-interface probes on each OS (`ax-probe` on macOS, `uia-probe`
+      on Windows, an AT-SPI2 probe from E7) that make the calls assistive
+      technologies make through each interface §7.3 names: focus, caret,
+      selection, text and hit testing on the terminal, review mode and session
+      list (A11Y-13).
 3. **Manual verification.** Scripted test passes per user story with each screen
    reader, magnifier and voice-control tool in the matrix. Platform inspectors —
    Accessibility Inspector (macOS), Accessibility Insights for Windows,
@@ -1692,7 +1751,7 @@ WCAG 2.2 removed 4.1.1 Parsing as obsolete; it is not listed.
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
 | R1  | **OS-visible selection (A11Y-04).** Terminal libraries such as xterm.js draw their own selection over a canvas or GPU surface. The OS sees no selected text. Which selection attributes Chromium exposes for read-only text (on macOS, text markers rather than `AXSelectedTextRange`) is unconfirmed.                                                                                                                                                           | Spike at the start of E1: mirror the terminal selection into a real selection on accessible text that Chromium exposes to each platform API. Record the attribute mapping per OS, and verify Speak Selection and each screen reader's selection command on every matrix cell as each platform arrives.                                                                         | E1 (macOS); re-verified in E6, E7    |
 | R2  | **Accessible text layer performance.** A parallel text layer for AT must track a fast-changing grid and a large scrollback without slowing rendering or flooding the accessibility tree.                                                                                                                                                                                                                                                                         | Spike at the start of E1: virtualize the text layer, batch updates, and measure against NFR-03 and NFR-04 with each screen reader running.                                                                                                                                                                                                                                     | E1; re-verified in E6, E7            |
-| R3  | **Linux AT detection.** Chromium's detection of a running AT on Linux is less reliable than on macOS and Windows.                                                                                                                                                                                                                                                                                                                                                | Manual toggle and command-line flag (A11Y-10); test Orca on Wayland and X11.                                                                                                                                                                                                                                                                                                   | E7                                   |
+| R3  | **Linux AT detection.** Chromium's detection of a running AT on Linux is less reliable than on macOS and Windows.                                                                                                                                                                                                                                                                                                                                                | Manual toggle and command-line flag (A11Y-10); detect assistive technology through the accessibility bus (`org.a11y.Status`) and GNOME's `toolkit-accessibility` setting, as Electron's accessibility APIs serve only macOS and Windows; read GNOME High Contrast directly, as Chromium does not (A11Y-07.3); test Orca on Wayland and X11.                                    | E7                                   |
 | R4  | **Daemon crash or upgrade without session loss (US-2.5).** Replacing the process that holds PTYs ends sessions unless PTY ownership is separated from the upgradable component. Separation alone is not enough: on stop or restart, systemd kills every process in the unit's control group (`KillMode=control-group`), launchd kills the job's process group unless `AbandonProcessGroup` is set, and on Windows a ConPTY's processes end when its owner exits. | Spike at the start of E2: isolate each session's PTY in a long-lived holder process outside the daemon's kill scope on each OS (for example a separate systemd scope or unit, a separate process group with `AbandonProcessGroup`, a ConPTY owner independent of the daemon core). Alternatively, hand PTY file descriptors across the upgrade. Prove it with the US-2.5 test. | E2 (Linux), E4 (macOS), E6 (Windows) |
 | R5  | **Process lifetime on each OS.** Windows job objects can end child processes with the app; Linux logout can end user processes (`KillUserProcesses`); macOS LaunchAgents start only at GUI login.                                                                                                                                                                                                                                                                | Launch the daemon through the OS service manager, never as an app child (SEC-07). State reduced guarantees in the UI (US-2.4, US-7.2).                                                                                                                                                                                                                                         | E2 (Linux), E4 (macOS), E6 (Windows) |
 | R6  | **Linux hosts without lingering.** Without lingering, systemd stops the user's service manager and every user unit about 10 seconds (`UserStopDelaySec`) after the last login session ends. That would kill a daemon run as a user unit at SSH disconnect. Enabling lingering may need administrator approval. With `KillUserProcesses=yes`, even a detached daemon dies at logout.                                                                              | Detached daemon outside the user's systemd instance when lingering is unavailable; respawn after reboot on the app's next connection (US-3.1); a clear warning on hosts where sessions cannot persist (US-2.4).                                                                                                                                                                | E2                                   |
@@ -1700,6 +1759,7 @@ WCAG 2.2 removed 4.1.1 Parsing as obsolete; it is not listed.
 | R8  | **ConPTY output** on Windows can repaint regions, producing noisy or duplicated announcements.                                                                                                                                                                                                                                                                                                                                                                   | Announcement diffing on logical lines (A11Y-02); dedicated Windows test scripts for JAWS, NVDA and Narrator.                                                                                                                                                                                                                                                                   | E6                                   |
 | R9  | **Double speech** from screen-reader typing echo plus shell echo.                                                                                                                                                                                                                                                                                                                                                                                                | Suppress announcements of echoed input (A11Y-01).                                                                                                                                                                                                                                                                                                                              | E1                                   |
 | R10 | **Restrictive remote hosts** (home directory mounted `noexec`, quotas, SELinux policies).                                                                                                                                                                                                                                                                                                                                                                        | Configurable install location per host and specific error messages (US-1.4).                                                                                                                                                                                                                                                                                                   | E1                                   |
+| R11 | **Platform-layer regressions (A11Y-13).** Chromium and Electron can break one accessibility interface while the others keep working, and a check that uses another interface still passes. Since Electron 30, MSAA hit tests stop on an empty view over the page (electron/electron#42945): NVDA's mouse tracking and JAWS' mouse echo read nothing while UI Automation clients work, and AT-SPI2 hit tests on Linux stop on the same view.                      | Probe each interface the way its assistive technologies do; work around a regression until it is fixed upstream, and track the upstream issue.                                                                                                                                                                                                                                 | Every epic                           |
 
 ## 14. Open questions
 
