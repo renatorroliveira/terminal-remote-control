@@ -864,6 +864,11 @@ fn marks(text: &str, mark: &str) -> usize {
     text.matches(&format!("\u{1b}]133;{mark}\u{7}")).count()
 }
 
+/// Removes PSReadLine where PowerShell loaded it at startup, and does nothing where it did not, as Windows PowerShell
+/// 5.1 and pwsh 7.5 and earlier leave it out while a screen reader runs: the line ends with status 0 either way, so a
+/// test counts the same statuses on a machine with a screen reader running as on CI.
+const REMOVE_LOADED_PSREADLINE: &str = "Get-Module PSReadLine | Remove-Module";
+
 /// Every execution policy a user can set without an administrator, each set here as the process's own policy, which
 /// wins over the user's and over Windows' default, Restricted (P-102).
 const POLICIES: [&str; 4] = ["Restricted", "AllSigned", "RemoteSigned", "Unrestricted"];
@@ -1019,7 +1024,8 @@ async fn starts_marked(client: &mut AppClient, stream: u32, line: &str) -> usize
 /// the next prompt once something replaced that hook, which hooks the lookups again. Tab completion marks nothing, a
 /// lookup handler of the user's changes no status, and PSReadLine loaded again marks as before; the app still hears
 /// each command finish. Here PSReadLine loads first, as without a screen reader, so the handler is set before TRC
-/// hooks the lookups; `powershell_keeps_statuses_once_a_handler_replaces_its_hook` sets it after.
+/// hooks the lookups; `powershell_keeps_statuses_once_a_handler_replaces_its_hook` sets it after. With a screen reader
+/// running where the test runs, PSReadLine never loads, and this test takes that one's order too.
 #[tokio::test]
 async fn powershell_marks_commands_without_psreadline() {
     let installed = Installed::new();
@@ -1033,7 +1039,7 @@ async fn powershell_marks_commands_without_psreadline() {
     until_prompt(&mut client, stream, 1).await;
     let handler = "$ExecutionContext.InvokeCommand.PreCommandLookupAction = { param($n, $l) $null = $n }";
     assert_eq!(starts_marked(&mut client, stream, handler).await, 1);
-    assert_eq!(starts_marked(&mut client, stream, "Remove-Module PSReadLine").await, 1);
+    assert_eq!(starts_marked(&mut client, stream, REMOVE_LOADED_PSREADLINE).await, 1);
     let before = marks(&client.text(stream), "C");
     client.input(stream, "Get-ExecutionPol\t");
     // Reads up to the completed name, which PowerShell writes after it has looked up what completes it.
@@ -1091,9 +1097,7 @@ async fn powershell_keeps_statuses_once_a_handler_replaces_its_hook() {
     }
     let stream = attach(&mut client, 2, &session.id).await;
     until_prompt(&mut client, stream, 1).await;
-    // Under a screen reader PSReadLine never loaded, and there is nothing to remove.
-    let removed = "Remove-Module PSReadLine -ErrorAction SilentlyContinue";
-    assert_eq!(starts_marked(&mut client, stream, removed).await, 1);
+    assert_eq!(starts_marked(&mut client, stream, REMOVE_LOADED_PSREADLINE).await, 1);
     let chained = "$trcOld = $ExecutionContext.InvokeCommand.PreCommandLookupAction; \
         $ExecutionContext.InvokeCommand.PreCommandLookupAction = { param($n, $l) $null = $n; $trcOld.Invoke($n, $l) }";
     assert_eq!(starts_marked(&mut client, stream, chained).await, 1);
