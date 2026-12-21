@@ -185,6 +185,11 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
 - A local Windows session's working directory and the host's home reach the
   renderer as `C:\…` or `\\server\share\…`, never `/`-rooted: renderer path
   code must take both forms, and compare Windows folders without regard to case.
+- Windows 11 build 26300 refuses to rename a folder inside one whose protected
+  DACL leaves out SYSTEM, so private folders grant the user and SYSTEM (D-68);
+  CI's runners don't show it, so `windows_acl`'s rename test guards it.
+- The terminal cancels every key it encodes, which keeps it from Windows too: a
+  key the OS acts on, such as Alt+F4, must leave in `leavesToBrowser`.
 
 ## What the product is
 

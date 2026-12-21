@@ -469,6 +469,18 @@ The owner found these defects in 0.8.0 on 2026-12-18, and 0.8.1 fixes all but th
   trigger is Magnifier's read aloud in the terminal, after which Magnifier follows the reading position instead, but
   not every time. Open and not investigated, by the owner's decision; it may be Magnifier's own behavior. Pass 9 of
   `E6-manual-at.md` checks it.
+- The owner's install of the 0.8.1 release candidate could not reach This computer: "Access is denied (os error
+  5)" on `versions\<sha256>`. The bootstrap's last step renames its staging folder to that name, and since an update
+  the owner's Windows 11 (build 26300) refuses to rename any folder whose protected DACL grants the user alone, as
+  D-68 made the TRC home, while it renames files, and folders that also let SYSTEM in; CI's Windows runners still
+  allow it. Private folders now grant the user and SYSTEM, which is Windows itself, and a folder 0.8.0 made private
+  is made private again at the next install or launch, so an existing TRC home mends itself (D-68, SEC-05.1).
+- Alt+F4 did not close the window while the terminal had focus: the terminal sent it to the program as
+  `ESC[1;3S` and cancelled the key, so Windows never saw it. Off macOS the terminal now leaves Alt+F4 to the
+  window, as keymap rule 4 reserves it; Send next key still sends it to the program.
+- The owner found that Ctrl+W does not close a session on Windows, as Command+W does on macOS. That is P-65: Ctrl+W
+  is the shell's delete-word and vim's window key, so Close session is Ctrl+Shift+W, as closing a tab is in Windows
+  Terminal. The owner kept it, for Linux too, and the user guide now says so beside Command+W.
 
 Review rounds for 0.8.1 (2026-12-18), over the commits after v0.8.0 and then each round's fixes. By the owner's rule,
 a reviewer's rounds end once a round of theirs has no critical or high finding, and every finding of every round is

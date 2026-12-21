@@ -238,8 +238,8 @@ The Sessions list is a tree: each connected host, then its sessions. It is one s
   Session settings… (the two
   switches above), Stop, Restart (same shell, folder and environment; the scrollback stays), Duplicate (same shell
   and folder), Move up, Move down, and Close, which asks first because it deletes the session and its scrollback,
-  on the host's disk too. Command+W (Session > Close session…) closes the open session the same way, whether it
-  runs or has ended. You can also drag a session up or down its host's list. The command palette lists the open
+  on the host's disk too. Command+W, or Ctrl+Shift+W on Windows (Session > Close session…), closes the open session
+  the same way, whether it runs or has ended. You can also drag a session up or down its host's list. The command palette lists the open
   session's actions too.
 - **Ending a session.** Type `exit`, or end its program. A session that exits cleanly (code 0) leaves the list,
   unless you turn off "Close sessions that exit cleanly" in [Settings](#settings); one that failed stays, so you
@@ -710,8 +710,10 @@ sessions, removes it from your startup apps and deletes what it wrote; Connect i
 
 The shortcuts that use Command on a Mac use Ctrl+Shift on Windows, as Windows Terminal's do. The terminal keeps Ctrl
 and Alt with a letter for the program: Alt with a letter is the shell's Meta key, such as Alt+B and Alt+F in bash,
-so in the terminal it never opens a menu. TRC binds no Ctrl+Alt chord, which types characters with AltGr on many
-keyboards and is Magnifier's, nor the Windows key.
+so in the terminal it never opens a menu. Ctrl+W stays the shell's delete-word and vim's window key, which is why
+closing a session takes Ctrl+Shift+W, as closing a tab does in Windows Terminal. Alt+F4 closes the window, from the
+terminal too. TRC binds no Ctrl+Alt chord, which types characters with AltGr on many keyboards and is Magnifier's,
+nor the Windows key.
 
 | Action                                       | Keys                                      |
 | -------------------------------------------- | ----------------------------------------- |
