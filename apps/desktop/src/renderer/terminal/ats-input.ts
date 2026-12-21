@@ -112,16 +112,25 @@ function perform(action: KeyAction, event: KeyboardEvent, passThrough: boolean, 
 }
 
 /**
- * Whether a key press is the browser's, not the process's: Tab in Tab focus mode, which moves focus (A11Y-05.4), and,
- * when the setting is on and the terminal has a selection, Ctrl+C off macOS, which then copies (A11Y-04.6, P-86).
+ * Whether a key press is the browser's, not the process's: Alt+F4 off macOS, which closes the window as everywhere
+ * else in Windows and Linux (keymap rule 4); Tab in Tab focus mode, which moves focus (A11Y-05.4); and, when the
+ * setting is on and the terminal has a selection, Ctrl+C off macOS, which then copies (A11Y-04.6, P-86).
  */
 function leavesToBrowser(event: KeyboardEvent, modes: InputModes, isMac: boolean, terminal: Terminal): boolean {
+    if (!isMac && closesWindow(event)) {
+        return true;
+    }
     const alone = !event.altKey && !event.metaKey;
     if (modes.tabFocusMode && event.key === 'Tab' && !event.ctrlKey && alone) {
         return true;
     }
     const ctrlC = event.ctrlKey && !event.shiftKey && alone && letterOf(keyInputOf(event))?.toLowerCase() === 'c';
     return !isMac && modes.ctrlCCopies && ctrlC && terminal.hasSelection();
+}
+
+/** Alt+F4 alone, which Windows and Linux desktops turn into the window's close unless the page cancels the key. */
+function closesWindow(event: KeyboardEvent): boolean {
+    return event.key === 'F4' && event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey;
 }
 
 /** The parts of a key press the encoder reads, with whether AltGr is held, which Chromium reports separately. */

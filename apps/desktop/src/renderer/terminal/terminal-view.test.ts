@@ -375,6 +375,27 @@ describe('TerminalView: Windows keys (A11Y-04.6, A11Y-05.3, P-86)', () => {
     });
 });
 
+describe('TerminalView: Alt+F4, which the OS closes the window with (keymap rule 4)', () => {
+    it('leaves Alt+F4 to the window off macOS, so it closes the app from the terminal too, unless sent on purpose', () => {
+        const { view, inputs } = mount({ isMac: false });
+        view.surface.focus();
+        const altF4 = { key: 'F4', code: 'F4', altKey: true };
+        expect(key(view.surface, altF4).defaultPrevented).toBe(false);
+        expect(key(view.surface, { key: 'F4', code: 'F4' }).defaultPrevented).toBe(true);
+        expect(key(view.surface, { key: 'F4', code: 'F4', altKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+        view.sendNextKey();
+        expect(key(view.surface, altF4).defaultPrevented).toBe(true);
+        expect(inputs).toEqual(['\u001bOS', '\u001b[1;4S', '\u001b[1;3S']);
+    });
+
+    it('sends Option+F4 to the program on macOS, where it closes nothing', () => {
+        const { view, inputs } = mount({ isMac: true });
+        view.surface.focus();
+        expect(key(view.surface, { key: 'F4', code: 'F4', altKey: true }).defaultPrevented).toBe(true);
+        expect(inputs).toEqual(['\u001b[1;3S']);
+    });
+});
+
 describe('TerminalView: focus and pointer (A11Y-05, A11Y-06)', () => {
     it('lets Tab move focus in Tab focus mode, and sends the next key anyway when asked (A11Y-05.3, A11Y-05.4)', () => {
         const { view, inputs } = mount();
