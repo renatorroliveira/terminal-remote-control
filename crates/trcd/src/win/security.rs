@@ -153,7 +153,9 @@ mod tests {
         assert!(security.allowed.is_some());
         crate::windows_acl::make_private(&folder).unwrap();
         let private = FileSecurity::of(&folder).unwrap();
-        assert_eq!(private.other_with(CHANGE_RIGHTS, &user, &[]), None);
+        let system = Sid::parse("S-1-5-18").unwrap();
+        assert_eq!(private.other_with(CHANGE_RIGHTS, &user, &[]), Some(system.text()));
+        assert_eq!(private.other_with(CHANGE_RIGHTS, &user, &[system]), None);
         assert_eq!(
             private.other_with(CHANGE_RIGHTS, &Sid::parse("S-1-5-18").unwrap(), &trusted_others()),
             Some(user.text())

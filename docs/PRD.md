@@ -4,7 +4,7 @@
 | ------------ | ------------------------------- |
 | Status       | Draft v0.21                     |
 | Owner        | Renato Oliveira                 |
-| Last updated | 2026-12-18                      |
+| Last updated | 2026-12-21                      |
 | Scope        | P0 in seven epics, then GA (E8) |
 | Name         | Terminal Remote Control (TRC)   |
 
@@ -599,7 +599,8 @@ path cannot be used to plant code.
 Scrollback and session data stored on disk MUST be readable only by the user.
 
 1. Scrollback and session metadata are stored in per-user directories readable
-   only by the user (0700/0600; user-only access control lists on Windows).
+   only by the user (0700/0600; on Windows, access control lists that grant
+   only the user and the system, which is Windows itself).
 2. Users control what is stored and can delete it on demand (US-3.2).
 
 #### SEC-06 — Terminal output is untrusted

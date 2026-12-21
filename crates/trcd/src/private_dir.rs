@@ -1,5 +1,6 @@
 //! Directories only the user can enter (SEC-02): on Unix mode 0700, owned by the user, never a symlink; on Windows a
-//! folder the user owns whose DACL allows no one else anything, never a link, and not content indexed.
+//! folder the user owns whose DACL allows no one but the user and the system anything, never a link, and not content
+//! indexed (D-68).
 
 use std::io;
 use std::path::Path;
@@ -42,14 +43,15 @@ pub fn verify_private_dir(path: &Path, uid: &UserId) -> io::Result<()> {
 }
 
 /// Creates `path` when it is missing and makes it private unless it already is: a folder created inside a private
-/// one inherits its permissions and needs no change, so a check at every write costs only a read.
+/// one inherits its permissions and needs no change, so a check at every write costs only a read. A folder 0.8.0 made
+/// private for the user alone is made private again, as Windows 11 build 26300 refuses to rename a folder inside it.
 #[cfg(windows)]
 pub fn ensure_private_dir(path: &Path, user: &UserId) -> io::Result<()> {
     match std::fs::create_dir(path) {
         Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error),
         _ => {}
     }
-    if verify_private_dir(path, user).is_ok() {
+    if verify_private_dir(path, user).is_ok() && lets_the_system_in(path)? {
         return Ok(());
     }
     if std::fs::symlink_metadata(path)?.file_type().is_dir() {
@@ -58,13 +60,13 @@ pub fn ensure_private_dir(path: &Path, user: &UserId) -> io::Result<()> {
     verify_private_dir(path, user)
 }
 
-/// Fails unless `path` is a real folder, not a link, whose DACL allows no one but `user` anything, owned by `user` or
-/// by an account that can change anything anyway: the system or the administrators, who own what an elevated process
-/// creates.
+/// Fails unless `path` is a real folder, not a link, whose DACL allows no one but `user` and the system anything,
+/// owned by `user` or by an account that can change anything anyway: the system or the administrators, who own what
+/// an elevated process creates.
 #[cfg(windows)]
 pub fn verify_private_dir(path: &Path, user: &UserId) -> io::Result<()> {
     use crate::win::security::FileSecurity;
-    use crate::win::sid::trusted_others;
+    use crate::win::sid::{LOCAL_SYSTEM, Sid, trusted_others};
 
     let metadata = std::fs::symlink_metadata(path)?;
     let shown = path.display();
@@ -78,12 +80,27 @@ pub fn verify_private_dir(path: &Path, user: &UserId) -> io::Result<()> {
             security.owner
         )));
     }
-    if let Some(other) = security.other_with(u32::MAX, user, &[]) {
+    if let Some(other) = security.other_with(u32::MAX, user, &[Sid::parse(LOCAL_SYSTEM)?]) {
         return Err(io::Error::other(format!(
             "{shown} lets {other} in; it must be yours alone"
         )));
     }
     Ok(())
+}
+
+/// Whether the DACL of `path` gives the system full control, which a folder 0.8.0 made private did not (D-68).
+#[cfg(windows)]
+fn lets_the_system_in(path: &Path) -> io::Result<bool> {
+    use windows_sys::Win32::Storage::FileSystem::FILE_ALL_ACCESS;
+
+    use crate::win::security::FileSecurity;
+    use crate::win::sid::{LOCAL_SYSTEM, Sid};
+
+    let system = Sid::parse(LOCAL_SYSTEM)?;
+    let allowed = FileSecurity::of(path)?.allowed.unwrap_or_default();
+    Ok(allowed
+        .iter()
+        .any(|(sid, rights)| *sid == system && rights & FILE_ALL_ACCESS == FILE_ALL_ACCESS))
 }
 
 #[cfg(all(test, unix))]
