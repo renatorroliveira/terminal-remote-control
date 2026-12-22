@@ -81,7 +81,7 @@ export class OutputAnnouncer {
         this.#speech.cancel();
         if (this.#cancelFlush !== undefined) {
             this.#stopFlush();
-            this.#reader.skip();
+            this.#echo.strip(this.#reader.skip());
         }
     }
 

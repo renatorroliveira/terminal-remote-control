@@ -93,6 +93,38 @@ describe('OutputAnnouncer: the open session’s output is spoken (A11Y-02, NFR-0
     });
 });
 
+describe('OutputAnnouncer: typing at any speed is not spoken again (A11Y-01.4, R9)', () => {
+    async function type(text: string, pauseMs: number) {
+        const { clock, spoken, announcer, write, primed } = setUp();
+        await primed();
+        for (const character of text) {
+            announcer.interrupt();
+            announcer.input(character);
+            await write(character);
+            clock.advance(pauseMs);
+        }
+        clock.advance(1_000);
+        return { clock, spoken, announcer, write };
+    }
+
+    it.each([
+        ['faster than output settles', 30],
+        ['slower than output settles', 300],
+    ])('stays silent for words typed %s', async (_speed, pauseMs) => {
+        const { spoken } = await type('echo alpha beta', pauseMs);
+        expect(spoken).toEqual([]);
+    });
+
+    it('still speaks what the command prints after them', async () => {
+        const { clock, spoken, announcer, write } = await type('echo hi', 30);
+        announcer.interrupt();
+        announcer.input('\r');
+        await write('\r\nhi\r\n$ ');
+        clock.advance(1_000);
+        expect(spoken).toEqual(['hi\n$']);
+    });
+});
+
 describe('OutputAnnouncer: replays (US-2.2.2, D-04)', () => {
     it('speaks none of a replay however long it takes, then speaks live output again (US-2.2.2, D-04)', async () => {
         const { clock, spoken, state, announcer, write, primed } = setUp();

@@ -65,15 +65,23 @@ export class OutputReader {
         return this.#readNormal(buffer, options);
     }
 
-    /** Forgets what changed: the next read starts from the cursor's line as it is now. */
-    skip(): void {
+    /**
+     * Forgets what changed: the next read starts from the cursor's line as it is now. Returns the new text on the line
+     * the cursor was on, where the echo of typing arrives, so that echo can still be accounted for.
+     */
+    skip(): string {
         const buffer = this.#terminal.buffer.active;
         if (buffer.type === 'alternate') {
-            this.#cursorLine = { row: buffer.cursorY, text: rowText(buffer, buffer.cursorY) };
-            return;
+            const before = this.#cursorLine;
+            const now = { row: buffer.cursorY, text: rowText(buffer, buffer.cursorY) };
+            this.#cursorLine = now;
+            return before?.row === now.row ? lineChange(before.text, now.text, true) : '';
         }
         const start = logicalStart(buffer, buffer.baseY + buffer.cursorY);
+        const marked = this.#markLine(buffer, start);
+        const change = marked < 0 ? '' : lineChange(this.#mark?.text ?? '', logicalLine(buffer, marked).text, true);
         this.#remark(buffer, start, logicalLine(buffer, start).text);
+        return change;
     }
 
     /** Stops tracking the terminal. */

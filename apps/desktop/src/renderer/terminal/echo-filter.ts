@@ -47,16 +47,39 @@ export class EchoFilter {
         return this.#typed.length;
     }
 
-    /** Removes the echo of typed characters from the start of `text`; typing it does not match is forgotten. */
+    /**
+     * Removes the echo of typed characters from the start of `text`; typing it does not match is forgotten. New text
+     * comes trimmed, so a typed space may have no echo in it.
+     */
     strip(text: string): string {
         this.#forgetOld();
         const output = characters(text);
-        let matched = 0;
-        while (matched < output.length && this.#typed[matched]?.character === output[matched]) {
-            matched += 1;
+        let echoed = 0;
+        let used = 0;
+        while (echoed < output.length) {
+            const match = this.#echoOf(output[echoed] ?? '', used);
+            if (match === undefined) {
+                break;
+            }
+            used = match + 1;
+            echoed += 1;
         }
-        this.#typed = matched === 0 && output.length > 0 ? [] : this.#typed.slice(matched);
-        return output.slice(matched).join('');
+        this.#typed = echoed === 0 && output.length > 0 ? [] : this.#typed.slice(used);
+        return output.slice(echoed).join('');
+    }
+
+    /** Where the typing `character` echoes is, from `start` on past typed spaces, if it is there. */
+    #echoOf(character: string, start: number): number | undefined {
+        for (let index = start; index < this.#typed.length; index += 1) {
+            const typed = this.#typed[index]?.character ?? '';
+            if (typed === character) {
+                return index;
+            }
+            if (typed.trim() !== '') {
+                return undefined;
+            }
+        }
+        return undefined;
     }
 
     #forgetOld(): void {
