@@ -1,6 +1,7 @@
 import { defineMessage, defineMessages, type MessageDescriptor } from 'react-intl';
 import type { ScreenReaderMode } from '../../shared/accessibility';
 import type { CommandId } from '../../shared/keymap';
+import { terminalMessages } from '../sessions/messages';
 import type { ActionFailureCode, FailedAction } from '../sessions/workspace-model';
 import type { InputRefusal } from '../terminal/notices';
 
@@ -236,6 +237,7 @@ export const refusalMessages: Readonly<Record<InputRefusal, MessageDescriptor>> 
     reconnecting: terminalAnnouncements.inputReconnecting,
     opening: terminalAnnouncements.inputNotReady,
     elsewhere: terminalAnnouncements.inputElsewhere,
+    edit: terminalMessages.editRefused,
 };
 
 /** Find and review mode (US-1.13, A11Y-03). */

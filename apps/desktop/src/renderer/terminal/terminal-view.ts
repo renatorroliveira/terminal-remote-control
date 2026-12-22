@@ -56,6 +56,8 @@ export interface TerminalLabel {
     readonly inputNotReady: string;
     /** Typing was not sent because another client has the session (P-27). */
     readonly inputElsewhere: string;
+    /** What it says when an input method changed text the cursor is not at (A11Y-09.6). */
+    readonly editRefused: string;
     /** What the description adds while another client set a shared session's size (US-2.6.2). */
     readonly sizeSetElsewhere: string;
 }
@@ -628,6 +630,7 @@ export class TerminalView {
                     terminal: this.terminal,
                     modes: this.#modes,
                     isMac: this.#options.isMac,
+                    edits: this.#ats.edits,
                     keyboardFlags: () => keyboard.flags,
                 },
                 this.#inputSink(),
@@ -817,6 +820,7 @@ export class TerminalView {
             this.refuseInput('opening');
             return;
         }
+        this.#inputRefused.hidden = true;
         this.#scheduler.input();
         this.#blink.input();
         this.#announcer?.input(text);
@@ -836,6 +840,10 @@ export class TerminalView {
                 } else {
                     this.paste(text);
                 }
+            },
+            refuseEdit: (): void => {
+                this.refuseInput('edit');
+                this.#scheduler.request();
             },
             page: (direction: 'up' | 'down'): void => this.terminal.scrollPages(direction === 'up' ? -1 : 1),
             composed: (): void => {
@@ -1005,6 +1013,8 @@ function refusalText(label: TerminalLabel, reason: InputRefusal): string {
             return label.inputNotReady;
         case 'elsewhere':
             return label.inputElsewhere;
+        case 'edit':
+            return label.editRefused;
         case 'disconnected':
             return label.inputRefused;
         case 'reconnecting':

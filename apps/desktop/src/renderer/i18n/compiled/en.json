@@ -5336,6 +5336,12 @@
       "value": "Go to session"
     }
   ],
+  "terminal.editRefused": [
+    {
+      "type": 0,
+      "value": "Edit not sent — only text at the cursor can change"
+    }
+  ],
   "terminal.hint": [
     {
       "type": 1,

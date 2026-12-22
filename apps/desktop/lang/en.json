@@ -2313,6 +2313,10 @@
     "defaultMessage": "Go to session",
     "description": "Dialog name."
   },
+  "terminal.editRefused": {
+    "defaultMessage": "Edit not sent — only text at the cursor can change",
+    "description": "Shown when dictation, an input method or an on-screen keyboard changed terminal text away from the cursor; nothing was sent."
+  },
   "terminal.hint": {
     "defaultMessage": "{keys}: accessibility help.",
     "description": "Hint read after the terminal name; keys is the shortcut in force, such as Option F1 on macOS and Alt F1 on Windows."

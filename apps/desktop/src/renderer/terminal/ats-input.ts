@@ -1,5 +1,7 @@
 import type { Terminal } from '@xterm/xterm';
 import { encodeKey, type KeyAction, type KeyInput, letterOf } from './key-encoder';
+import type { LineEdits, SurfaceEdit } from './line-edits';
+import { editBytes } from './line-edits';
 
 /** What the input layer reports. */
 export interface InputSink {
@@ -11,6 +13,8 @@ export interface InputSink {
     composed(): void;
     /** The user pasted or dropped text. */
     paste(text: string): void;
+    /** An input method changed text the cursor is not at, which cannot be sent (A11Y-09.6). */
+    refuseEdit(): void;
 }
 
 /** Input state the user toggles (A11Y-04.6, A11Y-05.3, A11Y-05.4). */
@@ -27,6 +31,8 @@ export interface InputTarget {
     readonly terminal: Terminal;
     readonly modes: InputModes;
     readonly isMac: boolean;
+    /** What an edit of the element means for the process. */
+    readonly edits: LineEdits;
     /** The kitty keyboard protocol flags the program asked for. */
     readonly keyboardFlags: () => number;
 }
@@ -44,10 +50,21 @@ const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', '
 
 /**
  * Turns the ATS's keyboard, text-input, composition and paste events into bytes for the process. Every edit is
- * cancelled, so the DOM only ever holds the terminal's text (D-22); IME text is sent once, on `compositionend`.
+ * cancelled, so the DOM only ever holds the terminal's text (D-22); IME text is sent once, on `compositionend`. A
+ * correction or a deletion of text already sent goes as the matching edit, or is refused (A11Y-09.6).
  */
 export function attachInput(target: InputTarget, sink: InputSink): () => void {
-    const { element, terminal, modes, isMac, keyboardFlags } = target;
+    const { element, terminal, modes, isMac, keyboardFlags, edits } = target;
+    const make = (change: SurfaceEdit, plain: string | undefined): void => {
+        if (change.kind === 'elsewhere') {
+            sink.refuseEdit();
+            return;
+        }
+        const bytes = change.kind === 'edit' ? editBytes(change.edit) : plain;
+        if (bytes !== undefined && bytes !== '') {
+            sink.send(bytes);
+        }
+    };
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.isComposing || MODIFIER_KEYS.has(event.key)) {
             return;
@@ -75,22 +92,21 @@ export function attachInput(target: InputTarget, sink: InputSink): () => void {
             return;
         }
         const text = textOf(event);
-        if (text !== undefined && text !== '') {
-            sink.send(text);
-        }
+        make(changeOf(event.inputType, text ?? '', edits), text);
     };
+    const onCompositionStart = (): void => edits.startComposition();
     const onCompositionEnd = (event: CompositionEvent): void => {
-        if (event.data !== '') {
-            sink.send(event.data);
-        }
+        make(edits.endComposition(event.data), event.data);
         sink.composed();
     };
     element.addEventListener('keydown', onKeyDown);
     element.addEventListener('beforeinput', onBeforeInput);
+    element.addEventListener('compositionstart', onCompositionStart);
     element.addEventListener('compositionend', onCompositionEnd);
     return () => {
         element.removeEventListener('keydown', onKeyDown);
         element.removeEventListener('beforeinput', onBeforeInput);
+        element.removeEventListener('compositionstart', onCompositionStart);
         element.removeEventListener('compositionend', onCompositionEnd);
     };
 }
@@ -149,6 +165,15 @@ function keyInputOf(event: KeyboardEvent): KeyInput {
         metaKey: event.metaKey,
         altGraph: event.getModifierState('AltGraph'),
     };
+}
+
+/** What an edit of the surface does to the line; one the event names a key for is plain, whatever is selected. */
+function changeOf(inputType: string, text: string, edits: LineEdits): SurfaceEdit {
+    if (inputType === 'deleteContentBackward') {
+        return edits.deletion();
+    }
+    const inserts = inputType.startsWith('insert') && BEFORE_INPUT_BYTES[inputType] === undefined;
+    return inserts ? edits.insertion(text) : { kind: 'plain' };
 }
 
 function textOf(event: InputEvent): string | undefined {

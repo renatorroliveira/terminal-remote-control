@@ -57,6 +57,7 @@ function mount(overrides: Partial<TerminalViewOptions> = {}): Harness {
         inputReconnecting: 'Reconnecting — input not sent',
         inputNotReady: 'Session still opening — input not sent',
         inputElsewhere: 'Opened on another client — input not sent',
+        editRefused: 'Edit not sent — only text at the cursor can change',
         sizeSetElsewhere: 'Size set by another client.',
     });
     views.push(view);
@@ -382,6 +383,65 @@ describe('TerminalView: input (A11Y-09, D-22)', () => {
         beforeInput(view.surface, 'insertCompositionText', 'に');
         view.surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '日本' }));
         expect(inputs).toEqual(['日本']);
+    });
+
+    it('sends a correction as the matching deletes and text, and a deletion as deletes (A11Y-09.6)', async () => {
+        const { view, inputs } = mount();
+        view.surface.focus();
+        await written(view, '$ say helo');
+        const row = view.surface.children[0]?.firstChild as Text;
+        getSelection()?.setBaseAndExtent(row, 6, row, 10);
+        beforeInput(view.surface, 'insertText', 'hello');
+        expect(inputs).toEqual(['\u007f\u007f\u007f\u007fhello']);
+        getSelection()?.setBaseAndExtent(row, 2, row, 10);
+        beforeInput(view.surface, 'deleteContentBackward', null);
+        expect(inputs.at(-1)).toBe('\u007f'.repeat(8));
+    });
+
+    it('counts what a line editor deletes at once: an accented letter, an emoji, and text wrapped onto the next row', async () => {
+        const { view, inputs } = mount();
+        view.surface.focus();
+        await view.ready;
+        const { cols } = view.terminal;
+        await written(view, `e\u0301\u{1f600}${'w'.repeat(cols)}`);
+        const [first, second] = [...view.surface.children].map((row) => row.firstChild as Text);
+        getSelection()?.setBaseAndExtent(first as Text, 0, second as Text, second?.length ?? 0);
+        beforeInput(view.surface, 'deleteContentBackward', null);
+        expect(inputs).toEqual(['\u007f'.repeat(2 + cols)]);
+    });
+
+    it('refuses an edit away from the cursor, says so, and shows it until the next input (A11Y-09.6)', async () => {
+        const notices: unknown[] = [];
+        const { view, inputs, host } = mount({ onNotice: (notice) => notices.push(notice) });
+        view.surface.focus();
+        await written(view, 'output\r\n$ command');
+        const output = view.surface.children[0]?.firstChild as Text;
+        getSelection()?.setBaseAndExtent(output, 0, output, 6);
+        beforeInput(view.surface, 'insertText', 'OUTPUT');
+        beforeInput(view.surface, 'deleteContentBackward', null);
+        expect(inputs).toEqual([]);
+        expect(notices).toEqual(Array(2).fill({ kind: 'input-refused', reason: 'edit' }));
+        expect(host.textContent).toContain('Edit not sent');
+        getSelection()?.collapse(view.surface.children[1]?.firstChild as Text, 9);
+        beforeInput(view.surface, 'insertText', 's');
+        expect(inputs).toEqual(['s']);
+        expect([...host.querySelectorAll<HTMLElement>('[class*="refused" i]')].every((note) => note.hidden)).toBe(true);
+    });
+
+    it('leaves the rows alone while an input method composes, whatever is output meanwhile (A11Y-09.4)', async () => {
+        const { view, inputs } = mount();
+        view.surface.focus();
+        await written(view, '$ ');
+        view.surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+        const row = view.surface.children[0]?.firstChild as Text;
+        row.appendData('にほ');
+        await written(view, '\r\n[1]+ Done');
+        expect(view.surface.children[0]?.textContent).toBe('$ にほ');
+        row.replaceData(2, 2, '日本');
+        view.surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '日本' }));
+        await frames();
+        expect(inputs).toEqual(['日本']);
+        expect(view.surface.children[1]?.textContent).toBe('[1]+ Done');
     });
 
     it('clears the selection and returns the caret to the cursor when the user types', async () => {

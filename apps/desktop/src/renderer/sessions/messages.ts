@@ -186,6 +186,12 @@ export const terminalMessages = defineMessages({
         description:
             'Shown when the user types into a session another computer opened, which serves one client at a time; nothing was sent.',
     },
+    editRefused: {
+        id: 'terminal.editRefused',
+        defaultMessage: 'Edit not sent — only text at the cursor can change',
+        description:
+            'Shown when dictation, an input method or an on-screen keyboard changed terminal text away from the cursor; nothing was sent.',
+    },
 });
 
 /** A host or session row's accessible name. */

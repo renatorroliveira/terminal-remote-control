@@ -307,6 +307,44 @@ test.describe('a live terminal on a Linux host: review mode and find (A11Y-03, U
     });
 });
 
+test.describe('a live terminal on a Linux host: input methods (A11Y-09.4, A11Y-09.6)', () => {
+    const install = liveHost();
+
+    test('sends a composition once, and one that replaces a word as the matching edit', async () => {
+        const { app, window } = await launchWithTestHosts(install.root);
+        const terminal = await openTerminal(window, E2E_HOST);
+        await terminal.focus();
+        await expect.poll(() => screenText(terminal), { timeout: 30_000 }).toMatch(/[$#%] *$/m);
+        const devTools = await window.context().newCDPSession(window);
+        const compose = async (stages: readonly string[], replaced?: readonly [number, number]): Promise<void> => {
+            for (const [index, text] of stages.entries()) {
+                const range =
+                    index === 0 && replaced !== undefined
+                        ? { replacementStart: replaced[0], replacementEnd: replaced[1] }
+                        : {};
+                const caret = { selectionStart: text.length, selectionEnd: text.length };
+                await devTools.send('Input.imeSetComposition', { text, ...caret, ...range });
+            }
+            await devTools.send('Input.insertText', { text: stages.at(-1) ?? '' });
+        };
+        await window.keyboard.type('clear; echo ');
+        await compose(['に', 'にほ', '日本']);
+        await expect.poll(() => screenText(terminal)).toMatch(/echo 日本$/m);
+        const end = await terminal.evaluate(() => {
+            const caret = getSelection();
+            const before = document.createRange();
+            before.setStart(document.querySelector('[role="textbox"][aria-multiline="true"]') as Element, 0);
+            before.setEnd(caret?.focusNode as Node, caret?.focusOffset ?? 0);
+            return before.toString().length;
+        });
+        await compose(['と', '東京'], [end - 2, end]);
+        await expect.poll(() => screenText(terminal)).toMatch(/echo 東京$/m);
+        await window.keyboard.press('Enter');
+        await expect.poll(() => rowTexts(terminal), { timeout: 15_000 }).toContain('東京');
+        await app.close();
+    });
+});
+
 test.describe('a live terminal on a Linux host: connection loss (US-1.14, US-2.2)', () => {
     const install = liveHost();
 

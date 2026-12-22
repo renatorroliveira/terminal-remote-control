@@ -17,5 +17,8 @@ export type TerminalNotice =
     /** A command shell integration marked finished, with its exit code when the shell gave one (US-5.2.2). */
     | { readonly kind: 'command-finished'; readonly exitCode: number | undefined };
 
-/** Why typing was not sent: the host is disconnected or reconnecting, or the session is still opening. */
-export type InputRefusal = 'disconnected' | 'reconnecting' | 'opening' | 'elsewhere';
+/**
+ * Why typing was not sent: the host is disconnected or reconnecting, the session is still opening or open on another
+ * client, or an input method changed text the cursor is not at (A11Y-09.6).
+ */
+export type InputRefusal = 'disconnected' | 'reconnecting' | 'opening' | 'elsewhere' | 'edit';

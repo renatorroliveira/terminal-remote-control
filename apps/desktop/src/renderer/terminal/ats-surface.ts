@@ -1,5 +1,6 @@
 import type { Terminal } from '@xterm/xterm';
 import type { BufferCell } from './buffer-lines';
+import { LineEdits } from './line-edits';
 import { SelectionAutoScroll } from './selection-autoscroll';
 import { type CellLine, columnToOffset, minimalEdit, offsetToColumn, rowsToRender } from './text-geometry';
 import type { UpdateScheduler } from './update-scheduler';
@@ -44,6 +45,8 @@ export class AtsSurface {
     #cell: CellSize = { width: 0, height: 0 };
     #ownSelection: string | undefined;
     #pointerSelecting = false;
+    /** What input methods do to the rows. */
+    readonly edits: LineEdits;
 
     /** Binds the surface element to a terminal. */
     constructor(terminal: Terminal, element: HTMLElement, options: AtsSurfaceOptions) {
@@ -51,6 +54,15 @@ export class AtsSurface {
         this.#element = element;
         this.#cursorRowInline = options.cursorRowInline;
         this.#onSelected = options.onSelected;
+        this.edits = new LineEdits({
+            terminal,
+            element: (row) => this.#rows.get(row),
+            point: (node, offset) => {
+                const [text, inText] = inRowText(node, offset);
+                const row = rowOf(text);
+                return row === undefined ? undefined : { row, offset: inText };
+            },
+        });
     }
 
     /**
@@ -121,8 +133,14 @@ export class AtsSurface {
         return inside ? { row: this.#terminal.buffer.active.viewportY + line, column } : undefined;
     }
 
-    /** Brings the rows, the selection and the caret up to date with the terminal. */
+    /**
+     * Brings the rows, the selection and the caret up to date with the terminal; not while an input method composes in
+     * them, which a change to their text would end (A11Y-09.4).
+     */
     update(): void {
+        if (this.edits.composing) {
+            return;
+        }
         const buffer = this.#terminal.buffer.active;
         const cursorRow = buffer.baseY + buffer.cursorY;
         const wanted = rowsToRender({
@@ -144,6 +162,7 @@ export class AtsSurface {
             }
             previous = node;
         }
+        this.edits.synced();
         this.syncSelection();
     }
 
@@ -183,6 +202,7 @@ export class AtsSurface {
         for (const node of this.#rows.values()) {
             node.replaceChildren(...emptyRow(isInline(node)));
         }
+        this.edits.synced();
     }
 
     #scrollSelection(lines: number, clientX: number): void {

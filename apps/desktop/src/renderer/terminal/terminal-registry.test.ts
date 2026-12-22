@@ -185,6 +185,7 @@ function setup(extra: Partial<TerminalRegistryOptions> = {}) {
             inputReconnecting: 'Reconnecting — input not sent',
             inputNotReady: 'Session still opening — input not sent',
             inputElsewhere: 'Opened on another client — input not sent',
+            editRefused: 'Edit not sent — only text at the cursor can change',
             sizeSetElsewhere: 'Size set by another client.',
         }),
         speech,
