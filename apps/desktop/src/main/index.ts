@@ -39,6 +39,8 @@ import { Pacer } from './pacer';
 import { letPointerReachPage } from './pointer-hit-test';
 import { makeFoldersPrivate } from './private-folders';
 import { QuitGuard } from './quit-guard';
+import { refuseToRun } from './refusal-window';
+import { lacksSandbox } from './sandbox-guard';
 import { ScreenReaderSetting, screenReaderFlag } from './screen-reader-mode';
 import { CONTENT_SECURITY_POLICY, GUIDE_CONTENT_SECURITY_POLICY, secureWebPreferences } from './security';
 import { SessionCacheFile } from './session-cache';
@@ -85,7 +87,11 @@ protocol.registerSchemesAsPrivileged([
     { scheme: APP_IDENTITY.appScheme, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
-if (app.requestSingleInstanceLock()) {
+if (lacksSandbox(app.commandLine, { platform: process.platform, packaged: app.isPackaged })) {
+    void app.whenReady().then(() => {
+        refuseToRun(appIconPath(resources), accessibilityBusJoined);
+    });
+} else if (app.requestSingleInstanceLock()) {
     app.on('second-instance', focusMainWindow);
     void app.whenReady().then(start);
     app.on('window-all-closed', () => app.quit());

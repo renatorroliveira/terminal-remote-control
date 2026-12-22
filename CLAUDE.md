@@ -82,7 +82,9 @@ the Rust crates (`crates/*`) and tooling (`tools/*`).
 - Icons: `pnpm icons:mac` (macOS, for `iconutil`) renders `apps/desktop/resources/icons` from
   `tools/icons`. Packaging: `pnpm dist` builds for the OS it runs on, in
   `apps/desktop/dist`: ad-hoc signed arm64 and x64 dmg and zip on macOS, an
-  unsigned per-user NSIS installer and zip on Windows (`--x64` or `--arm64`).
+  unsigned per-user NSIS installer and zip on Windows, and an AppImage, a deb and
+  an rpm (which needs `rpmbuild`) on Linux (`--x64` or `--arm64`). `pnpm verify:artifact` checks each; the ebuild is in
+  `packaging/gentoo`.
 - Releases run entirely in GitHub Actions (`.github/workflows/release.yml`,
   P-21, D-42): `pnpm release <major|minor|patch> [--dry-run]` starts it with
   `gh` and watches it; it commits the version as `github-actions[bot]`, builds,

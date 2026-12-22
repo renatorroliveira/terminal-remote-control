@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>6683239+renatorroliveira@users.noreply.github.com</email>
+		<name>Renato Oliveira</name>
+	</maintainer>
+	<upstream>
+		<remote-id type="github">renatorroliveira/terminal-remote-control</remote-id>
+		<bugs-to>https://github.com/renatorroliveira/terminal-remote-control/issues</bugs-to>
+	</upstream>
+</pkgmetadata>

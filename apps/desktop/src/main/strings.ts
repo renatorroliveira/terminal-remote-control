@@ -1,5 +1,10 @@
 /** The main process's UI strings, in one place for localization (NFR-13). P0 ships English. */
 export const MAIN_STRINGS = {
+    sandboxTitle: 'Terminal Remote Control cannot run safely here',
+    sandboxText:
+        'This system does not let the app keep its windows in a sandbox, which protects you from harmful terminal output. Install the deb or rpm package instead of the AppImage: it asks the system for this permission. If you already did, unprivileged user namespaces are turned off, and an administrator can turn them on.',
+    sandboxPackages: 'Download the packages',
+    sandboxQuit: 'Quit',
     editMenu: 'Edit',
     lookUp: 'Look Up',
     speech: 'Speech',

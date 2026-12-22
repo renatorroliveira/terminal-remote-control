@@ -22,7 +22,7 @@
         "test": "vitest run --project node-unit --project browser",
         "test:integration": "pnpm build:daemon && pnpm test:daemon && vitest run --project node-integration",
         "build:daemon": "node tools/build-daemon/build-daemon.ts",
-        "verify:artifact": "node tools/verify-artifact/verify-artifact.ts",
+        "verify:artifact": "node tools/private-desktop/private-desktop.ts node tools/verify-artifact/verify-artifact.ts",
         "test:daemon": "node tools/test-hosts/rust-tests.ts",
         "test:e2e": "pnpm --filter @trc/desktop test:e2e",
         "test:nfr": "pnpm --filter @trc/desktop build:test && node tools/test-nfr/test-nfr.ts",
