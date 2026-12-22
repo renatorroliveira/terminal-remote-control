@@ -179,6 +179,7 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         expectOnCell(middle, await cellInPage(launched, 1, prompt));
         await launched.window.keyboard.press('ArrowRight');
         await launched.window.keyboard.press('Backspace');
+        await expect.poll(() => rowLength(launched, 1)).toBe(prompt);
     });
 
     it('reads the line under the pointer, as Orca’s mouse review does (A11Y-06.5, A11Y-13.2)', async () => {
@@ -208,6 +209,21 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
             await maximize(launched, true);
         },
     );
+
+    it('reads the line under the pointer while a program takes the mouse (A11Y-06.5, A11Y-13.2)', async () => {
+        const { keyboard } = launched.window;
+        await keyboard.type(
+            String.raw`clear; echo hi; printf '\033[?1000h'; read -r; printf '\033[?1000l'; clear; echo hi`,
+        );
+        await keyboard.press('Enter');
+        const terminal = launched.window.locator('[role="textbox"][aria-multiline="true"]').first();
+        await expect.poll(() => terminal.getAttribute('data-mouse')).toBe('on');
+        const report = await under(launched, await cellInPage(launched, 0, 0));
+        expect(report.line?.trim(), JSON.stringify(report)).toBe('hi');
+        await keyboard.press('Enter');
+        await expect.poll(() => terminal.getAttribute('data-mouse')).toBe('off');
+        await expect.poll(() => rowLength(launched, 1)).toBeGreaterThan(0);
+    });
 
     it('finds the session and the Menu button under the pointer (A11Y-06.5)', async () => {
         const row = launched.window.locator('[role="treeitem"][data-session-key]').first();
@@ -259,8 +275,8 @@ async function checkReviewMode(launched: TestHostApp, focused: () => Promise<Foc
     await window.keyboard.press(shortcutKeys('review.toggle'));
     const review = window.getByRole('textbox', { name: /^Review / });
     await expect.poll(() => review.evaluate((field) => field === document.activeElement)).toBe(true);
+    await expect.poll(async () => (await focused()).name).toMatch(/^Review /);
     const report = await focused();
-    expect(report.name, JSON.stringify(report)).toMatch(/^Review /);
     expect(report.readOnly).toBe(true);
     expect(report.text?.value.split('\n')[0]).toBe('hi');
     const caret = await caretAfter(launched, () => window.keyboard.press('Control+Home'));

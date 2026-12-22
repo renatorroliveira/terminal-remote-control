@@ -55,7 +55,7 @@
     }
 
     .surface[data-mouse='on'] {
-        pointer-events: none;
+        cursor: default;
     }
 
     .surface :global(.ats-row) {

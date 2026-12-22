@@ -315,8 +315,8 @@ export class AtsSurface {
         }
         this.#ownSelection = undefined;
         if (selection.isCollapsed) {
-            // While a program takes the mouse the pointer never reaches the surface: focus alone collapsed the selection,
-            // as the press that starts a Shift+drag in xterm does, whose selection must stay.
+            // While a program takes the mouse the pointer never selects here: focus alone collapsed the selection, as the
+            // press that starts a Shift+drag in xterm does, whose selection must stay.
             if (this.#terminal.modes.mouseTrackingMode === 'none') {
                 this.#terminal.clearSelection();
             }

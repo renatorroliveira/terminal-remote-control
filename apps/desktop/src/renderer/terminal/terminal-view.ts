@@ -17,6 +17,7 @@ import { type FindMatch, type FindOptions, type FindResult, findMatches } from '
 import { type TerminalLink, TerminalLinks } from './hyperlinks';
 import { KittyKeyboard } from './kitty-keyboard';
 import type { PathStyle } from './link-detector';
+import { relayMouse } from './mouse-relay';
 import type { InputRefusal, TerminalNotice } from './notices';
 import { OutputAnnouncer, type OutputSpeech } from './output-announcer';
 import { encodePaste, pastedLines } from './paste';
@@ -612,7 +613,14 @@ export class TerminalView {
                 disposable.dispose();
             }
         });
-        this.#cleanups.push(this.#ats.listen(this.#scheduler));
+        this.#cleanups.push(
+            relayMouse({
+                surface: this.surface,
+                active: () => this.terminal.modes.mouseTrackingMode !== 'none',
+                target: () => this.terminal.element?.querySelector<HTMLElement>('.xterm-screen') ?? null,
+            }),
+            this.#ats.listen(this.#scheduler),
+        );
         this.#cleanups.push(
             attachInput(
                 {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { THEMES } from '../ui/themes';
 import { SELECTION_CAP } from './ats-surface';
@@ -542,13 +542,45 @@ describe('TerminalView: focus and pointer (A11Y-05, A11Y-06)', () => {
         expect(hits).toEqual(['surface', 'surface', 'surface']);
     });
 
-    it('lets the pointer reach the program while it tracks the mouse', async () => {
-        const { view } = mount();
-        expect(getComputedStyle(view.surface).pointerEvents).toBe('auto');
-        await written(view, '\u001b[?1000h');
-        expect(getComputedStyle(view.surface).pointerEvents).toBe('none');
+    it('gives the mouse to a program that asked for it, and stays what lies under the pointer (A11Y-06.5, A11Y-13.2)', async () => {
+        const { view, inputs } = mount();
+        await view.ready;
+        await written(view, 'text under the pointer');
+        const screen = view.terminal.element?.querySelector('.xterm-screen')?.getBoundingClientRect() as DOMRect;
+        const at = { clientX: screen.x + 12, clientY: screen.y + 8, bubbles: true, cancelable: true };
+        const under = (): Element | null =>
+            document.elementFromPoint(at.clientX, at.clientY)?.closest('.ats-row') ?? null;
+        const press = (init: MouseEventInit = {}): boolean => {
+            const target = under() as Element;
+            const allowed = target.dispatchEvent(new MouseEvent('mousedown', { ...at, ...init }));
+            target.dispatchEvent(new MouseEvent('mouseup', { ...at, ...init }));
+            return allowed;
+        };
+        expect(press()).toBe(true);
+        expect(inputs).toEqual([]);
+        await written(view, '\u001b[?1000h\u001b[?1006h');
+        expect(under()?.textContent).toBe('text under the pointer');
+        expect(press()).toBe(false);
+        expect(inputs).toEqual(['\u001b[<0;2;1M', '\u001b[<0;2;1m']);
+        under()?.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: 100 }));
+        expect(inputs.at(-1)?.startsWith('\u001b[<65;2;1M')).toBe(true);
         await written(view, '\u001b[?1000l');
-        expect(getComputedStyle(view.surface).pointerEvents).toBe('auto');
+        expect(press()).toBe(true);
+        expect(inputs).toHaveLength(3);
+    });
+
+    it('leaves a secondary click to the program, and opens the context menu with Shift or the keyboard', async () => {
+        const onContextMenu = vi.fn();
+        const { view } = mount({ onContextMenu });
+        await view.ready;
+        await written(view, '\u001b[?1000h');
+        const ask = (init: MouseEventInit): boolean =>
+            view.surface.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...init }));
+        expect(ask({ button: 2 })).toBe(false);
+        expect(onContextMenu).not.toHaveBeenCalled();
+        ask({ button: 2, shiftKey: true });
+        ask({ button: 0 });
+        expect(onContextMenu).toHaveBeenCalledTimes(2);
     });
 
     it('reports focus changes when the program asks for them', async () => {
