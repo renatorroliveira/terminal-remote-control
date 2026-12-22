@@ -119,14 +119,14 @@ fn in_folder(path: &Path, folder: &Path) -> bool {
     path.starts_with(folder)
 }
 
-/// Asks the core's service manager to stop it: its systemd unit, OpenRC service or LaunchAgent on Unix, the core itself over its
+/// Asks the core's service manager to stop it: its systemd units, OpenRC service or LaunchAgent on Unix, the core itself over its
 /// pipe on Windows, where nothing else can ask a process with no console or window.
 #[cfg(unix)]
 fn ask_to_stop(layout: &InstallLayout, _run: &RunDir) {
-    match crate::registration::find(&layout.root).filter(crate::registration::Registration::is_registered) {
-        Some(service) => service.stop(),
-        None => crate::service::stop_unit(&layout.root),
+    if let Some(service) = crate::registration::find(&layout.root).filter(|service| service.is_registered()) {
+        service.stop();
     }
+    crate::service::stop_unit(&layout.root);
     crate::launchd::stop_agent(&layout.root);
 }
 

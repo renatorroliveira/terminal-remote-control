@@ -284,9 +284,7 @@ remove_service_file() {
 }
 
 # Removes the systemd unit a Linux desktop registered for the core (P-128).
-# systemd names the unit's file, which another XDG_CONFIG_HOME may hold, or the
-# transient one an ssh bridge ran the core in; the registered one then waits in
-# the user's own folder.
+# systemd names the unit's file, which another XDG_CONFIG_HOME may hold.
 remove_unit() {
     unit=$(systemctl --user show "$1" --property=FragmentPath --value 2>/dev/null)
     systemctl --user stop "$1" >/dev/null 2>&1
@@ -309,17 +307,18 @@ remove_openrc_service() {
     remove_service_file "$config/rc/init.d/$1"
 }
 
-# Stops the core's systemd unit, or boots out its LaunchAgent and deletes the
+# Stops the core's systemd units or OpenRC service, or boots out its LaunchAgent and deletes the
 # agent's plist; $1 is the install root's short hash. The bootout is tried
 # again, a second apart, while launchd still lists the agent, for up to 5
 # seconds, as a core still loaded would start again once the next step
 # signals it.
 stop_service() {
     if command -v systemctl >/dev/null 2>&1; then
-        remove_unit "trcd-$1.service"
+        systemctl --user stop "trcd-$1.service" >/dev/null 2>&1
+        remove_unit "trcd-login-$1.service"
     fi
     if command -v rc-service >/dev/null 2>&1; then
-        remove_openrc_service "trcd-$1"
+        remove_openrc_service "trcd-login-$1"
     fi
     if command -v launchctl >/dev/null 2>&1; then
         launchctl bootout "gui/$uid/dev.trc.trcd-$1" >/dev/null 2>&1

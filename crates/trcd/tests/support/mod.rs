@@ -154,7 +154,7 @@ impl Drop for Installed {
                 .status();
         }
         if let Some(name) = self.base.file_name() {
-            let pattern = format!("{}/r/versions/test/trcd", name.to_string_lossy());
+            let pattern = format!("{}/r/versions/", name.to_string_lossy());
             let _ = Command::new("pkill").args(["-KILL", "-f", &pattern]).status();
         }
         let _ = std::fs::remove_dir_all(&self.base);

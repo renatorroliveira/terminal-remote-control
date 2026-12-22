@@ -88,7 +88,11 @@ const THIS_COMPUTER = {
 
 /** A connection whose daemon `manager` runs. */
 function runBy(manager: 'launchd' | 'systemd' | 'openrc' | 'windowsRun' | 'detached') {
-    return { ...CONNECTED, daemon: { ...CONNECTED.daemon, service: { manager, sessionsEndAtLogout: false } } };
+    const login = manager === 'systemd' || manager === 'openrc' ? { startsAtLogin: true } : {};
+    return {
+        ...CONNECTED,
+        daemon: { ...CONNECTED.daemon, service: { manager, sessionsEndAtLogout: false, ...login } },
+    };
 }
 
 const NO_CHORD = { ctrl: false, option: false, shift: false, cmd: false, key: '' } as const;
@@ -858,6 +862,21 @@ describe('Shell on Linux: how This computer’s daemon runs (US-7.2.1)', () => {
         client.push('local', { ...CONNECTED, daemon: { ...CONNECTED.daemon, service } });
         expect(spoken).toEqual(['This computer connected.']);
     });
+
+    it.each([
+        [true, 'turned on', false],
+        [false, 'turned off by the user', false],
+        [undefined, 'not registered', true],
+    ] as const)(
+        'trusts the daemon on the next login, whatever runs it now: %s, %s (US-7.2.1)',
+        async (starts, _, told) => {
+            const { client, spoken } = await setup(false, {}, { local: true, platform: 'linux' });
+            const login = starts === undefined ? {} : { startsAtLogin: starts };
+            const service = { manager: 'systemd', sessionsEndAtLogout: false, ...login } as const;
+            client.push('local', { ...CONNECTED, daemon: { ...CONNECTED.daemon, service } });
+            expect(spoken.some((text) => text.startsWith('TRC could not register This computer’s daemon'))).toBe(told);
+        },
+    );
 
     it('says that logging out ends programs where it does (US-7.2.3)', async () => {
         const { client, spoken } = await setup(false, {}, { local: true, platform: 'linux' });

@@ -13,8 +13,6 @@ use std::time::{Duration, Instant};
 use rustix::fs::Mode;
 use sha2::{Digest, Sha256};
 
-use crate::command::Supervisor;
-
 /// How long one probe of the host's systemd or logind may take.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -27,6 +25,9 @@ pub struct HostFacts {
     pub linger: bool,
     /// logind ends the user's processes when their login session ends (`KillUserProcesses=yes`, for this user).
     pub kill_user_processes: bool,
+    /// This process is part of the user's systemd instance, as its units and all that a desktop starts are; what an ssh
+    /// login starts is not.
+    pub in_user_manager: bool,
 }
 
 /// How the core runs.
@@ -48,18 +49,11 @@ impl HostFacts {
         }
     }
 
-    /// Whether the host ends sessions once the last connection closes (US-2.4.4).
+    /// Whether the host ends the sessions of a core like this process with the user's last login: once the last
+    /// connection closes (US-2.4.4), or as they log out of a desktop (US-7.2.3). logind may end every process of theirs,
+    /// and systemd stops their instance, with all that runs in it; lingering keeps both.
     pub fn sessions_end_at_logout(&self) -> bool {
-        self.kill_user_processes && !self.linger
-    }
-}
-
-/// Whether logging out of a Linux desktop ends its sessions, where `supervisor` runs their core (US-7.2.3). systemd
-/// stops the user's manager, and with it every unit and scope, unless lingering is on; elsewhere logind decides.
-pub fn desktop_logout_ends_sessions(facts: &HostFacts, supervisor: Supervisor) -> bool {
-    match supervisor {
-        Supervisor::Systemd => !facts.linger,
-        _ => facts.sessions_end_at_logout(),
+        !self.linger && (self.kill_user_processes || self.in_user_manager)
     }
 }
 
@@ -78,7 +72,13 @@ pub fn read_host_facts(user: &str, uid: u32) -> HostFacts {
         user_manager,
         linger,
         kill_user_processes: kills_user_processes(user),
+        in_user_manager: std::fs::read_to_string("/proc/self/cgroup").is_ok_and(|groups| in_user_manager(&groups, uid)),
     }
+}
+
+/// Whether `/proc/self/cgroup` names a group of the user's systemd instance.
+fn in_user_manager(groups: &str, uid: u32) -> bool {
+    groups.contains(&format!("/user@{uid}.service/"))
 }
 
 /// The transient unit's name for an install root, so two install roots never share a core.
@@ -311,6 +311,7 @@ mod tests {
             user_manager,
             linger,
             kill_user_processes,
+            in_user_manager: false,
         }
     }
 
@@ -341,12 +342,38 @@ mod tests {
     }
 
     #[test]
-    fn a_desktop_logout_ends_sessions_under_systemd_unless_lingering_us_7_2_3() {
-        let ends = |facts: HostFacts, supervisor| desktop_logout_ends_sessions(&facts, supervisor);
-        assert!(ends(facts(true, false, false), Supervisor::Systemd));
-        assert!(!ends(facts(true, true, true), Supervisor::Systemd));
-        assert!(!ends(facts(false, false, false), Supervisor::OpenRc));
-        assert!(ends(facts(false, false, true), Supervisor::OpenRc));
+    fn what_runs_in_the_user_s_systemd_instance_ends_with_it_unless_lingering_us_7_2_3() {
+        let ends = |facts: HostFacts| {
+            let inside = HostFacts {
+                in_user_manager: true,
+                ..facts
+            };
+            inside.sessions_end_at_logout()
+        };
+        assert!(ends(facts(true, false, false)));
+        assert!(!ends(facts(true, true, true)));
+        assert!(
+            !facts(true, false, false).sessions_end_at_logout(),
+            "an ssh login's core"
+        );
+    }
+
+    #[test]
+    fn knows_the_user_s_systemd_instance_by_the_control_group() {
+        let slice = "/user.slice/user-1000.slice";
+        for (group, inside) in [
+            ("user@1000.service/app.slice/trcd-ab12cd34.service", true),
+            ("user@1000.service/app.slice/app-gnome-trc.scope", true),
+            ("session-4.scope", false),
+            ("user@1001.service/app.slice/other.service", false),
+        ] {
+            assert_eq!(
+                in_user_manager(&format!("0::{slice}/{group}\n"), 1000),
+                inside,
+                "{group}"
+            );
+        }
+        assert!(!in_user_manager("0::/2\n", 1000), "elogind's");
     }
 
     #[test]

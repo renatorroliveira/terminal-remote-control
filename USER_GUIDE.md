@@ -584,6 +584,10 @@ On your Mac, TRC keeps its settings in the TRC home, `~/.trc`:
 No other user can read these files. Edit `config.json` while the app is closed; a value TRC can't use falls back
 to its default.
 
+Before you go back to a version older than 0.9, set every host's default shell in Settings, under Hosts, to the first
+choice again. Older versions refuse a `hosts.json` that names a default shell, so they start with no hosts and replace
+the file when you add one.
+
 To use another folder, set `TRC_HOME` when you start the app. A leading `~` means your home folder, and a relative
 path lies under it:
 
@@ -851,9 +855,7 @@ releases are alpha builds and aren't signed.
   (`fusermount3`), which most desktops have, and adds nothing to your app menu.
 
 The packages add Terminal Remote Control to the app menu and the command `trc-desktop`. To update, install the newer
-file the same way. Version 0.9 keeps each host's default shell in `hosts.json`, which older versions refuse to read:
-before going back to one, set every default shell to the login shell in Settings, or it starts with no hosts. To remove
-the app, remove the package `trc-desktop` (`app-misc/trc-desktop-bin` on Gentoo) or
+file the same way. To remove the app, remove the package `trc-desktop` (`app-misc/trc-desktop-bin` on Gentoo) or
 delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each
 host's details and in This computer's, removes them first.
 
@@ -866,8 +868,8 @@ desktop's environment, so graphical programs, your SSH agent and the session bus
 - **Setup.** At first launch, and whenever its daemon is missing, TRC installs it in the TRC home, `~/.trc`, and
   registers it with your user's service manager, so it starts when you log in to the desktop and again if it crashes:
   with systemd as
-  `~/.config/systemd/user/trcd-<8 hexadecimal digits>.service`, with OpenRC as
-  `~/.config/rc/init.d/trcd-<8 hexadecimal digits>` in your default runlevel. Nothing asks for root. Without either,
+  `~/.config/systemd/user/trcd-login-<8 hexadecimal digits>.service`, with OpenRC as
+  `~/.config/rc/init.d/trcd-login-<8 hexadecimal digits>` in your default runlevel. Nothing asks for root. Without either,
   or where they refuse it, the daemon runs on its own, and TRC says that nothing starts it at login and what logging out
   does.
 - **What survives.** Sessions keep running when you quit the app, when it crashes, and when the daemon is updated or
@@ -875,7 +877,7 @@ desktop's environment, so graphical programs, your SSH agent and the session bus
   (`loginctl enable-linger`); your sessions come back when you log in and TRC connects, below their saved scrollback,
   each in a new shell, as on any host [after a restart](#after-a-restart). Elsewhere they keep running, unless
   elogind's `KillUserProcesses` is on. This computer's state says which: "programs end when you log out", or "programs
-  keep running when you log out".
+  keep running when you log out"; without a service manager, the notice does.
 
 This computer can't be forgotten, and its install location can't be moved. Remove daemon, in its details, ends its
 sessions, removes its service and deletes what it wrote; Connect installs it again.
@@ -933,7 +935,7 @@ shell integration scripts in the TRC home, as on a host, and its service file in
 Without the app, this removes the daemon and its sessions. With systemd:
 
 ```sh
-for unit in ~/.config/systemd/user/trcd-*.service; do
+for unit in ~/.config/systemd/user/trcd-login-*.service; do
     systemctl --user disable --now "$(basename "$unit")"
     rm "$unit"
 done
@@ -942,7 +944,7 @@ done
 With OpenRC:
 
 ```sh
-for service in ~/.config/rc/init.d/trcd-*; do
+for service in ~/.config/rc/init.d/trcd-login-*; do
     name=$(basename "$service")
     rc-service --user "$name" stop
     rc-update --user delete "$name" default

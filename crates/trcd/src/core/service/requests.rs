@@ -89,9 +89,8 @@ impl Core {
     /// a core that ran before (P-119).
     #[cfg(target_os = "linux")]
     fn service_now(&self) -> ServiceInfo {
-        let registered = crate::registration::starts_at_login(self.context.details.install_root.as_ref());
         ServiceInfo {
-            starts_at_login: registered.then_some(true),
+            starts_at_login: crate::registration::starts_at_login(self.context.details.install_root.as_ref()),
             ..self.context.service
         }
     }

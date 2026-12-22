@@ -121,7 +121,7 @@ describe.skipIf(missing !== undefined)('the daemon on hosts with a service manag
         const alias = 'trc-systemd';
         const host = await connectLive(alias);
         const daemon = `$(ls -d ~/${host.root}/versions/*/trcd | head -n 1)`;
-        const unit = `trcd-$(printf %s ~/${host.root} | sha256sum | cut -c 1-8).service`;
+        const unit = `trcd-login-$(printf %s ~/${host.root} | sha256sum | cut -c 1-8).service`;
         try {
             ssh(alias, `${daemon} bridge --local </dev/null >/dev/null; systemctl --user is-enabled ${unit}`);
             host.connection.close();

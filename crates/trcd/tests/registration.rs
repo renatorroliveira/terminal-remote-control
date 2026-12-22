@@ -20,8 +20,13 @@ shift
 echo "$*" >> "$HOME/told"
 case "$1" in
     show) case "$*" in *Version*) echo 260 ;; *) cat "$HOME/state" 2>/dev/null || echo inactive ;; esac ;;
-    enable) [ ! -e "$HOME/refuse" ] ;;
-    start) setsid "$TRCD" core --systemd --registered >/dev/null 2>&1 & echo active > "$HOME/state" ;;
+    enable)
+        [ ! -e "$HOME/refuse" ] || exit 1
+        [ ! -e "$HOME/die" ] || { kill -KILL "$PPID"; exit 1; }
+        mkdir -p "$HOME/.config/systemd/user/graphical-session.target.wants"
+        ln -sf "../$2" "$HOME/.config/systemd/user/graphical-session.target.wants/$2" ;;
+    disable) rm -f "$HOME/.config/systemd/user/graphical-session.target.wants/$2" ;;
+    start) setsid "$TRCD" core --systemd >/dev/null 2>&1 & echo active > "$HOME/state" ;;
 esac
 "#;
 const LOGINCTL: &str = "#!/bin/sh\ncat \"$HOME/linger\" 2>/dev/null || echo no\n";
@@ -69,7 +74,7 @@ impl Desktop {
 
     fn unit_file(&self) -> PathBuf {
         self.file(&format!(
-            ".config/systemd/user/trcd-{}.service",
+            ".config/systemd/user/trcd-login-{}.service",
             root_hash8(&self.0.root)
         ))
     }
@@ -112,6 +117,31 @@ async fn a_registration_that_fails_is_tried_again_until_the_daemon_starts_at_log
 }
 
 #[tokio::test]
+async fn a_registration_that_was_cut_short_is_taken_up_again_us_7_2_1() {
+    let desktop = Desktop::new();
+    desktop.bridge(&["bridge"]);
+    std::fs::write(desktop.file("die"), "").unwrap();
+    let cut = desktop.0.command(&["bridge", "--local"]).output().unwrap();
+    assert!(
+        !cut.status.success(),
+        "the bridge was to end while systemd turned the unit on"
+    );
+    assert_eq!(greeted(&desktop.0).await.1.starts_at_login, None);
+
+    std::fs::remove_file(desktop.file("die")).unwrap();
+    desktop.bridge(&["bridge", "--local"]);
+    assert_eq!(desktop.told("enable"), 2);
+    assert_eq!(greeted(&desktop.0).await.1.starts_at_login, Some(true));
+
+    desktop.bridge(&["bridge", "--local"]);
+    assert_eq!(
+        desktop.told("enable"),
+        2,
+        "a registered unit is left as the user has it"
+    );
+}
+
+#[tokio::test]
 async fn the_bootstrap_registers_the_daemon_on_this_computer_alone_and_removes_it_us_7_2_1_us_3_3_3() {
     let desktop = Desktop::new();
     // The bootstrap runs a version by its checksum, which only names its folder here.
@@ -136,8 +166,17 @@ async fn an_ssh_bridge_uses_the_registered_unit_only_where_its_sessions_outlive_
     desktop.bridge(&["bridge", "--local"]);
     assert_eq!(desktop.told("start"), 1);
     desktop.end_core();
+    let unit = std::fs::read_to_string(desktop.unit_file()).unwrap();
+    let older = unit.replace("/versions/test/", "/versions/older/");
+    assert_ne!(older, unit);
+    std::fs::write(desktop.unit_file(), older).unwrap();
 
     desktop.bridge(&["bridge"]);
+    assert_eq!(
+        std::fs::read_to_string(desktop.unit_file()).unwrap(),
+        unit,
+        "the next login would start the older core (US-1.4.6)"
+    );
     assert_eq!(
         desktop.told("start"),
         1,

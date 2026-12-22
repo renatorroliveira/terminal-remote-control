@@ -238,8 +238,11 @@ const PEER_BURST_GAP_MS = 3_000;
 /** How long the status bar shows the bell. */
 const BELL_SHOWN_MS = 3_000;
 
-/** What starts This computer's daemon at login by itself. */
-const STARTS_AT_LOGIN: ReadonlySet<ServiceManager> = new Set(['launchd', 'windowsRun', 'systemd', 'openrc']);
+/**
+ * What starts This computer's daemon at login by itself. systemd may run a daemon that it won't start then, as one another
+ * computer started, so there the daemon says it (`startsAtLogin`).
+ */
+const STARTS_AT_LOGIN: ReadonlySet<ServiceManager> = new Set(['launchd', 'windowsRun', 'openrc']);
 /** What to say on each platform when nothing does. */
 const NO_LOGIN_START = {
     mac: { message: hostAnnouncements.noLaunchAgent, level: 'error' },
@@ -1061,7 +1064,8 @@ export class Shell {
             return;
         }
         const service = state.daemon.service;
-        if (service === undefined || service.startsAtLogin === true || STARTS_AT_LOGIN.has(service.manager)) {
+        // `startsAtLogin` is false where the user turned the service off, who needs no telling.
+        if (service === undefined || service.startsAtLogin !== undefined || STARTS_AT_LOGIN.has(service.manager)) {
             this.#withoutAgent.delete(host.id);
             return;
         }

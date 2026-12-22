@@ -15,6 +15,10 @@ use crate::service::{HostFacts, ServiceMode, probe, root_hash8, succeeds, succee
 /// How long the service manager may take to start or stop the core.
 const CHANGE_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The last line of a service file that is not turned on yet, so one a bridge was stopped over is not taken for one the user
+/// turned off.
+const NOT_ON_YET: &str = "# Not turned on yet.\n";
+
 /// A service manager that can start the core at login.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Manager {
@@ -28,19 +32,24 @@ pub enum Manager {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registration {
     manager: Manager,
-    /// `trcd-<hash8>`, as the transient unit and the LaunchAgent are named.
+    /// `trcd-login-<hash8>`. The transient unit D-44 asks for is `trcd-<hash8>`: systemd starts none that has the name of a
+    /// unit file, and turns on no file that has the name of a transient unit.
     name: String,
     file: PathBuf,
+    /// What the manager makes where the service is turned on.
+    link: PathBuf,
 }
 
-/// Whether a service that starts the core of `root` at login is registered, whatever manager runs now; it asks the disk
-/// alone.
-pub fn starts_at_login(root: &Path) -> bool {
-    config_home().is_some_and(|config| {
-        [Manager::Systemd, Manager::OpenRc]
-            .into_iter()
-            .any(|manager| Registration::new(manager, root, &config).is_registered())
-    })
+/// Whether a registered service starts the core of `root` at login, or the user turned it off; `None` where none is
+/// registered. It asks the disk alone, whatever manager runs now.
+pub fn starts_at_login(root: &Path) -> Option<bool> {
+    let config = config_home()?;
+    [Manager::Systemd, Manager::OpenRc]
+        .map(|manager| Registration::new(manager, root, &config))
+        .iter()
+        .filter(|service| service.is_registered())
+        .map(|service| std::fs::symlink_metadata(&service.link).is_ok())
+        .reduce(|one, other| one || other)
 }
 
 /// The service for `root` with the manager that runs for this user, or `None` where neither does.
@@ -76,50 +85,73 @@ fn config_home() -> Option<PathBuf> {
 
 impl Registration {
     fn new(manager: Manager, root: &Path, config: &Path) -> Self {
-        let name = format!("trcd-{}", root_hash8(root));
-        let file = match manager {
-            Manager::Systemd => config.join("systemd/user").join(format!("{name}.service")),
-            Manager::OpenRc => config.join("rc/init.d").join(&name),
+        let name = format!("trcd-login-{}", root_hash8(root));
+        let (file, link) = match manager {
+            Manager::Systemd => {
+                let (units, unit) = (config.join("systemd/user"), format!("{name}.service"));
+                (
+                    units.join(&unit),
+                    units.join("graphical-session.target.wants").join(unit),
+                )
+            }
+            Manager::OpenRc => {
+                let config = config.join("rc");
+                (
+                    config.join("init.d").join(&name),
+                    config.join("runlevels/default").join(&name),
+                )
+            }
         };
-        Self { manager, name, file }
+        Self {
+            manager,
+            name,
+            file,
+            link,
+        }
     }
 
-    /// Whether the service is registered already.
+    /// Whether the service is registered already, turned on or off by the user since.
     pub fn is_registered(&self) -> bool {
-        self.file.is_file()
+        std::fs::read_to_string(&self.file).is_ok_and(|text| !text.ends_with(NOT_ON_YET))
     }
 
     /// Registers the service to run `binary` at login, or points the registered one at it, and starts nothing. A
     /// service the user turned off stays off, as only a new one is turned on; so a new one that cannot be leaves nothing
     /// behind, and the next connection tries again.
     pub fn register(&self, binary: &Path, umask: Mode) -> io::Result<()> {
-        let new = !self.is_registered();
-        let changed = self.write(&self.text(binary, umask)?)?;
-        let unit = self.unit();
-        let read = !changed
-            || self.manager == Manager::OpenRc
-            || succeeds_within("systemctl", &["--user", "daemon-reload"], CHANGE_TIMEOUT);
-        let enabled = !new
-            || match self.manager {
-                Manager::Systemd => succeeds_within("systemctl", &["--user", "enable", &unit], CHANGE_TIMEOUT),
-                Manager::OpenRc => {
-                    succeeds_within("rc-update", &["--user", "add", &self.name, "default"], CHANGE_TIMEOUT)
-                }
+        let text = self.text(binary, umask)?;
+        if self.is_registered() {
+            let changed = self.write(&text)?;
+            return if !changed || self.reload() {
+                Ok(())
+            } else {
+                Err(self.refused("register"))
             };
-        if read && enabled {
+        }
+        self.write(&format!("{text}{NOT_ON_YET}"))?;
+        if self.turn_on() && self.write(&text).is_ok() && self.reload() {
             return Ok(());
         }
-        if new {
-            self.forget();
-        }
+        self.forget();
         Err(self.refused("register"))
     }
 
-    fn forget(&self) {
-        let _ = std::fs::remove_file(&self.file);
-        if self.manager == Manager::Systemd {
-            succeeds("systemctl", &["--user", "daemon-reload"]);
+    fn turn_on(&self) -> bool {
+        match self.manager {
+            Manager::Systemd => succeeds_within("systemctl", &["--user", "enable", &self.unit()], CHANGE_TIMEOUT),
+            Manager::OpenRc => succeeds_within("rc-update", &["--user", "add", &self.name, "default"], CHANGE_TIMEOUT),
         }
+    }
+
+    /// Has systemd read the file again; OpenRC reads it each time.
+    fn reload(&self) -> bool {
+        self.manager == Manager::OpenRc || succeeds_within("systemctl", &["--user", "daemon-reload"], CHANGE_TIMEOUT)
+    }
+
+    fn forget(&self) {
+        let _ = std::fs::remove_file(&self.link);
+        let _ = std::fs::remove_file(&self.file);
+        self.reload();
     }
 
     /// Whether sessions outlive the ssh connection that made them when this service runs their core. OpenRC's leave the
@@ -237,7 +269,7 @@ fn unit_text(binary: &str, umask: Mode) -> String {
     format!(
         "# Written by Terminal Remote Control for the sessions of this computer; Remove daemon deletes it.\n\
          [Unit]\nDescription=Terminal Remote Control daemon\nStartLimitIntervalSec=60\nStartLimitBurst=10\n\n\
-         [Service]\nExecStart={} core --systemd --registered\nWorkingDirectory=/\nUMask={:04o}\n\
+         [Service]\nExecStart={} core --systemd\nWorkingDirectory=/\nUMask={:04o}\n\
          Restart=on-failure\nRestartSec=1\nRestartPreventExitStatus=75 78\nKillMode=process\n\n\
          [Install]\nWantedBy=graphical-session.target\n",
         systemd_quoted(binary),
@@ -297,7 +329,12 @@ mod tests {
     fn names_the_service_after_the_root_where_each_manager_looks() {
         let root = Path::new("/home/me/.trc");
         let config = Path::new("/home/me/.config");
-        let name = format!("trcd-{}", root_hash8(root));
+        let name = format!("trcd-login-{}", root_hash8(root));
+        assert_ne!(
+            format!("{name}.service"),
+            crate::service::unit_name(root),
+            "D-44's unit"
+        );
         assert_eq!(
             Registration::new(Manager::Systemd, root, config).file,
             config.join(format!("systemd/user/{name}.service"))
@@ -312,7 +349,7 @@ mod tests {
     fn the_unit_starts_at_login_restarts_after_a_crash_and_never_ends_holders_us_7_2_1() {
         let text = unit_text(BINARY, UMASK);
         for line in [
-            "ExecStart=\"/home/me/.trc/versions/ab12/trcd\" core --systemd --registered",
+            "ExecStart=\"/home/me/.trc/versions/ab12/trcd\" core --systemd",
             "WantedBy=graphical-session.target",
             "Restart=on-failure",
             "RestartPreventExitStatus=75 78",

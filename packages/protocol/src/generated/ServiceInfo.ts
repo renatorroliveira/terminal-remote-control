@@ -16,6 +16,7 @@ manager: ServiceManager,
 sessionsEndAtLogout: boolean, 
 /**
  * True where a service registered on a Linux desktop starts the daemon at login, though it may not run this one: a
- * daemon that ran before is registered where it is (US-7.2.1). Absent otherwise, and from older daemons.
+ * daemon that ran before is registered where it is (US-7.2.1). False where the user turned that service off. Absent
+ * otherwise, and from older daemons.
  */
 startsAtLogin?: boolean, };

@@ -146,12 +146,16 @@ mod platform {
 
     /// Starts the core as the service a Linux desktop registers for its own sessions (P-119). A bridge that comes over
     /// ssh, for which `always` is false, does so only where the service is registered and keeps its sessions as long as
-    /// a detached core would (P-128, P-147); `None` where neither applies.
+    /// a detached core would (P-128, P-147); `None` where neither applies. A service it leaves alone still gets the newest
+    /// core for the next login, so that login never goes back to an older one (US-1.4.6).
     fn start_registered(binary: &Path, root: &Path, always: bool) -> Option<io::Result<()>> {
         let uid = rustix::process::geteuid().as_raw();
         let facts = || read_host_facts(&current_account().user, uid);
-        let service = registration::find(root)
-            .filter(|service| always || (service.is_registered() && service.suits_ssh(facts)))?;
+        let service = registration::find(root).filter(|service| always || service.is_registered())?;
+        if !always && !service.suits_ssh(facts) {
+            let _ = service.register(binary, current_umask());
+            return None;
+        }
         let started = service.start(binary, current_umask());
         Some(started.or_else(|error| if service.is_running() { Ok(()) } else { Err(error) }))
     }

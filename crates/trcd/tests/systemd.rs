@@ -26,7 +26,7 @@ impl Registered {
     fn new() -> Option<Self> {
         std::env::var_os("TRC_TEST_SYSTEMD")?;
         let installed = Installed::new();
-        let unit = format!("trcd-{}.service", root_hash8(&installed.root));
+        let unit = format!("trcd-login-{}.service", root_hash8(&installed.root));
         Some(Self { installed, unit })
     }
 
@@ -63,6 +63,7 @@ impl Registered {
 
 impl Drop for Registered {
     fn drop(&mut self) {
+        systemctl(&["stop", &trcd::service::unit_name(&self.installed.root)]);
         systemctl(&["disable", "--now", &self.unit]);
         let _ = std::fs::remove_file(self.unit_file());
         systemctl(&["daemon-reload"]);
@@ -121,6 +122,21 @@ async fn registers_the_core_at_login_and_keeps_every_session_through_a_crash_and
 }
 
 #[tokio::test]
+async fn registers_a_core_an_ssh_bridge_started_in_a_transient_unit() {
+    let Some(registered) = Registered::new() else {
+        return;
+    };
+    registered.bridge(&["bridge"]);
+    let core = core_pid(&registered.installed);
+    registered.bridge(&["bridge", "--local"]);
+    assert_eq!(core_pid(&registered.installed), core, "the core went on");
+    assert!(registered.enabled(), "it does not start at login");
+    let service = greeted(&registered.installed).await.1;
+    assert_eq!(service.starts_at_login, Some(true));
+    assert!(!service.sessions_end_at_logout, "neither kind ends with an ssh login");
+}
+
+#[tokio::test]
 async fn an_upgrade_stays_in_the_unit_and_ends_no_session_us_2_5_3() {
     let Some(registered) = Registered::new() else {
         return;
@@ -161,4 +177,5 @@ async fn leaves_a_unit_the_user_turned_off_turned_off() {
             .contains("StartLimitBurst=10")
     );
     assert!(!registered.enabled());
+    assert_eq!(greeted(&registered.installed).await.1.starts_at_login, Some(false));
 }

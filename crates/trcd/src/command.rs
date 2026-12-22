@@ -11,8 +11,6 @@ pub enum Command {
         detach: bool,
         /// The service manager that runs the core, if any.
         supervisor: Supervisor,
-        /// Whether the core is a Linux desktop's own, registered to start at login (P-128).
-        registered: bool,
     },
     /// One session's PTY owner, serving the socket at `socket`.
     Holder {
@@ -113,21 +111,14 @@ impl Command {
     }
 
     fn parse_core(args: &[String]) -> Result<Self, String> {
-        let core = |detach, supervisor, registered| {
-            Ok(Self::Core {
-                detach,
-                supervisor,
-                registered,
-            })
-        };
+        let core = |detach, supervisor| Ok(Self::Core { detach, supervisor });
         let flags: Vec<&str> = args.iter().map(String::as_str).collect();
         match flags.as_slice() {
-            [] => core(false, Supervisor::None, false),
-            ["--detach"] => core(true, Supervisor::None, false),
-            ["--systemd"] => core(false, Supervisor::Systemd, false),
-            ["--systemd", "--registered"] => core(false, Supervisor::Systemd, true),
-            ["--openrc"] => core(false, Supervisor::OpenRc, true),
-            ["--launchd"] => core(false, Supervisor::Launchd, false),
+            [] => core(false, Supervisor::None),
+            ["--detach"] => core(true, Supervisor::None),
+            ["--systemd"] => core(false, Supervisor::Systemd),
+            ["--openrc"] => core(false, Supervisor::OpenRc),
+            ["--launchd"] => core(false, Supervisor::Launchd),
             _ => Err("core takes only --detach, --systemd, --openrc or --launchd".into()),
         }
     }
@@ -150,23 +141,13 @@ mod tests {
 
     #[test]
     fn parses_the_core_and_its_service_manager() {
-        let core = |detach, supervisor, registered| {
-            Ok(Command::Core {
-                detach,
-                supervisor,
-                registered,
-            })
-        };
-        assert_eq!(parse(&["core"]), core(false, Supervisor::None, false));
-        assert_eq!(parse(&["core", "--detach"]), core(true, Supervisor::None, false));
-        assert_eq!(parse(&["core", "--systemd"]), core(false, Supervisor::Systemd, false));
-        assert_eq!(
-            parse(&["core", "--systemd", "--registered"]),
-            core(false, Supervisor::Systemd, true)
-        );
-        assert_eq!(parse(&["core", "--openrc"]), core(false, Supervisor::OpenRc, true));
-        assert_eq!(parse(&["core", "--launchd"]), core(false, Supervisor::Launchd, false));
-        for refused in [&["core", "--now"][..], &["core", "--detach", "--registered"]] {
+        let core = |detach, supervisor| Ok(Command::Core { detach, supervisor });
+        assert_eq!(parse(&["core"]), core(false, Supervisor::None));
+        assert_eq!(parse(&["core", "--detach"]), core(true, Supervisor::None));
+        assert_eq!(parse(&["core", "--systemd"]), core(false, Supervisor::Systemd));
+        assert_eq!(parse(&["core", "--openrc"]), core(false, Supervisor::OpenRc));
+        assert_eq!(parse(&["core", "--launchd"]), core(false, Supervisor::Launchd));
+        for refused in [&["core", "--now"][..], &["core", "--detach", "--systemd"]] {
             assert_eq!(
                 parse(refused),
                 Err("core takes only --detach, --systemd, --openrc or --launchd".to_owned())

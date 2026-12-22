@@ -50,11 +50,13 @@ runs:
           shell: bash
           env:
               GENTOO: gentoo/stage3@sha256:e3b05ba50d622d05db17d8b87bcabcadb65878ed69af08a70004b1b82f0c2ddb # amd64-openrc-20261130
+              PORTAGE: gentoo/portage@sha256:035ce0fe81910303eae523027ad71c4dba39bd73db4d7608193876ad935e65d2 # 20261130
           run: |
               mkdir "$RUNNER_TEMP/gentoo"
               for arch in amd64 arm64; do
                   cp apps/desktop/dist/TRC-*-linux-amd64.deb "$RUNNER_TEMP/gentoo/TRC-0.0.1-linux-$arch.deb"
               done
               node tools/release/gentoo.ts 0.0.1 "$RUNNER_TEMP/gentoo"
-              docker run --rm -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/gentoo:/debs:ro" "$GENTOO" \
+              docker create --name portage-tree "$PORTAGE" /bin/true
+              docker run --rm --volumes-from portage-tree -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/gentoo:/debs:ro" "$GENTOO" \
                   /repo/tools/verify-artifact/ebuild-install.sh /debs

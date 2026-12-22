@@ -1,8 +1,10 @@
 #!/bin/sh
-# Checks the ebuild where Gentoo would install it (P-134): run as root in a stage3 container, with a folder that holds the
-# release's Gentoo repository archive and the debs it names, such as
-#   docker run --rm -v "$PWD:/repo:ro" gentoo/stage3 /repo/tools/verify-artifact/ebuild-install.sh /repo/<the folder>
-# Its dependencies resolve in today's Portage tree, its Manifest matches the debs, and it installs and uninstalls whole,
+# Checks the ebuild where Gentoo would install it (P-134): run as root in a stage3 container with a Portage tree, given a
+# folder that holds the release's Gentoo repository archive and the debs it names, such as
+#   docker create --name tree gentoo/portage
+#   docker run --rm --volumes-from tree -v "$PWD:/repo:ro" gentoo/stage3 \
+#       /repo/tools/verify-artifact/ebuild-install.sh /repo/<the folder>
+# Its dependencies resolve in that tree, its Manifest matches the debs, and it installs and uninstalls whole,
 # with no set-user-ID file. The dependencies themselves, a desktop's worth of packages, are not built.
 set -eu
 folder=$1
@@ -14,7 +16,7 @@ fail() {
     exit 1
 }
 
-emerge-webrsync --quiet >/dev/null 2>&1 || fail 'the Portage tree did not download'
+[ -d /var/db/repos/gentoo/profiles ] || fail 'no Portage tree in /var/db/repos/gentoo'
 tar -xzf "$folder"/TRC-*-gentoo.tar.gz -C /var/db/repos
 mkdir -p /etc/portage/repos.conf /etc/portage/package.accept_keywords /var/cache/distfiles
 printf '[trc]\nlocation = /var/db/repos/trc-gentoo\nauto-sync = no\n' >/etc/portage/repos.conf/trc.conf

@@ -29,7 +29,7 @@ impl Session {
     fn start() -> Option<Self> {
         let installed = Installed::new();
         let session = Self {
-            name: format!("trcd-{}", root_hash8(&installed.root)),
+            name: format!("trcd-login-{}", root_hash8(&installed.root)),
             installed,
         };
         std::fs::DirBuilder::new()
@@ -154,6 +154,7 @@ async fn leaves_a_service_the_user_turned_off_turned_off() {
             .contains("respawn_max=10")
     );
     assert!(!session.starts_at_login());
+    assert_eq!(greeted(&session.installed).await.1.starts_at_login, Some(false));
 }
 
 #[tokio::test]

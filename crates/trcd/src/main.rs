@@ -97,8 +97,7 @@ mod platform {
             Command::Core {
                 detach: false,
                 supervisor,
-                registered,
-            } => match trcd::core::process::run(&layout, supervisor, registered) {
+            } => match trcd::core::process::run(&layout, supervisor) {
                 Ok(Ending::Asked) => ExitCode::SUCCESS,
                 Ok(Ending::Terminated) => ExitCode::from(supervisor.terminated_status()),
                 Err(StartError::AlreadyRunning) => {
@@ -176,8 +175,7 @@ mod platform {
             Command::Core {
                 detach: false,
                 supervisor,
-                registered,
-            } => match trcd::core::process::run(&layout, supervisor, registered) {
+            } => match trcd::core::process::run(&layout, supervisor) {
                 Ok(Ending::Asked | Ending::Terminated) => ExitCode::SUCCESS,
                 Err(StartError::AlreadyRunning) => fail(EXIT_ALREADY_RUNNING, "another core is already running"),
                 Err(error @ StartError::Io(_)) => fail(EXIT_OS_ERROR, &error.to_string()),
