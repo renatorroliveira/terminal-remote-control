@@ -32,7 +32,7 @@ describe('reportActionFailures (WCAG 3.3.1)', () => {
     it('says why a session from before 0.8.1 cannot restart, and what to do instead (SEC-06)', () => {
         const { announced } = reported({ action: 'restart', hostId: 'local', code: 'unsupported' });
         expect(announced[0]).toContain('started before TRC 0.8.1');
-        expect(announced[0]).toContain('Duplicate the session instead.');
+        expect(announced[0]).toContain('Stop it first, or duplicate it.');
         const stop = reported({ action: 'stop', hostId: 'local', code: 'unsupported' });
         expect(stop.announced).toEqual(['Couldn’t stop the session on local. The host’s daemon doesn’t support it.']);
     });
