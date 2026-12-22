@@ -475,22 +475,31 @@ impl Holder {
     }
 
     /// Starts the shell again below a marker, in the folder its shell last reported, unless on Windows that one leads
-    /// off this computer's drives or cannot be checked, which terminal output may have named: then in the home folder,
-    /// which the session then reports, with a line that says why (SEC-06).
+    /// off this computer's drives or cannot be checked, which terminal output may have named; a session whose shell
+    /// reported none, as one kept as it ended, still has the folder the core reported unchecked, which is checked now.
+    /// A folder refused gives way to the home folder, which the session then reports, with a line that says why
+    /// (SEC-06).
     fn respawn_with_marker(&mut self) {
         self.forget_command();
         let mut marker = format!(
             "\x1b[?1049l\x1b]133;D\x07\x1b[0m\r\n[Restarted at {}]\r\n",
             format_utc(now_millis())
         );
-        if let (Some(spec), Some(cwd)) = (&mut self.spec, &self.status.cwd) {
-            let (folder, note) = start_folder(cwd, &spec.home, cfg!(windows));
+        if let Some(spec) = &mut self.spec {
+            let note = match &self.status.cwd {
+                Some(cwd) => {
+                    let (folder, note) = start_folder(cwd, &spec.home, cfg!(windows));
+                    spec.cwd = Some(folder);
+                    spec.cwd_reported = false;
+                    note
+                }
+                None => checked_folder(spec),
+            };
             if let Some(note) = note {
                 marker.push_str(&format!("{}\r\n", strip_controls(&note)));
-                self.status.cwd = Some(folder.clone());
+                self.status.cwd.clone_from(&spec.cwd);
                 self.status_dirty = true;
             }
-            spec.cwd = Some(folder);
         }
         self.on_output(Some(marker.into_bytes()));
         self.spawn();
@@ -618,7 +627,6 @@ impl Holder {
     }
 }
 
-/// How the session's shell starts, with shell integration unless it is off (US-5.1, P-73), and whether it has it.
 /// Checks a folder a session reported, once, before the shell starts there: when it is gone or, on Windows, leads off
 /// this computer's drive letters, the shell starts in the home folder, and this returns the line that says why. It
 /// runs in the session's own process, so a slow drive holds up only this session (SEC-06).
@@ -631,6 +639,7 @@ fn checked_folder(spec: &mut HolderSpec) -> Option<String> {
     Some(note)
 }
 
+/// How the session's shell starts, with shell integration unless it is off (US-5.1, P-73), and whether it has it.
 fn spawn_spec(spec: &HolderSpec, size: TerminalSize) -> (SpawnSpec, ShellIntegration) {
     let account = Account {
         home: spec.home.clone(),

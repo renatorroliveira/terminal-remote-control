@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use trc_protocol::frame::{self, Frame, FrameDecoder, FrameKind};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, ErrorCode, Integration, PROTOCOL_VERSION, ProfileOrigin,
-    ServerMessage, ServiceManager, SessionActivity, SessionChange, SessionId, SessionInfo, SessionState, ShellKind,
-    ShellProfile, TerminalSize,
+    ServerMessage, ServiceManager, SessionActivity, SessionChange, SessionId, SessionInfo, SessionOptions,
+    SessionState, ShellKind, ShellProfile, TerminalSize,
 };
 use trcd::frame_io::{FrameReader, FrameSender};
 use trcd::holder::protocol::{HolderCommand, HolderEvent, HolderSpec, HolderStatus};
@@ -565,10 +565,12 @@ async fn starts_a_new_session_in_the_home_folder_when_its_reported_folder_is_a_s
     assert!(!client.text(stream).contains("drive letters"));
 }
 
-/// A holder from TRC 0.8.0, which speaks holder protocol 4: it reports `cwd` as its shell's folder and says over
-/// `restarts` each time the core passes a restart on, which such a holder makes in that folder unchecked.
+/// A holder from TRC 0.8.0, which speaks holder protocol 4: it reports its session in `state` with `cwd` as its
+/// shell's folder, and says over `restarts` each time the core passes a restart on, which such a holder makes in that
+/// folder unchecked.
 async fn serve_old_holder(
     mut listener: trcd::ipc::Listener,
+    state: SessionState,
     cwd: String,
     restarts: tokio::sync::mpsc::UnboundedSender<()>,
 ) {
@@ -611,7 +613,7 @@ async fn serve_old_holder(
     }));
     sender.send(control(&HolderEvent::Status {
         status: HolderStatus {
-            state: SessionState::Running,
+            state,
             pid: Some(1),
             started_at: Some(1),
             last_output_at: None,
@@ -636,62 +638,118 @@ async fn serve_old_holder(
 fn plant_old_holder(
     installed: &Installed,
     id: &str,
+    state: SessionState,
     cwd: &str,
     restarts: tokio::sync::mpsc::UnboundedSender<()>,
 ) -> tokio::task::JoinHandle<()> {
     let pipe = installed.run().holder_socket(&SessionId(id.into()));
     let listener = trcd::ipc::Listener::bind(&pipe).unwrap();
-    tokio::spawn(serve_old_holder(listener, cwd.into(), restarts))
+    tokio::spawn(serve_old_holder(listener, state, cwd.into(), restarts))
 }
 
-/// A session whose holder came from TRC 0.8.0, before holder protocol 5, restarts its shell in the folder output
-/// reported without checking it, so the core refuses its restart when that folder is a share, and passes it on when it
-/// is on a drive letter (SEC-06, review round 5).
-#[tokio::test]
-async fn refuses_to_restart_an_older_holder_in_a_share_its_output_named() {
-    let installed = Installed::new();
-    let (restarted, mut restarts) = tokio::sync::mpsc::unbounded_channel();
-    let _share = plant_old_holder(&installed, "00000000000000f4", r"\\files\team", restarted.clone());
-    let _drive = plant_old_holder(&installed, "00000000000000f5", &profile_folder(), restarted);
-    let _core = installed.start_core();
-    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
-    let share = SessionId("00000000000000f4".into());
-    let drive = SessionId("00000000000000f5".into());
+/// Sends a restart and returns the reason the core refused it with, as unsupported.
+async fn refused_restart(client: &mut AppClient, request_id: u32, session: &str) -> String {
     client.send(&ClientMessage::Restart {
-        request_id: 7,
-        session: share,
+        request_id,
+        session: SessionId(session.into()),
     });
     let refused = client
-        .take(|m| {
-            matches!(
-                m,
-                ServerMessage::Error {
-                    request_id: Some(7),
-                    ..
-                }
-            )
-        })
+        .take(|m| matches!(m, ServerMessage::Error { request_id: Some(r), .. } if *r == request_id))
         .await;
     let ServerMessage::Error { code, message, .. } = refused else {
         unreachable!()
     };
-    assert_eq!(code, ErrorCode::Unsupported);
-    assert!(
-        message.contains(r"started before TRC 0.8.1, which would start its shell again in \\files\team"),
-        "{message}"
+    assert_eq!(code, ErrorCode::Unsupported, "{message}");
+    message
+}
+
+/// A session whose holder came from TRC 0.8.0, before holder protocol 5, restarts its shell in the folder its output
+/// last named without checking it, so the core restarts it only once its processes ended, while no output can name
+/// another, and only in a folder on a drive letter (SEC-06, review rounds 5 and 6).
+#[tokio::test]
+async fn restarts_an_older_holder_only_once_it_ended_and_only_on_a_drive_letter() {
+    let installed = Installed::new();
+    let (restarted, mut restarts) = tokio::sync::mpsc::unbounded_channel();
+    let home = profile_folder();
+    let ended = SessionState::Exited;
+    let _share = plant_old_holder(
+        &installed,
+        "00000000000000f4",
+        ended,
+        r"\\files\team",
+        restarted.clone(),
     );
+    let _live = plant_old_holder(
+        &installed,
+        "00000000000000f5",
+        SessionState::Running,
+        &home,
+        restarted.clone(),
+    );
+    let _drive = plant_old_holder(&installed, "00000000000000f6", ended, &home, restarted);
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let share = refused_restart(&mut client, 7, "00000000000000f4").await;
+    let expected = r"started before TRC 0.8.1, which would start its shell again in \\files\team";
+    assert!(share.contains(expected), "{share}");
+    let live = refused_restart(&mut client, 8, "00000000000000f5").await;
+    assert!(live.contains("stop the session first"), "{live}");
     client.send(&ClientMessage::Restart {
-        request_id: 8,
-        session: drive,
+        request_id: 9,
+        session: SessionId("00000000000000f6".into()),
     });
     client
-        .take(|m| matches!(m, ServerMessage::Done { request_id: 8 }))
+        .take(|m| matches!(m, ServerMessage::Done { request_id: 9 }))
         .await;
     tokio::time::timeout(WAIT, restarts.recv()).await.unwrap().unwrap();
     assert!(
         restarts.try_recv().is_err(),
-        "only the drive letter's session restarted"
+        "only the ended session on a drive letter restarted"
     );
+}
+
+/// A session created in a folder another session reported keeps that folder, unchecked, in what the core saves, as
+/// its holder checks it; one whose restore is off is kept as it ended at the next core's start, with no shell to check
+/// it for, so its restart checks it then: a share gives way to the home folder with a line that says why (SEC-06,
+/// review round 6).
+#[tokio::test]
+async fn restarts_a_session_kept_as_it_ended_in_the_home_folder_when_its_reported_folder_is_a_share() {
+    let installed = Installed::new();
+    let mut core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let reported = CreateSessionSpec {
+        cwd: Some(r"\\files\team".into()),
+        cwd_reported: Some(true),
+        options: Some(SessionOptions {
+            restore: false,
+            save_scrollback: true,
+            integration: None,
+        }),
+        ..spec("detected:cmd")
+    };
+    let session = create_with(&mut client, 1, reported).await;
+    let stream = attach(&mut client, 2, &session.id).await;
+    client.until(|c| c.text(stream).contains("trc> ")).await;
+    drop(client);
+    trcd::win::process::terminate(installed.core_pid().unwrap(), 9).unwrap();
+    core.ended();
+    kill_holders(&installed, None);
+    let _next = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let stream = attach(&mut client, 3, &session.id).await;
+    let note = r"The folder \\files\team is outside this computer's drive letters";
+    let before = client.text(stream).matches(note).count();
+    client.send(&ClientMessage::Restart {
+        request_id: 4,
+        session: session.id.clone(),
+    });
+    client
+        .take(|m| matches!(m, ServerMessage::Done { request_id: 4 }))
+        .await;
+    client.until(|c| c.text(stream).matches(note).count() > before).await;
+    client.until(|c| c.text(stream).contains("[Restarted at ")).await;
+    client.until(|c| c.text(stream).matches("trc> ").count() >= 1).await;
+    until_cd_prints(&mut client, stream, &profile_folder()).await;
 }
 
 /// Ends every holder of the install, and with each its console host and shell, as a sign-out or a restart ends the

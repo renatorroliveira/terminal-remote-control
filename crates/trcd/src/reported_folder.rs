@@ -71,7 +71,7 @@ pub fn unchecked_restart_refusal(folder: &str) -> Option<String> {
 }
 
 /// The reason a restart in `folder`, which reaches `reach`, is refused, none when that is only the drive letters.
-fn restart_refusal_for(folder: &str, reach: Reach) -> Option<String> {
+pub fn restart_refusal_for(folder: &str, reach: Reach) -> Option<String> {
     (reach != Reach::Drives).then(|| {
         format!(
             "This session started before TRC 0.8.1, which would start its shell again in {folder} without checking it, and that folder leads off this computer's drive letters or could not be checked; duplicate the session instead."

@@ -1,9 +1,12 @@
 //! App requests: the handshake, the catalog, the session lifecycle and attachment (US-1.7, US-1.9, US-1.10).
 
+use std::time::Duration;
+
+use tokio::sync::oneshot;
 use trc_protocol::frame::{Frame, FrameKind};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, DaemonDetails, ErrorCode, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
-    ServerMessage, SessionChange, SessionId, SessionOptions, TerminalSize, negotiate,
+    ServerMessage, SessionChange, SessionId, SessionOptions, SessionState, TerminalSize, negotiate,
 };
 
 use super::size::size_problem;
@@ -12,12 +15,16 @@ use crate::core::profiles::detect_profiles;
 use crate::core::registry::SessionRecord;
 use crate::core::restore::restart_marker;
 use crate::holder::protocol::{CHECKING_HOLDER_PROTOCOL, HolderCommand, HolderRestore, HolderSpec};
-use crate::reported_folder::unchecked_restart_refusal;
+use crate::reported_folder::{Reach, restart_refusal_for, unchecked_restart_refusal};
 use crate::session_id::new_session_id;
 use crate::time::now_millis;
 
 /// The holder protocol that saves sessions to disk.
 const SAVING_HOLDER_PROTOCOL: u32 = 3;
+/// How long the core waits for the check of an older holder's folder before it refuses the restart as unchecked.
+const RESTART_CHECK_TIMEOUT: Duration = Duration::from_secs(5);
+/// Why the core refuses to restart a running session whose holder predates holder protocol 5 (SEC-06).
+const LIVE_RESTART_REFUSAL: &str = "This session started before TRC 0.8.1, which restarts a running session in whatever folder its output last named without checking it; stop the session first, or duplicate it.";
 
 /// The scrollback a session gets when the app does not choose one (NFR-10).
 const DEFAULT_SCROLLBACK_LINES: u32 = 10_000;
@@ -289,27 +296,44 @@ impl Core {
     }
 
     /// Restarts a session. A holder from before holder protocol 5, TRC 0.8.0's, starts the shell again in the folder
-    /// its shell last reported without checking it, which terminal output can forge, so on Windows the core checks that
-    /// folder first, on a blocking thread as a slow drive may hold it up, and answers later (SEC-06).
+    /// its shell last reported without checking it, which terminal output can forge (SEC-06). So on Windows the core
+    /// restarts such a session only once its processes ended, as output could still name another folder while the
+    /// holder stops them, and only after it checked that folder, on a thread of its own as a slow drive may hold the
+    /// check up; the answer then comes later.
     fn restart_request(&mut self, client: ClientId, request_id: u32, session: SessionId) -> Option<ServerMessage> {
-        let unchecking = self
-            .holders
-            .get(&session)
-            .is_some_and(|link| link.proto < CHECKING_HOLDER_PROTOCOL);
-        let folder = self.registry.get(&session).and_then(|record| record.info.cwd.clone());
-        let (true, true, Some(folder)) = (cfg!(windows), unchecking, folder) else {
+        let unchecking = cfg!(windows)
+            && self
+                .holders
+                .get(&session)
+                .is_some_and(|link| link.proto < CHECKING_HOLDER_PROTOCOL);
+        let Some(record) = self.registry.get(&session).filter(|_| unchecking) else {
             return Some(self.restart(request_id, &session));
         };
+        if is_live(record.info.state) {
+            return Some(refused_restart(request_id, &session, LIVE_RESTART_REFUSAL));
+        }
+        let Some(folder) = record.info.cwd.clone() else {
+            return Some(self.restart(request_id, &session));
+        };
+        let (checked, check) = oneshot::channel();
+        let shown = folder.clone();
+        // The runtime never waits for this thread, so a check a dead drive holds up for good holds up nothing else.
+        std::thread::spawn(move || {
+            let _ = checked.send(unchecked_restart_refusal(&folder));
+        });
         let events = self.events_tx.clone();
-        tokio::task::spawn_blocking(move || {
-            let refusal = unchecked_restart_refusal(&folder);
+        tokio::spawn(async move {
+            let refusal = match tokio::time::timeout(RESTART_CHECK_TIMEOUT, check).await {
+                Ok(Ok(refusal)) => refusal,
+                Ok(Err(_)) | Err(_) => restart_refusal_for(&shown, Reach::Unchecked),
+            };
             let checked = CoreEvent::RestartChecked {
                 client,
                 request_id,
                 session,
                 refusal,
             };
-            let _ = events.blocking_send(checked);
+            let _ = events.send(checked).await;
         });
         None
     }
@@ -323,11 +347,13 @@ impl Core {
         session: &SessionId,
         refusal: Option<String>,
     ) {
+        let live = self
+            .registry
+            .get(session)
+            .is_some_and(|record| is_live(record.info.state));
         let reply = match refusal {
-            Some(reason) => {
-                tracing::info!(session = %session.0, "restart refused: an older holder would not check its folder");
-                error(Some(request_id), ErrorCode::Unsupported, &reason)
-            }
+            Some(reason) => refused_restart(request_id, session, &reason),
+            None if live => refused_restart(request_id, session, LIVE_RESTART_REFUSAL),
             None => self.restart(request_id, session),
         };
         self.reply(client, &reply);
@@ -453,6 +479,20 @@ fn restarted() -> HolderRestore {
 }
 
 /// An error reply.
+/// A restart refused because the session's holder would not check its folder (SEC-06).
+fn refused_restart(request_id: u32, session: &SessionId, reason: &str) -> ServerMessage {
+    tracing::info!(session = %session.0, "restart refused: an older holder would not check its folder");
+    error(Some(request_id), ErrorCode::Unsupported, reason)
+}
+
+/// Whether a session's processes may still run, and so its output still name a folder.
+fn is_live(state: SessionState) -> bool {
+    !matches!(
+        state,
+        SessionState::Exited | SessionState::Stopped | SessionState::FailedToStart
+    )
+}
+
 pub(super) fn error(request_id: Option<u32>, code: ErrorCode, message: &str) -> ServerMessage {
     ServerMessage::Error {
         request_id,
