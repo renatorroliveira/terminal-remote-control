@@ -103,17 +103,28 @@ export async function removeLocalDaemon(trcHome: string): Promise<void> {
     rmSync(dirname(root), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 }
 
+/** How {@link startLocal} launches the app. */
+export interface LocalLaunch {
+    readonly args?: readonly string[];
+    /** Opens the app opaque and able to take focus, for the accessibility suites; other launches open unseen (D-27). */
+    readonly foreground?: boolean;
+}
+
 /**
  * Starts the test build with This computer installing in `local`'s scratch TRC home, without waiting for it; it
  * refuses a stale bundled daemon ({@link staleLocalDaemon}).
  */
-export async function startLocal(local: ScratchLocal, args: readonly string[] = []): Promise<ElectronApplication> {
+export async function startLocal(local: ScratchLocal, options: LocalLaunch = {}): Promise<ElectronApplication> {
     const stale = staleLocalDaemon();
     if (stale !== undefined) {
         throw new Error(stale);
     }
     skipFirstQuitNotice(local.trcHome);
-    const app = await launchApp(args, { TRC_HOME: local.trcHome, TRC_TEST_LOCAL_HOME: local.localHome });
+    const app = await launchApp(options.args, {
+        TRC_HOME: local.trcHome,
+        TRC_TEST_LOCAL_HOME: local.localHome,
+        ...(options.foreground === true ? { TRC_TEST_BACKGROUND: '0' } : {}),
+    });
     open.add(app);
     app.on('close', () => open.delete(app));
     return app;
@@ -122,9 +133,9 @@ export async function startLocal(local: ScratchLocal, args: readonly string[] = 
 /** Launches the test build with This computer installing in `local`'s scratch TRC home, once it is connected. */
 export async function launchLocal(
     local: ScratchLocal,
-    args: readonly string[] = [],
+    options: LocalLaunch = {},
 ): Promise<{ readonly app: ElectronApplication; readonly window: Page }> {
-    const app = await startLocal(local, args);
+    const app = await startLocal(local, options);
     const window = await app.firstWindow();
     await window.getByRole('button', { name: 'Disconnect This computer' }).waitFor({ timeout: 60_000 });
     return { app, window };

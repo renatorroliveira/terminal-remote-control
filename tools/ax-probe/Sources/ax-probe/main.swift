@@ -1,7 +1,8 @@
 import ApplicationServices
 import Foundation
 
-/// Reads macOS accessibility attributes of an app's focused element and prints them as JSON.
+/// Reads macOS accessibility attributes of an app's focused element, or of the element under a point, and prints them
+/// as JSON.
 ///
 /// It turns on the app's full accessibility mode the way VoiceOver does (`AXEnhancedUserInterface`), because
 /// Chromium reports caret bounds through text markers only in that mode.
@@ -10,6 +11,8 @@ import Foundation
 ///   ax-probe trusted              exit 0 when this process has the Accessibility permission, 2 otherwise
 ///   ax-probe focused <pid>        print the focused element of <pid>
 ///   ax-probe focused <pid> <ms>   wait up to <ms> for a focused element with a text role
+///   ax-probe at <pid> <x> <y>     print the element of <pid> under a screen point, its ancestors' roles and the line of
+///                                 text there: what VoiceOver's mouse tracking and Hover Text read (A11Y-06.5, A11Y-13.2)
 enum Probe {
     static let textAttributes = [
         "AXRole", "AXSubrole", "AXRoleDescription", "AXTitle", "AXDescription", "AXHelp", "AXFocused",
@@ -27,25 +30,69 @@ enum Probe {
             guard arguments.count >= 3, let pid = pid_t(arguments[2]) else { return usage() }
             let waitMs = arguments.count >= 4 ? Int(arguments[3]) ?? 0 : 0
             return printFocused(pid: pid, waitMs: waitMs)
+        case "at":
+            guard arguments.count >= 5, let pid = pid_t(arguments[2]), let x = Float(arguments[3]),
+                  let y = Float(arguments[4])
+            else { return usage() }
+            return printElement(of: pid, x: x, y: y)
         default:
             return usage()
         }
     }
 
     static func usage() -> Int32 {
-        FileHandle.standardError.write("usage: ax-probe trusted | focused <pid> [wait-ms]\n".data(using: .utf8)!)
+        FileHandle.standardError.write("usage: ax-probe trusted | focused <pid> [wait-ms] | at <pid> <x> <y>\n".data(using: .utf8)!)
         return 64
     }
 
-    static func printFocused(pid: pid_t, waitMs: Int) -> Int32 {
+    /// The app's element with full accessibility on, or nothing, reported, without the permission.
+    static func application(_ pid: pid_t) -> AXUIElement? {
         guard AXIsProcessTrusted() else {
             print("{\"error\":\"not-trusted\"}")
-            return 2
+            return nil
         }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
         usleep(500_000)
+        return app
+    }
+
+    static func printElement(of pid: pid_t, x: Float, y: Float) -> Int32 {
+        guard let app = application(pid) else { return 2 }
+        var found: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(app, x, y, &found) == .success, let element = found else {
+            print("{\"error\":\"no-element-at-point\"}")
+            return 1
+        }
+        var ancestors: [String] = []
+        var current = element
+        while ancestors.count < 12, let parent = copy(current, "AXParent"), CFGetTypeID(parent) == AXUIElementGetTypeID() {
+            current = parent as! AXUIElement
+            ancestors.append(role(of: current))
+        }
+        var report: [String: Any] = ["AXRole": role(of: element), "ancestors": ancestors]
+        for name in ["AXTitle", "AXDescription", "AXValue"] {
+            if let value = copy(element, name) { report[name] = json(value) }
+        }
+        var point = CGPoint(x: CGFloat(x), y: CGFloat(y))
+        if let position = AXValueCreate(.cgPoint, &point),
+           let marker = copy(element, "AXTextMarkerForPosition", parameter: position),
+           let line = copy(element, "AXLineTextMarkerRangeForTextMarker", parameter: marker),
+           let text = copy(element, "AXStringForTextMarkerRange", parameter: line) {
+            report["line"] = json(text)
+        }
+        return printReport(report)
+    }
+
+    static func printReport(_ report: [String: Any]) -> Int32 {
+        let data = try! JSONSerialization.data(withJSONObject: report, options: [.sortedKeys, .prettyPrinted])
+        print(String(data: data, encoding: .utf8)!)
+        return 0
+    }
+
+    static func printFocused(pid: pid_t, waitMs: Int) -> Int32 {
+        guard let app = application(pid) else { return 2 }
         let deadline = Date().addingTimeInterval(Double(max(waitMs, 0)) / 1000)
         var element = focusedElement(of: app)
         while Date() < deadline && (element == nil || role(of: element!) == "AXWindow") {
@@ -56,10 +103,7 @@ enum Probe {
             print("{\"error\":\"no-focused-element\"}")
             return 1
         }
-        let report = describe(focused)
-        let data = try! JSONSerialization.data(withJSONObject: report, options: [.sortedKeys, .prettyPrinted])
-        print(String(data: data, encoding: .utf8)!)
-        return 0
+        return printReport(describe(focused))
     }
 
     static func focusedElement(of app: AXUIElement) -> AXUIElement? {

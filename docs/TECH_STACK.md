@@ -32,7 +32,7 @@ daemon binary and `~/.trc/` the per-user data directory.
 | Persistence         | Per-session append-only files; no database; no encryption                                          | Meets NFR-08 and SEC-05 with the least machinery                     |
 | Build               | pnpm 12, electron-vite 6 (Vite 8), electron-builder 26, cargo-zigbuild                             | Fast feedback, one tool per job                                      |
 | Lint and format     | Biome 2.6 (lint, a11y, cognitive complexity ≤ 10), Prettier 3.10                                   | Owner's baseline; no ESLint needed                                   |
-| Tests               | Vitest 5, Playwright 1.65 + axe-core, nextest, a macOS AX probe                                    | Covers DOM, OS accessibility tree, protocol and daemon               |
+| Tests               | Vitest 5, Playwright 1.65 + axe-core, nextest, a probe per OS's tree                               | Covers DOM, OS accessibility tree, protocol and daemon               |
 | CI and releases     | GitHub Actions and GitHub Releases                                                                 | Hosted macOS, Linux and Windows runners                              |
 | Updates             | Manual ad-hoc-signed 0.x downloads until 1.0.0; Electron's built-in updater with E8 (US-8.5, D-43) | Owner's decision; the built-in updater opens no listener (SEC-01)    |
 
@@ -1320,6 +1320,8 @@ crates/ghostty-vt-sys/    FFI bindings to libghostty-vt
 crates/trc-vt/            safe wrapper and the TerminalState trait
 protocol/fixtures/        versioned protocol fixtures shared by both sides
 tools/ax-probe/           Swift AXUIElement probe used by tests
+tools/uia-probe/          Rust UI Automation, MSAA and IAccessible2 probe (D-69)
+tools/atspi-probe/        Rust AT-SPI2 probe (D-76)
 tools/test-hosts/         sshd containers for integration and e2e tests (D-15)
 tools/fetch-libghostty.sh verified libghostty-vt source fetch (D-14)
 docs/plans/               one implementation plan per epic
@@ -1500,16 +1502,16 @@ max_line_length = 120
 
 ### 9.6 Testing
 
-| Level                     | Tool                                                                                                                                                                 | Covers                                                                         |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| TypeScript unit           | Vitest 5 projects for main, connection host and shared code                                                                                                          | Reducers, framing, ssh arguments, parsers                                      |
-| Renderer components       | Vitest browser mode (`@vitest/browser-playwright`, Chromium) + vitest-browser-react + axe-core                                                                       | Keyboard behavior, ARIA, WCAG rules for each component state                   |
-| Protocol contract         | Shared golden fixtures, checked by Rust tests and Vitest                                                                                                             | Compatibility of versions N and N−1 (NFR-12)                                   |
-| Rust unit and integration | cargo-nextest 0.9; on Linux, the musl test binaries as root in containers (`pnpm test:daemon`)                                                                       | Holder, core, bridge, persistence, bootstrap; Linux-only and other-user checks |
-| Daemon over real SSH      | Vitest integration project with `sshd` in a container on Linux CI                                                                                                    | US-1.1–US-1.5 end to end; no listeners (SEC-01)                                |
-| App end to end            | Playwright 1.65 `_electron` + `@axe-core/playwright` 4.14 + ARIA snapshots                                                                                           | User-story flows; WCAG 2.2 AA rules on every view; tree snapshots (PRD §11.2)  |
-| OS accessibility tree     | `tools/ax-probe`: a Swift CLI reading `AXUIElement` attributes; `tools/uia-probe`: a Rust CLI reading UI Automation, and MSAA with IAccessible2 for hit tests (D-69) | A11Y-04 and A11Y-06 attributes: selected text, ranges, caret, focus            |
-| Screen readers            | Scripted manual passes per user story (PRD §11.3)                                                                                                                    | Announcements, NFR-04 timing, everything automation cannot judge               |
+| Level                     | Tool                                                                                                                                                                                                                                          | Covers                                                                         |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| TypeScript unit           | Vitest 5 projects for main, connection host and shared code                                                                                                                                                                                   | Reducers, framing, ssh arguments, parsers                                      |
+| Renderer components       | Vitest browser mode (`@vitest/browser-playwright`, Chromium) + vitest-browser-react + axe-core                                                                                                                                                | Keyboard behavior, ARIA, WCAG rules for each component state                   |
+| Protocol contract         | Shared golden fixtures, checked by Rust tests and Vitest                                                                                                                                                                                      | Compatibility of versions N and N−1 (NFR-12)                                   |
+| Rust unit and integration | cargo-nextest 0.9; on Linux, the musl test binaries as root in containers (`pnpm test:daemon`)                                                                                                                                                | Holder, core, bridge, persistence, bootstrap; Linux-only and other-user checks |
+| Daemon over real SSH      | Vitest integration project with `sshd` in a container on Linux CI                                                                                                                                                                             | US-1.1–US-1.5 end to end; no listeners (SEC-01)                                |
+| App end to end            | Playwright 1.65 `_electron` + `@axe-core/playwright` 4.14 + ARIA snapshots                                                                                                                                                                    | User-story flows; WCAG 2.2 AA rules on every view; tree snapshots (PRD §11.2)  |
+| OS accessibility tree     | `tools/ax-probe`: a Swift CLI reading `AXUIElement` attributes and hit tests; `tools/uia-probe`: a Rust CLI reading UI Automation, MSAA with IAccessible2 and the system caret (D-69); `tools/atspi-probe`: a Rust CLI reading AT-SPI2 (D-76) | A11Y-04 and A11Y-06 attributes: selected text, ranges, caret, focus            |
+| Screen readers            | Scripted manual passes per user story (PRD §11.3)                                                                                                                                                                                             | Announcements, NFR-04 timing, everything automation cannot judge               |
 
 Notes:
 
@@ -1547,13 +1549,14 @@ Notes:
 
 ### 9.8 CI on GitHub Actions (D-11)
 
-| Runner                             | From | Jobs                                                                                                                                                    |
-| ---------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `macos-15` / `macos-26` (arm64)    | E1   | App build, signing, notarization, end-to-end tests                                                                                                      |
-| `macos-15-intel`                   | E1   | x64 smoke test                                                                                                                                          |
-| `ubuntu-24.04`, `ubuntu-24.04-arm` | E1   | Daemon musl builds and tests, sshd integration, renderer tests                                                                                          |
-| `macos-15` / `macos-26` (arm64)    | E4   | Daemon universal2 build and tests                                                                                                                       |
-| `windows-2025`, `windows-11-arm`   | E6   | App gate, build, `trcd.exe`, NSIS installer and zip per architecture, `verify:artifact` (D-65); the Windows daemon tests from 0.8.0; Authenticode in E8 |
+| Runner                                                         | From | Jobs                                                                                                                                                    |
+| -------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `macos-15` / `macos-26` (arm64)                                | E1   | App build, signing, notarization, end-to-end tests                                                                                                      |
+| `macos-15-intel`                                               | E1   | x64 smoke test                                                                                                                                          |
+| `ubuntu-24.04`, `ubuntu-24.04-arm`                             | E1   | Daemon musl builds and tests, sshd integration, renderer tests                                                                                          |
+| `macos-15` / `macos-26` (arm64)                                | E4   | Daemon universal2 build and tests                                                                                                                       |
+| `windows-2025`, `windows-11-arm`                               | E6   | App gate, build, `trcd.exe`, NSIS installer and zip per architecture, `verify:artifact` (D-65); the Windows daemon tests from 0.8.0; Authenticode in E8 |
+| `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`, `windows-2025` | E7   | The accessibility suites on This computer (`accessibility.yml`, P-144)                                                                                  |
 
 Caches: the pnpm store, Electron and electron-builder downloads, Playwright's
 Chromium, and Cargo.

@@ -97,7 +97,7 @@ test.describe('commands on This computer (US-5.1, US-5.2, US-6.3, P-71)', () => 
     test('marks the commands of the default shell, announces the one that fails, and moves to it', async () => {
         const local = scratchLocal();
         scratch.trcHome = local.trcHome;
-        const app = await startLocal(local, ['--screen-reader-mode=on']);
+        const app = await startLocal(local, { args: ['--screen-reader-mode=on'] });
         const window = await app.firstWindow();
         await recordSpeech(window);
         await window.getByRole('button', { name: 'Disconnect This computer' }).waitFor({ timeout: 60_000 });

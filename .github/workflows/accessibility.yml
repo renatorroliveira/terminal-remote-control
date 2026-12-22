@@ -1,0 +1,108 @@
+name: accessibility
+
+# Reads the app through each desktop's accessibility interfaces with the calls its assistive technologies make, on
+# This computer's own shell, as GitHub's runners have no test hosts (A11Y-13, PRD §11.2, P-135). It runs apart from the
+# release, which a runner's desktop must not hold up; the suites also run on the test hosts before each release
+# (CLAUDE.md). What only a person with an assistive technology can tell stays in docs/verification.
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: accessibility-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    TRC_AX_REQUIRED: '1'
+
+jobs:
+    linux:
+        name: AT-SPI2 (Linux ${{ matrix.arch }})
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - runner: ubuntu-24.04
+                      arch: x64
+                      target: x86_64-unknown-linux-musl
+                    - runner: ubuntu-24.04-arm
+                      arch: arm64
+                      target: aarch64-unknown-linux-musl
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24
+            - run: corepack enable pnpm
+            - run: pnpm install --frozen-lockfile
+            - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+              with:
+                  toolchain: 1.99.1
+                  targets: ${{ matrix.target }}
+            - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+              with:
+                  tool: cargo-zigbuild@0.24.1
+            - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              with:
+                  version: 0.17.1
+            # The development build has no AppArmor profile, which Ubuntu asks of a program that makes user namespaces,
+            # as Chromium's sandbox does; the packages' own check runs with the restriction on (release.yml).
+            - run: |
+                  sudo apt-get update
+                  sudo apt-get install -y minisign xvfb dbus dbus-x11 at-spi2-core
+                  sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            - run: tools/fetch-libghostty.sh
+            - run: node tools/build-daemon/build-daemon.ts --only linux-${{ matrix.arch }}
+            - run: pnpm test:ax:linux
+            - run: pnpm test:e2e launch local shell no-listeners
+
+    macos:
+        name: NSAccessibility (macOS)
+        runs-on: macos-15
+        timeout-minutes: 40
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24
+            - run: corepack enable pnpm
+            - run: pnpm install --frozen-lockfile
+            - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+              with:
+                  toolchain: 1.99.1
+                  targets: aarch64-apple-darwin,x86_64-apple-darwin
+            - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              with:
+                  version: 0.17.1
+            - run: brew install minisign
+            - run: tools/fetch-libghostty.sh
+            - run: node tools/build-daemon/build-daemon.ts --only darwin-universal
+            - run: pnpm test:ax:mac
+
+    windows:
+        name: UI Automation, MSAA and IAccessible2 (Windows)
+        runs-on: windows-2025
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24
+            - run: corepack enable pnpm
+            - run: pnpm install --frozen-lockfile
+            - uses: ./.github/actions/windows-rust
+            - run: node tools/build-daemon/build-daemon.ts --only windows-x64
+            - run: pnpm test:ax:win

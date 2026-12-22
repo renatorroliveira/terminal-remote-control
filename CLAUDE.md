@@ -60,8 +60,12 @@ the Rust crates (`crates/*`) and tooling (`tools/*`).
   `vitest run --project soak <file>`, and its sessions are reached through
   `docker exec` as well as ssh (`DOCKER_CONTEXT`, `colima-trc` by default).
 - End to end: `pnpm test:e2e`. Accessibility tree: `pnpm test:ax:mac` (needs the
-  macOS Accessibility permission) or `pnpm test:ax:win` (UI Automation through
-  `tools/uia-probe`). All build a test build
+  macOS Accessibility permission), `pnpm test:ax:win` (UI Automation, MSAA and
+  IAccessible2 through `tools/uia-probe`), `pnpm test:ax:linux` (AT-SPI2 through
+  `tools/atspi-probe`, on X11) and `pnpm test:ax:gnome` (the same and GNOME's own settings and
+  magnifier, in a headless GNOME Shell in Docker). They use `trc-ubuntu` when the test
+  hosts are up and This computer otherwise (`TRC_AX_HOST=local` forces it), as
+  `.github/workflows/accessibility.yml` does on every push (P-144). All build a test build
   (`pnpm --filter @trc/desktop build:test`, `electron-vite build --mode test`), which compiles
   in the P-14 seam (`TRC_TEST_*`); every test launch gets a scratch `TRC_HOME`; their live-terminal tests skip
   unless the test hosts are up and the daemons are built. Only launches that set
@@ -69,7 +73,8 @@ the Rust crates (`crates/*`) and tooling (`tools/*`).
   computer, whose daemon installs in their scratch `TRC_HOME` (P-58). Test launches open
   unseen (`TRC_TEST_BACKGROUND=1`, D-27): transparent, click-through, in the
   bottom-right corner, never focused. `pnpm test:ax:mac` and `pnpm test:ax:win` must
-  take focus, so warn the owner before running them; on Windows the foreground lock
+  take focus, so warn the owner before running them; on Linux the e2e and accessibility suites run in a private X
+  desktop (`tools/private-desktop`), as Wayland lets no window open unseen; on Windows the foreground lock
   refuses it to a test launch, so `uia-probe foreground <pid>` hands it over.
 - App state lives in the TRC home, `~/.trc` (`config.json`, `hosts.json`, `sessions.json`), or
   `TRC_HOME` when set; hosts install the daemon under `~/.trc` unless the

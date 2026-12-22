@@ -1,29 +1,25 @@
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { promisify } from 'node:util';
-import type { Locator } from '@playwright/test';
+import type { ElectronApplication } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-    launchWithTestHosts,
-    openTerminal,
-    removeInstall,
-    scratchInstallRoot,
-    type TestHostApp,
-    testHostsMissing,
-} from '../e2e/support/test-host';
 import { shortcutKeys } from '../test-platform';
+import {
+    type AxApp,
+    axHostMissing,
+    boxOf,
+    cellInPage,
+    hasFocus,
+    launchSayingHi,
+    middle,
+    PROMPT_END,
+    type Rect,
+    rowLength,
+    runProbe,
+    skipReason,
+} from './support/ax-app';
 import { invisibleBorder, ON_GNOME } from './support/gnome';
 
-const run = promisify(execFile);
 const PROBE = resolve(import.meta.dirname, '../../../../tools/atspi-probe/target/release/atspi-probe');
-
-interface Rect {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
-}
 
 interface FocusedReport {
     readonly role?: string;
@@ -62,44 +58,12 @@ interface PointReport {
     readonly error?: string;
 }
 
-async function probe<Report>(args: readonly string[]): Promise<Report> {
-    const stdout = await run(PROBE, [...args]).then(
-        (result) => result.stdout,
-        (error: { readonly stdout: string }) => error.stdout,
-    );
-    return JSON.parse(stdout) as Report;
-}
-
-/** A terminal cell in the page's CSS pixels. */
-async function cellInPage({ window }: TestHostApp, row: number, column: number): Promise<Rect> {
-    const grid = await window.evaluate(() => {
-        const screen = document.querySelector('.xterm-screen')?.getBoundingClientRect();
-        const surface = document.querySelector<HTMLElement>('[role="textbox"][aria-multiline="true"]');
-        return {
-            left: screen?.left ?? 0,
-            top: screen?.top ?? 0,
-            width: (screen?.width ?? 0) / Number(surface?.dataset['columns']),
-            height: (screen?.height ?? 0) / Number(surface?.dataset['rows']),
-        };
-    });
-    return {
-        x: grid.left + column * grid.width,
-        y: grid.top + row * grid.height,
-        width: grid.width,
-        height: grid.height,
-    };
-}
-
-/** How many characters the terminal's row `row` holds. */
-function rowLength({ window }: TestHostApp, row: number): Promise<number> {
-    return window.evaluate(
-        (wanted) => document.querySelector(`[role="textbox"] [data-row="${wanted}"]`)?.textContent?.length ?? 0,
-        row,
-    );
+function probe<Report>(args: readonly string[]): Promise<Report> {
+    return runProbe(PROBE, args);
 }
 
 /** What a caret event tells GNOME Magnifier, for the last one `act` causes. */
-async function caretAfter(launched: TestHostApp, act: () => Promise<void>): Promise<CaretReport> {
+async function caretAfter(launched: AxApp, act: () => Promise<void>): Promise<CaretReport> {
     const listening = probe<CaretReport>(['caret', String(launched.app.process().pid), '2500']);
     await launched.window.waitForTimeout(700);
     await act();
@@ -119,56 +83,32 @@ function selectedText(report: FocusedReport): readonly string[] | undefined {
     return report.text?.selections.map((selection) => selection.text);
 }
 
-async function boxOf(locator: Locator): Promise<Rect> {
-    const box = await locator.boundingBox();
-    if (box === null) {
-        throw new Error('the element is not shown');
-    }
-    return box;
-}
-
 /** What Orca's mouse review finds at the middle of a rectangle of the page, which starts at the window's corner. */
-async function under(launched: TestHostApp, rect: Rect): Promise<PointReport> {
-    const [x, y] = [rect.x + rect.width / 2, rect.y + rect.height / 2];
+async function under(launched: AxApp, rect: Rect): Promise<PointReport> {
+    const { x, y } = middle(rect);
     const pid = String(launched.app.process().pid);
     return probe(['at', pid, String(Math.round(x)), String(Math.round(y))]);
 }
 
-const skip =
-    process.platform !== 'linux'
-        ? 'AT-SPI2 is Linux only'
-        : (testHostsMissing() ?? (existsSync(PROBE) ? undefined : 'build tools/atspi-probe'));
+const skip = skipReason('linux', axHostMissing() ?? (existsSync(PROBE) ? undefined : 'build tools/atspi-probe'));
 
 describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, A11Y-06, A11Y-13, S10)', () => {
-    let launched: TestHostApp;
-    const root = scratchInstallRoot();
+    let launched: AxApp;
     const focused = (): Promise<FocusedReport> => probe(['focused', String(launched.app.process().pid), '5000']);
 
     beforeAll(async () => {
-        launched = await launchWithTestHosts(root, { foreground: true });
-        if (ON_GNOME) {
-            await maximize(launched, true);
-        }
-        const terminal = await openTerminal(launched.window, 'trc-ubuntu');
-        await terminal.focus();
-        await launched.window.keyboard.type('clear; echo hi');
-        await launched.window.keyboard.press('Enter');
-        await terminal.locator('[data-row]', { hasText: /^hi$/ }).waitFor({ timeout: 15_000 });
-        await terminal.locator('[data-row="1"]', { hasText: /[$#] $/ }).waitFor({ timeout: 15_000 });
-    }, 120_000);
+        launched = await launchSayingHi((app) => (ON_GNOME ? maximize(app, true) : Promise.resolve()));
+    }, 180_000);
 
-    afterAll(async () => {
-        await launched?.app.close();
-        removeInstall('trc-ubuntu', root);
-    });
+    afterAll(() => launched?.close());
 
     it('is the focused, named entry holding the terminal text as lines (A11Y-01, A11Y-06.1)', async () => {
         const report = await focused();
         expect(report.role, JSON.stringify(report)).toBe('entry');
         expect([report.editable, report.readOnly]).toEqual([true, false]);
-        expect(report.name?.endsWith(', trc-ubuntu'), report.name).toBe(true);
-        expect(report.text?.value.split('\n').slice(0, 2)).toEqual(['hi', expect.stringMatching(/[$#] $/)]);
-        expect(report.text?.caretLine.trimEnd()).toMatch(/[$#]$/);
+        expect(report.name?.endsWith(`, ${launched.host}`), report.name).toBe(true);
+        expect(report.text?.value.split('\n').slice(0, 2)).toEqual(['hi', expect.stringMatching(PROMPT_END)]);
+        expect(report.text?.caretLine.trimEnd()).toMatch(PROMPT_END);
     });
 
     it('raises caret events GNOME Magnifier follows, with bounds on the cursor’s cell (A11Y-06.2, A11Y-13.3)', async () => {
@@ -186,27 +126,27 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         const report = await under(launched, await cellInPage(launched, 0, 0));
         expect(report.line?.trim(), JSON.stringify(report)).toBe('hi');
         const prompt = await under(launched, await cellInPage(launched, 1, 0));
-        expect(prompt.line, JSON.stringify(prompt)).toMatch(/[$#] ?$/);
+        expect(prompt.line, JSON.stringify(prompt)).toMatch(PROMPT_END);
     });
 
     it.skipIf(!ON_GNOME)(
         'finds the row under the pointer in a window with an invisible border (A11Y-13.2)',
         async () => {
-            await maximize(launched, false);
+            await maximize(launched.app, false);
             const [x, y] = await invisibleBorder();
             expect(y).toBeGreaterThan(0);
             for (const [row, text] of [
                 [0, /^hi$/],
-                [1, /[$#]$/],
+                [1, PROMPT_END],
             ] as const) {
                 const cell = await cellInPage(launched, row, 0);
                 for (const part of [0.15, 0.85]) {
-                    const middle = { x: x + cell.x + cell.width / 2, y: y + cell.y + cell.height * part };
-                    const report = await under(launched, { ...middle, width: 0, height: 0 });
+                    const point = { x: x + cell.x + cell.width / 2, y: y + cell.y + cell.height * part };
+                    const report = await under(launched, { ...point, width: 0, height: 0 });
                     expect(report.text?.trim(), JSON.stringify({ row, part, report })).toMatch(text);
                 }
             }
-            await maximize(launched, true);
+            await maximize(launched.app, true);
         },
     );
 
@@ -247,7 +187,7 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         await launched.window.keyboard.type('seq 1 100');
         await launched.window.keyboard.press('Enter');
         const last = launched.window.locator('[data-row]').last();
-        await expect.poll(() => last.textContent()).toMatch(/[$#] $/);
+        await expect.poll(() => last.textContent()).toMatch(PROMPT_END);
         const caret = await caretAfter(launched, () => launched.window.keyboard.type('y'));
         const { rows, length } = await launched.window.evaluate(() => {
             const all = document.querySelectorAll('[role="textbox"] [data-row]');
@@ -261,7 +201,7 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
  * Fills the screen with the window, or stops. On Wayland a window that does not fill it has an invisible border, which
  * Chromium counts in the bounds of elements but not of text (S10).
  */
-async function maximize({ app }: TestHostApp, on: boolean): Promise<void> {
+async function maximize(app: ElectronApplication, on: boolean): Promise<void> {
     await app.evaluate(({ BrowserWindow }, wanted) => {
         const [window] = BrowserWindow.getAllWindows();
         return wanted ? window?.maximize() : window?.unmaximize();
@@ -270,11 +210,11 @@ async function maximize({ app }: TestHostApp, on: boolean): Promise<void> {
 }
 
 /** Opens review mode on the `hi` session, checks what AT-SPI2 reports for it, then closes it again. */
-async function checkReviewMode(launched: TestHostApp, focused: () => Promise<FocusedReport>): Promise<void> {
+async function checkReviewMode(launched: AxApp, focused: () => Promise<FocusedReport>): Promise<void> {
     const { window } = launched;
     await window.keyboard.press(shortcutKeys('review.toggle'));
     const review = window.getByRole('textbox', { name: /^Review / });
-    await expect.poll(() => review.evaluate((field) => field === document.activeElement)).toBe(true);
+    await expect.poll(() => hasFocus(review)).toBe(true);
     await expect.poll(async () => (await focused()).name).toMatch(/^Review /);
     const report = await focused();
     expect(report.readOnly).toBe(true);

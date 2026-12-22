@@ -1,56 +1,21 @@
 //! The MSAA and IAccessible2 reads behind a screen reader's mouse tracking (A11Y-06.5): NVDA and JAWS find the object
 //! under the pointer with `AccessibleObjectFromPoint`, then read its text there through `IAccessibleText`.
 
-use std::ffi::c_void;
-
 use windows::Win32::Foundation::{HWND, POINT};
-use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, IDispatch, IServiceProvider};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, IDispatch};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     AccessibleObjectFromPoint, AccessibleObjectFromWindow, GetRoleTextW, IAccessible, WindowFromAccessibleObject,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, OBJID_CLIENT, WindowFromPoint};
-use windows::core::{BSTR, GUID, HRESULT, IUnknown, IUnknown_Vtbl, Interface, Result};
+use windows::core::{Interface, Result};
 
+use crate::accessible_text::{AccessibleText, Boundary};
 use crate::json::Object;
 use crate::probe::{Report, error_text, outcome};
 
-/// IAccessible2's coordinate type for screen coordinates.
-const IA2_COORDTYPE_SCREEN_RELATIVE: i32 = 0;
-/// IAccessible2's text boundaries.
-const IA2_TEXT_BOUNDARY_WORD: i32 = 1;
-const IA2_TEXT_BOUNDARY_LINE: i32 = 4;
 /// How many ancestors the report names, enough to see where a hit test stopped.
 const ANCESTORS: usize = 8;
-
-/// IAccessible2's `IAccessibleText` (AccessibleText.idl), declared by hand up to the last method the probe calls.
-#[repr(transparent)]
-#[derive(Clone)]
-struct AccessibleText(IUnknown);
-
-// SAFETY: a transparent IUnknown whose vtable is IAccessibleText's, in the IDL's order, behind the IID it answers to.
-unsafe impl Interface for AccessibleText {
-    type Vtable = AccessibleTextVtbl;
-    const IID: GUID = GUID::from_u128(0x24fd2ffb_3aad_4a08_8335_a3ad89c0fb4b);
-}
-
-type Unused = *const c_void;
-
-#[repr(C)]
-struct AccessibleTextVtbl {
-    base: IUnknown_Vtbl,
-    add_selection: Unused,
-    get_attributes: Unused,
-    get_caret_offset: Unused,
-    get_character_extents: Unused,
-    get_n_selections: Unused,
-    get_offset_at_point: unsafe extern "system" fn(*mut c_void, i32, i32, i32, *mut i32) -> HRESULT,
-    get_selection: Unused,
-    get_text: Unused,
-    get_text_before_offset: Unused,
-    get_text_after_offset: Unused,
-    get_text_at_offset: unsafe extern "system" fn(*mut c_void, i32, i32, *mut i32, *mut i32, *mut BSTR) -> HRESULT,
-}
 
 /// The object under the screen point `(x, y)` as MSAA hit-tests it from the top-level window, with its ancestors and
 /// the word and line of text IAccessible2 reports there (`hit`); and the same read starting from the client object of
@@ -97,13 +62,12 @@ fn object_fields(report: &mut Object, accessible: &IAccessible, child: &VARIANT,
 }
 
 /// Role, as its MSAA number and the OS's localized text, name and value of an object or one of its simple children.
-fn describe(report: &mut Object, accessible: &IAccessible, child: &VARIANT) {
+pub fn describe(report: &mut Object, accessible: &IAccessible, child: &VARIANT) {
     // SAFETY: plain property reads on a valid IAccessible; a failing read is reported as empty.
     unsafe {
         let role = accessible.get_accRole(child).ok();
-        let role_id = role.as_ref().and_then(|role| i32::try_from(role).ok()).unwrap_or(-1);
         report
-            .number("roleId", f64::from(role_id))
+            .number("roleId", f64::from(role_id(accessible, child)))
             .string("role", &role.as_ref().map_or_else(String::new, role_text))
             .string(
                 "name",
@@ -120,6 +84,13 @@ fn describe(report: &mut Object, accessible: &IAccessible, child: &VARIANT) {
                     .unwrap_or_default(),
             );
     }
+}
+
+/// An object's MSAA role number, or -1.
+pub fn role_id(accessible: &IAccessible, child: &VARIANT) -> i32 {
+    // SAFETY: a plain property read on a valid IAccessible.
+    let role = unsafe { accessible.get_accRole(child) };
+    role.ok().and_then(|role| i32::try_from(&role).ok()).unwrap_or(-1)
 }
 
 /// What the client object of a window, as its own WM_GETOBJECT answers, hit-tests at the point, or `null`, also when
@@ -178,40 +149,18 @@ fn ancestors(accessible: &IAccessible) -> String {
 
 /// The word and line of text at the point, through the object's `IAccessibleText`, as a screen reader asks for them.
 fn text_at(report: &mut Object, accessible: &IAccessible, point: POINT) {
-    let text = accessible
-        .cast::<IServiceProvider>()
-        // SAFETY: QueryService with IAccessible's service ID is how IAccessible2 clients reach its interfaces.
-        .and_then(|service| unsafe { service.QueryService::<AccessibleText>(&IAccessible::IID) });
-    let Ok(text) = text else {
+    let Some(text) = AccessibleText::of(accessible) else {
         report.boolean("accessibleText", false);
         return;
     };
     report.boolean("accessibleText", true);
-    let mut offset = -1;
-    // SAFETY: the out-pointer is valid for the call.
-    let found = unsafe {
-        (text.vtable().get_offset_at_point)(
-            text.as_raw(),
-            point.x,
-            point.y,
-            IA2_COORDTYPE_SCREEN_RELATIVE,
-            &mut offset,
-        )
-    };
-    report.number("offset", f64::from(if found.is_ok() { offset } else { -1 }));
-    if found.is_ok() && offset >= 0 {
+    let offset = text.offset_at(point.x, point.y).unwrap_or(-1);
+    report.number("offset", f64::from(offset));
+    if offset >= 0 {
         report
-            .string("word", &text_unit(&text, offset, IA2_TEXT_BOUNDARY_WORD))
-            .string("line", &text_unit(&text, offset, IA2_TEXT_BOUNDARY_LINE));
+            .string("word", &text.unit_at(offset, Boundary::Word))
+            .string("line", &text.unit_at(offset, Boundary::Line));
     }
-}
-
-fn text_unit(text: &AccessibleText, offset: i32, boundary: i32) -> String {
-    let (mut start, mut end, mut unit) = (0, 0, BSTR::new());
-    // SAFETY: every out-pointer is valid for the call; the BSTR takes ownership of the returned string.
-    let read =
-        unsafe { (text.vtable().get_text_at_offset)(text.as_raw(), offset, boundary, &mut start, &mut end, &mut unit) };
-    if read.is_ok() { unit.to_string() } else { String::new() }
 }
 
 /// A standard MSAA role's text; a role given as a string, which the probe can't read, as none.

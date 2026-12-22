@@ -6,7 +6,8 @@
  * with Microsoft's pseudoconsole files beside it, fetched and verified by `tools/fetch-conpty` (P-99). The Linux daemons
  * build everywhere,
  * the macOS one only on macOS and the Windows one only on Windows. Run `pnpm build:daemon`; `--add <platform>` builds
- * one platform into the existing bundle, as a release's Windows jobs add theirs to the macOS job's daemons.
+ * one platform into the existing bundle, as a release's Windows jobs add theirs to the macOS job's daemons, and
+ * `--only <platform>` a bundle of that platform alone, enough for This computer's tests.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -104,11 +105,14 @@ export function builtBinary(build: DaemonBuild): string | undefined {
         : `target/${triple}/release/${binaryName(build)}`;
 }
 
-/** Builds every platform this machine can into `output` and writes the manifest. */
-export async function buildDaemons(repository: string, output: string): Promise<void> {
+/** Builds every platform this machine can into `output`, or the one named, and writes the manifest. */
+export async function buildDaemons(repository: string, output: string, only?: string): Promise<void> {
+    const builds = buildsFor(process.platform).filter(({ platform }) => only === undefined || platform === only);
+    if (builds.length === 0) {
+        throw new Error(`This machine builds no daemon for ${only}`);
+    }
     rmSync(output, { recursive: true, force: true });
-    const builds = buildsFor(process.platform);
-    if (!builds.some((build) => build.platform === 'darwin-universal')) {
+    if (only === undefined && !builds.some((build) => build.platform === 'darwin-universal')) {
         console.warn('Skipping the macOS daemon: it builds only on macOS. This bundle cannot install on macOS hosts.');
     }
     const conpty = builds.some((build) => companionsOf(build).length > 0) ? await fetchConpty() : undefined;
@@ -185,6 +189,6 @@ if (import.meta.main) {
     if (flag === '--add' && platform !== undefined) {
         await addDaemon(repository, output, platform);
     } else {
-        await buildDaemons(repository, output);
+        await buildDaemons(repository, output, flag === '--only' ? platform : undefined);
     }
 }

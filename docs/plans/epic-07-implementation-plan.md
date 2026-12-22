@@ -69,6 +69,7 @@ without restoring them.
 | P-141 | F2 joins the key map as `session.rename`, a command the Sessions list alone reads, whatever key it has: a program in the terminal keeps its F2.                                                                                                                                                                                                                                                                                                                                                |
 | P-142 | The + button opens a menu, New session in the default shell first, then each shell the host offers when it has more than one; the host's actions and the command palette list the same. The app asks each host for its shells when it connects.                                                                                                                                                                                                                                                |
 | P-143 | A default shell is kept per host by its profile ID, with its name to show while the host is not connected. If the host no longer has it, the session starts in the host's own default shell and the app says so.                                                                                                                                                                                                                                                                               |
+| P-144 | The accessibility suites of each desktop use `trc-ubuntu` while the test hosts are up, and This computer's own shell otherwise. `.github/workflows/accessibility.yml` runs them so on Linux x64 and arm64, macOS and Windows for every push. There a missing prerequisite fails the job instead of skipping the suite, and the release does not wait for it.                                                                                                                                   |
 
 ## 3. Design
 
@@ -206,23 +207,23 @@ release.
 
 ## 7. Status
 
-| Story  | Status                                                             | Commit |
-| ------ | ------------------------------------------------------------------ | ------ |
-| ST-94  | Done                                                               |        |
-| ST-95  | Done                                                               |        |
-| ST-96  | Done                                                               |        |
-| ST-97  | Done                                                               |        |
-| ST-98  | Done; its checks are `pnpm test:ax:linux` and `pnpm test:ax:gnome` |        |
-| ST-99  | Done                                                               |        |
-| ST-100 | Done; checked by `pnpm test:ax:gnome`                              |        |
-| ST-101 | Done                                                               |        |
-| ST-102 | Done; the AppImage part is checked with the real package in ST-106 |        |
-| ST-103 | Done; its end-to-end tests come with ST-108                        |        |
-| ST-104 | Done                                                               |        |
-| ST-105 | Not started                                                        |        |
-| ST-106 | Not started                                                        |        |
-| ST-107 | Not started                                                        |        |
-| ST-108 | Not started                                                        |        |
-| ST-109 | Not started                                                        |        |
-| ST-110 | Not started                                                        |        |
-| ST-111 | Not started                                                        |        |
+| Story  | Status                                                                                  | Commit |
+| ------ | --------------------------------------------------------------------------------------- | ------ |
+| ST-94  | Done                                                                                    |        |
+| ST-95  | Done                                                                                    |        |
+| ST-96  | Done                                                                                    |        |
+| ST-97  | Done                                                                                    |        |
+| ST-98  | Done; its checks are `pnpm test:ax:linux` and `pnpm test:ax:gnome`                      |        |
+| ST-99  | Done                                                                                    |        |
+| ST-100 | Done; checked by `pnpm test:ax:gnome`                                                   |        |
+| ST-101 | Done                                                                                    |        |
+| ST-102 | Done; the AppImage part is checked with the real package in ST-106                      |        |
+| ST-103 | Done; its end-to-end tests come with ST-108                                             |        |
+| ST-104 | Done                                                                                    |        |
+| ST-105 | Done here; the macOS and Windows probes wait for their first run in `accessibility.yml` |        |
+| ST-106 | Not started                                                                             |        |
+| ST-107 | Not started                                                                             |        |
+| ST-108 | Not started                                                                             |        |
+| ST-109 | Not started                                                                             |        |
+| ST-110 | Not started                                                                             |        |
+| ST-111 | Not started                                                                             |        |
