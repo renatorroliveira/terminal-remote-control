@@ -25,6 +25,29 @@ jobs:
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version: 24
+            # The runner takes ssh logins with this job's own key, from its own VM. sshd wants the account's folders closed to
+            # others and the account in macOS's group for ssh; if it still refuses, its log says why.
+            - run: |
+                  mkdir -m 700 -p mac-host ~/.ssh
+                  ssh-keygen -q -t ed25519 -N '' -f mac-host/id_ed25519
+                  { echo; cat mac-host/id_ed25519.pub; } >> ~/.ssh/authorized_keys
+                  chmod go-w ~
+                  chmod 700 ~/.ssh
+                  chmod 600 ~/.ssh/authorized_keys
+                  sudo hostname trc-mac
+                  sudo dseditgroup -o edit -a "$USER" -t user com.apple.access_ssh || true
+                  sudo launchctl enable system/com.openssh.sshd
+                  sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
+                  login() {
+                      ssh -i mac-host/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+                          127.0.0.1 launchctl print "gui/$(id -u)" > /dev/null
+                  }
+                  login || {
+                      ls -lde ~ ~/.ssh ~/.ssh/authorized_keys
+                      sudo /usr/sbin/sshd -T | grep -iE 'authorizedkeys|strictmodes|allow|deny|pubkey'
+                      sudo log show --last 1m --info --predicate 'process == "sshd" OR process == "sshd-session"' | tail -n 20
+                      exit 1
+                  }
             - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
               with:
                   toolchain: 1.99.1
@@ -36,16 +59,6 @@ jobs:
               env:
                   TRC_LIBGHOSTTY_HASH_ONLY: 1
             - run: node tools/build-daemon/build-daemon.ts --only darwin-universal
-            # The runner takes ssh logins with this job's own key, from its own VM.
-            - run: |
-                  mkdir -m 700 -p mac-host ~/.ssh
-                  ssh-keygen -q -t ed25519 -N '' -f mac-host/id_ed25519
-                  cat mac-host/id_ed25519.pub >> ~/.ssh/authorized_keys
-                  chmod 600 ~/.ssh/authorized_keys
-                  sudo hostname trc-mac
-                  sudo launchctl enable system/com.openssh.sshd
-                  sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
-                  ssh -i mac-host/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=accept-new 127.0.0.1 launchctl print "gui/$(id -u)" > /dev/null
             - run: |
                   mkdir "$RUNNER_TEMP/lima"
                   curl -fsSL -o "$RUNNER_TEMP/lima.tar.gz" "https://github.com/lima-vm/lima/releases/download/v$LIMA/lima-$LIMA-Darwin-x86_64.tar.gz"
