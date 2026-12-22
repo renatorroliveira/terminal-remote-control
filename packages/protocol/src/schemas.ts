@@ -54,7 +54,11 @@ const detachReason: z.ZodType<DetachReason> = z.enum(['attachedElsewhere', 'unsp
 const serviceManager: z.ZodType<ServiceManager> = z
     .enum(['systemd', 'launchd', 'openrc', 'windowsRun', 'detached', 'unspecified'])
     .catch('unspecified');
-const serviceInfo: z.ZodType<ServiceInfo> = z.object({ manager: serviceManager, sessionsEndAtLogout: z.boolean() });
+const serviceInfo: z.ZodType<ServiceInfo> = z.object({
+    manager: serviceManager,
+    sessionsEndAtLogout: z.boolean(),
+    startsAtLogin: z.boolean().exactOptional(),
+});
 const daemonDetails: z.ZodType<DaemonDetails> = z.object({
     home: z.string(),
     installRoot: z.string(),

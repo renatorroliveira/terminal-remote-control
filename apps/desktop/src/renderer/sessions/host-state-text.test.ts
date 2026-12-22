@@ -1,3 +1,4 @@
+import type { ServiceInfo } from '@trc/protocol';
 import { createIntl } from 'react-intl';
 import { describe, expect, it } from 'vitest';
 import type { ConnectionState } from '../../shared/connection';
@@ -46,6 +47,18 @@ describe('hostStateText', () => {
             local: true as const,
         };
         expect(hostStateText(intl, local)).toBe('Connected; programs end when you log out');
+    });
+
+    it('says when they outlive it on a Linux desktop, and nothing of it on macOS and Windows (US-7.2.3)', () => {
+        const text = (service: ServiceInfo): string =>
+            hostStateText(intl, { ...host({ status: 'connected', daemon: { ...daemon, service } }), local: true });
+        const outlives = 'Connected; programs keep running when you log out';
+        expect(text({ manager: 'systemd', sessionsEndAtLogout: false })).toBe(outlives);
+        expect(text({ manager: 'openrc', sessionsEndAtLogout: false })).toBe(outlives);
+        expect(text({ manager: 'detached', sessionsEndAtLogout: false, startsAtLogin: true })).toBe(outlives);
+        for (const manager of ['launchd', 'windowsRun', 'detached'] as const) {
+            expect(text({ manager, sessionsEndAtLogout: false })).toBe('Connected');
+        }
     });
 
     it('says Daemon removed for a host whose daemon the user removed, and what a daemon change is doing', () => {

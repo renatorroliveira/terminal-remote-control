@@ -199,22 +199,33 @@ impl ScopeLauncher {
 
 /// Whether logind's `KillUserProcesses` applies to `user`, after `KillExcludeUsers` and `KillOnlyUsers`.
 fn kills_user_processes(user: &str) -> bool {
-    let property = |name: &str| {
-        probe(
-            "busctl",
-            &[
-                "get-property",
-                "org.freedesktop.login1",
-                "/org/freedesktop/login1",
-                "org.freedesktop.login1.Manager",
-                name,
-            ],
-        )
-    };
-    let kills = property("KillUserProcesses").and_then(|output| parse_bool_property(&output));
-    let excluded = property("KillExcludeUsers").map(|output| parse_string_array(&output));
-    let only = property("KillOnlyUsers").map(|output| parse_string_array(&output));
+    let kills = logind_property("KillUserProcesses").and_then(|output| parse_bool_property(&output));
+    let excluded = logind_property("KillExcludeUsers").map(|output| parse_string_array(&output));
+    let only = logind_property("KillOnlyUsers").map(|output| parse_string_array(&output));
     kill_applies(kills == Some(true), excluded.as_deref(), only.as_deref(), user)
+}
+
+/// Asks logind for a property with systemd's `busctl`, or with D-Bus' own tool where elogind stands in for logind and
+/// systemd's are missing.
+fn logind_property(name: &str) -> Option<String> {
+    const LOGIND: [&str; 3] = [
+        "org.freedesktop.login1",
+        "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager",
+    ];
+    let [service, path, interface] = LOGIND;
+    probe("busctl", &["get-property", service, path, interface, name]).or_else(|| {
+        let args = [
+            "--system",
+            "--print-reply",
+            &format!("--dest={service}"),
+            path,
+            "org.freedesktop.DBus.Properties.Get",
+            &format!("string:{interface}"),
+            &format!("string:{name}"),
+        ];
+        probe("dbus-send", &args)
+    })
 }
 
 fn kill_applies(kills: bool, excluded: Option<&[String]>, only: Option<&[String]>, user: &str) -> bool {
@@ -223,16 +234,17 @@ fn kill_applies(kills: bool, excluded: Option<&[String]>, only: Option<&[String]
     kills && !listed(excluded) && (!restricted || listed(only))
 }
 
-/// Parses `busctl get-property` output for a boolean, such as `b true`.
+/// Parses a boolean, which `busctl get-property` ends with as `b true` and `dbus-send` as `variant boolean true`.
 fn parse_bool_property(output: &str) -> Option<bool> {
-    match output.trim().strip_prefix("b ")? {
-        "true" => Some(true),
-        "false" => Some(false),
+    let mut words = output.split_whitespace().rev();
+    match (words.next()?, words.next()?) {
+        ("true", "b" | "boolean") => Some(true),
+        ("false", "b" | "boolean") => Some(false),
         _ => None,
     }
 }
 
-/// Parses `busctl get-property` output for a string array, such as `as 2 "root" "bob"`.
+/// Parses a string array, each string of which both tools quote, such as `as 2 "root" "bob"`.
 fn parse_string_array(output: &str) -> Vec<String> {
     output.split('"').skip(1).step_by(2).map(str::to_owned).collect()
 }
@@ -308,6 +320,24 @@ mod tests {
         assert_eq!(facts(true, false, true).mode(), ServiceMode::Systemd);
         assert_eq!(facts(true, false, false).mode(), ServiceMode::Detached);
         assert_eq!(facts(false, true, true).mode(), ServiceMode::Detached);
+    }
+
+    #[test]
+    fn reads_logind_as_systemd_or_as_dbus_tells_it_us_7_2_3() {
+        let reply = "method return time=1.2 sender=:1.3 -> destination=:1.9 serial=7 reply_serial=2\n   variant       ";
+        for (output, value) in [
+            ("b true\n".to_owned(), Some(true)),
+            ("b false\n".to_owned(), Some(false)),
+            (format!("{reply}boolean true\n"), Some(true)),
+            (format!("{reply}boolean false\n"), Some(false)),
+            (String::new(), None),
+            ("s \"true\"\n".to_owned(), None),
+        ] {
+            assert_eq!(parse_bool_property(&output), value, "{output}");
+        }
+        let users = format!("{reply}array [\n         string \"root\"\n         string \"bob\"\n      ]\n");
+        assert_eq!(parse_string_array(&users), ["root", "bob"]);
+        assert_eq!(parse_string_array("as 2 \"root\" \"bob\"\n"), ["root", "bob"]);
     }
 
     #[test]

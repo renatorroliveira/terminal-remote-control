@@ -116,4 +116,27 @@ describe.skipIf(missing !== undefined)('the daemon on hosts with a service manag
         },
         60_000,
     );
+
+    it('keeps sessions made over ssh on a Linux desktop nobody is logged in to, whose own app registered the daemon (US-2.4.3)', async () => {
+        const alias = 'trc-systemd';
+        const host = await connectLive(alias);
+        const daemon = `$(ls -d ~/${host.root}/versions/*/trcd | head -n 1)`;
+        const unit = `trcd-$(printf %s ~/${host.root} | sha256sum | cut -c 1-8).service`;
+        try {
+            ssh(alias, `${daemon} bridge --local </dev/null >/dev/null; systemctl --user is-enabled ${unit}`);
+            host.connection.close();
+            ssh(alias, `kill ${corePid(host)}`);
+            await new Promise((settled) => setTimeout(settled, LOGOUT_SETTLE_MS));
+
+            const again = await connectLive(alias, { root: host.root });
+            await again.session();
+            const pids = await shellPids(again);
+            expect(pids).toHaveLength(1);
+            again.connection.close();
+            await new Promise((settled) => setTimeout(settled, LOGOUT_SETTLE_MS));
+            expect(running(alias, pids)).toEqual(pids);
+        } finally {
+            ssh(alias, `systemctl --user disable --now ${unit}; rm -f ~/.config/systemd/user/${unit}`);
+        }
+    }, 90_000);
 });

@@ -12,6 +12,12 @@ import { dockerEnvironment, REPOSITORY } from './hosts.ts';
 /** The images the tests run in. */
 export const IMAGES: readonly string[] = ['ubuntu:24.04', 'alpine:3.23', 'rockylinux/rockylinux:9'];
 
+/** What each image must have, by the variable that has its tests fail rather than skip without it. */
+const EXPECTED = [
+    ['ubuntu', 'TRC_TEST_EXPECT_PWSH'],
+    ['alpine', 'TRC_TEST_EXPECT_OPENRC'],
+] as const;
+
 /** Where the container sees the repository's `target` folder. */
 const TARGET_MOUNT = '/target';
 const BUNDLES = [
@@ -76,7 +82,8 @@ function installPwsh(): string {
 }
 
 /**
- * The Dockerfile line that adds the shells TRC integrates (US-5.1), with PowerShell on Ubuntu (US-6.3.1); docker
+ * The Dockerfile line that adds the shells TRC integrates (US-5.1), with PowerShell on Ubuntu (US-6.3.1), and OpenRC on
+ * Alpine for the core's user service (US-7.2.1); docker
  * keeps the layer for later runs.
  */
 export function shellsFor(image: string): string {
@@ -88,7 +95,7 @@ export function shellsFor(image: string): string {
         ].join(' ');
     }
     if (image.startsWith('alpine')) {
-        return 'RUN apk add --no-cache bash zsh fish';
+        return 'RUN apk add --no-cache bash zsh fish openrc';
     }
     return 'RUN dnf install -y --setopt=install_weak_deps=False zsh && dnf clean all';
 }
@@ -153,7 +160,8 @@ function runInImages(target: string, binaries: readonly string[], extra: readonl
         run('docker', ['build', '-q', '-t', tag, '-'], `FROM ${image}\n${shellsFor(image)}\n`);
         const binary = `TRC_TEST_TRCD=${TARGET_MOUNT}/${muslTarget()}/release/trcd`;
         const mount = `${target}:${TARGET_MOUNT}:ro`;
-        const expectations = image.startsWith('ubuntu') ? ['-e', 'TRC_TEST_EXPECT_PWSH=1'] : [];
+        const expected = EXPECTED.find(([start]) => image.startsWith(start))?.[1];
+        const expectations = expected === undefined ? [] : ['-e', `${expected}=1`];
         run('docker', [
             'run',
             '--rm',

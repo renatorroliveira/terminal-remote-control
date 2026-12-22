@@ -1052,15 +1052,16 @@ export class Shell {
      * Says, once until launchd runs it again, that This computer's daemon runs without its LaunchAgent, so it neither
      * starts at login nor restarts after a crash, and what to do (US-4.1.3, US-4.3.2, US-4.4.1); on Windows, that it
      * will not start at sign-in, as when the user turned it off in Settings' startup apps (US-6.2.1, P-100); on Linux,
-     * that nothing starts it at login where the user has neither systemd nor OpenRC, which is no error (US-7.2.1).
+     * that nothing starts it at login where neither systemd nor OpenRC would register it, which is no error, and what
+     * logging out does then (US-7.2.1, US-7.2.3).
      */
     #reportLocalService(host: HostEntry): void {
         const state = host.state;
         if (host.local !== true || state.status !== 'connected') {
             return;
         }
-        const manager = state.daemon.service?.manager;
-        if (manager === undefined || STARTS_AT_LOGIN.has(manager)) {
+        const service = state.daemon.service;
+        if (service === undefined || service.startsAtLogin === true || STARTS_AT_LOGIN.has(service.manager)) {
             this.#withoutAgent.delete(host.id);
             return;
         }
@@ -1070,7 +1071,8 @@ export class Shell {
         this.#withoutAgent.add(host.id);
         const { intl, announcer, notifications } = this.#options;
         const { message, level } = NO_LOGIN_START[this.#keymap.platform];
-        const text = intl.formatMessage(message, { host: host.destination });
+        const ends = service.sessionsEndAtLogout ? 'yes' : 'no';
+        const text = intl.formatMessage(message, { host: host.destination, ends });
         announcer.announce(text, { group: `${host.id}/service` });
         notifications.add({ text, level });
     }

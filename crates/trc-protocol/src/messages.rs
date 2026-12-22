@@ -133,6 +133,11 @@ pub struct ServiceInfo {
     /// Whether the host ends the user's processes once the last connection closes, so sessions end with it
     /// (US-2.4.4).
     pub sessions_end_at_logout: bool,
+    /// True where a service registered on a Linux desktop starts the daemon at login, though it may not run this one: a
+    /// daemon that ran before is registered where it is (US-7.2.1). Absent otherwise, and from older daemons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub starts_at_login: Option<bool>,
 }
 
 /// Where the host's daemon keeps its files and since when it runs: the host's details (US-3.3.1), and the home

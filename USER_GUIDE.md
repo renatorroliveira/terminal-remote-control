@@ -862,15 +862,18 @@ unless you choose another, and work like any host's, from restore to sharing and
 desktop's environment, so graphical programs, your SSH agent and the session bus work in them.
 
 - **Setup.** At first launch, and whenever its daemon is missing, TRC installs it in the TRC home, `~/.trc`, and
-  registers it with your user's service manager, so it starts when you log in and again if it crashes: with systemd as
+  registers it with your user's service manager, so it starts when you log in to the desktop and again if it crashes:
+  with systemd as
   `~/.config/systemd/user/trcd-<8 hexadecimal digits>.service`, with OpenRC as
   `~/.config/rc/init.d/trcd-<8 hexadecimal digits>` in your default runlevel. Nothing asks for root. Without either,
-  the daemon runs on its own, and TRC says that nothing starts it at login.
+  or where they refuse it, the daemon runs on its own, and TRC says that nothing starts it at login and what logging out
+  does.
 - **What survives.** Sessions keep running when you quit the app, when it crashes, and when the daemon is updated or
   crashes. Under systemd, logging out ends their programs unless your user has lingering on
   (`loginctl enable-linger`); your sessions come back when you log in and TRC connects, below their saved scrollback,
-  each in a new shell, as on any host [after a restart](#after-a-restart). This computer's state then reads
-  "programs end when you log out".
+  each in a new shell, as on any host [after a restart](#after-a-restart). Elsewhere they keep running, unless
+  elogind's `KillUserProcesses` is on. This computer's state says which: "programs end when you log out", or "programs
+  keep running when you log out".
 
 This computer can't be forgotten, and its install location can't be moved. Remove daemon, in its details, ends its
 sessions, removes its service and deletes what it wrote; Connect installs it again.

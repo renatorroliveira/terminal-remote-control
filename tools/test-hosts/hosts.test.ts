@@ -72,7 +72,7 @@ describe('the test-host tools (D-69)', () => {
             '/target/x/release/deps/trcd-1',
         );
         expect(runScript(['/target/a'])).toContain("for binary in '/target/a'; do");
-        expect(shellsFor('alpine:3.23')).toBe('RUN apk add --no-cache bash zsh fish');
+        expect(shellsFor('alpine:3.23')).toBe('RUN apk add --no-cache bash zsh fish openrc');
         const ubuntu = shellsFor('ubuntu:24.04');
         expect(ubuntu).toContain(`powershell-${PWSH.version}-linux-$arch.tar.gz`);
         expect(ubuntu).toContain(`x86_64) arch=x64; sum=${PWSH.sha256.x86_64};;`);

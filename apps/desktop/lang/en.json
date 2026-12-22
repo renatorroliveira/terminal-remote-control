@@ -172,8 +172,8 @@
     "description": "Announced and listed when This computer’s daemon is not run by launchd (US-4.1.3)."
   },
   "announce.noLoginStart": {
-    "defaultMessage": "TRC found no systemd or OpenRC session for your user, so nothing starts {host}’s daemon at login or after a crash. Your sessions come back when the app connects again.",
-    "description": "Announced and listed when This computer’s daemon on Linux runs without a service manager (US-7.2.1)."
+    "defaultMessage": "TRC could not register {host}’s daemon with systemd or OpenRC, so nothing starts it at login or after a crash; your sessions come back when the app connects again. {ends, select, yes {Programs end when you log out.} other {Programs keep running when you log out.}}",
+    "description": "Announced and listed when no service manager starts This computer’s daemon on Linux (US-7.2.1); ends is yes when logging out ends its programs (US-7.2.3)."
   },
   "announce.noSession": {
     "defaultMessage": "No session is open.",
@@ -1156,6 +1156,10 @@
   "host.localEndsAtLogout": {
     "defaultMessage": "Connected; programs end when you log out",
     "description": "State of This computer on Linux when logging out ends its sessions (US-7.2.3)."
+  },
+  "host.localOutlivesLogout": {
+    "defaultMessage": "Connected; programs keep running when you log out",
+    "description": "State of This computer on Linux when logging out ends none of its sessions (US-7.2.3)."
   },
   "host.reconnecting": {
     "defaultMessage": "Reconnecting",

@@ -1,3 +1,4 @@
+import type { ServiceInfo } from '@trc/protocol';
 import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { connectStepMessages, touchMessage } from './host-messages';
 import { hostStateMessages } from './messages';
@@ -15,9 +16,8 @@ export function hostStateText(intl: IntlShape, host: HostEntry): string {
         return intl.formatMessage(daemon);
     }
     const state = host.state;
-    if (state.status === 'connected' && state.daemon.service?.sessionsEndAtLogout === true) {
-        const ends = host.local === true ? 'localEndsAtLogout' : 'connectedEndsAtLogout';
-        return intl.formatMessage(hostStateMessages[ends]);
+    if (state.status === 'connected') {
+        return intl.formatMessage(hostStateMessages[connectedState(host, state.daemon.service)]);
     }
     if (state.status === 'connecting') {
         return state.touch === undefined
@@ -39,4 +39,20 @@ function daemonStateMessage(host: HostEntry): MessageDescriptor | undefined {
     return host.daemonRemoved === true && (status === 'idle' || status === 'closed')
         ? hostStateMessages.daemonRemoved
         : undefined;
+}
+
+/**
+ * Which message says that a host is connected and what ends its programs, where that is not plain: a host that ends them
+ * with the last connection, and a Linux desktop, whose service manager decides what logging out does (US-7.2.3).
+ */
+function connectedState(
+    host: HostEntry,
+    service: ServiceInfo | undefined,
+): 'connected' | 'connectedEndsAtLogout' | 'localEndsAtLogout' | 'localOutlivesLogout' {
+    if (service?.sessionsEndAtLogout === true) {
+        return host.local === true ? 'localEndsAtLogout' : 'connectedEndsAtLogout';
+    }
+    const linuxDesktop =
+        service?.manager === 'systemd' || service?.manager === 'openrc' || service?.startsAtLogin === true;
+    return host.local === true && linuxDesktop ? 'localOutlivesLogout' : 'connected';
 }

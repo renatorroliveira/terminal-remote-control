@@ -161,6 +161,7 @@ impl HostService {
                 } else {
                     facts.sessions_end_at_logout()
                 },
+                starts_at_login: None,
             },
             scope,
         }
@@ -181,6 +182,7 @@ impl HostService {
             info: ServiceInfo {
                 manager,
                 sessions_end_at_logout: false,
+                starts_at_login: None,
             },
         }
     }

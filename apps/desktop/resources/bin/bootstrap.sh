@@ -284,17 +284,20 @@ remove_service_file() {
 }
 
 # Removes the systemd unit a Linux desktop registered for the core (P-128).
-# systemd names the unit's file, which another XDG_CONFIG_HOME may hold.
+# systemd names the unit's file, which another XDG_CONFIG_HOME may hold, or the
+# transient one an ssh bridge ran the core in; the registered one then waits in
+# the user's own folder.
 remove_unit() {
     unit=$(systemctl --user show "$1" --property=FragmentPath --value 2>/dev/null)
     systemctl --user stop "$1" >/dev/null 2>&1
     case $unit in
-    */systemd/user/"$1")
-        systemctl --user disable "$1" >/dev/null 2>&1
-        remove_service_file "$unit"
-        systemctl --user daemon-reload >/dev/null 2>&1
-        ;;
+    */systemd/user/"$1") ;;
+    *) unit=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$1 ;;
     esac
+    [ -f "$unit" ] || return 0
+    systemctl --user disable "$1" >/dev/null 2>&1
+    remove_service_file "$unit"
+    systemctl --user daemon-reload >/dev/null 2>&1
 }
 
 # Removes the OpenRC service a Linux desktop registered for the core (P-128).

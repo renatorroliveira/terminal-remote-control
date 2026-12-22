@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use trc_protocol::frame::{Frame, FrameKind};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, DaemonDetails, ErrorCode, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
-    ServerMessage, SessionChange, SessionId, SessionOptions, SessionState, TerminalSize, negotiate,
+    ServerMessage, ServiceInfo, SessionChange, SessionId, SessionOptions, SessionState, TerminalSize, negotiate,
 };
 
 use super::size::size_problem;
@@ -85,6 +85,22 @@ impl Core {
         self.bring_back_waiting();
     }
 
+    /// How the core runs, with whether it is registered to start at login by now: the bridge that brings an app registers
+    /// a core that ran before (P-119).
+    #[cfg(target_os = "linux")]
+    fn service_now(&self) -> ServiceInfo {
+        let registered = crate::registration::starts_at_login(self.context.details.install_root.as_ref());
+        ServiceInfo {
+            starts_at_login: registered.then_some(true),
+            ..self.context.service
+        }
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn service_now(&self) -> ServiceInfo {
+        self.context.service
+    }
+
     /// Answers a hello, and says whether the app may go on.
     fn on_hello(&mut self, client: ClientId, min_proto: u32, max_proto: u32) -> bool {
         let Some(proto) = negotiate((MIN_PROTOCOL_VERSION, PROTOCOL_VERSION), (min_proto, max_proto)) else {
@@ -107,7 +123,7 @@ impl Core {
             daemon_version: env!("CARGO_PKG_VERSION").into(),
             binary_sha256: self.context.binary_sha256.clone(),
             caps: Vec::new(),
-            service: Some(self.context.service),
+            service: Some(self.service_now()),
             details: Some(DaemonDetails {
                 uptime_ms: Some(now_millis().saturating_sub(self.context.details.started_at)),
                 ..self.context.details.clone()

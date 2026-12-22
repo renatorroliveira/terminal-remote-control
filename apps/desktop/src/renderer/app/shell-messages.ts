@@ -357,12 +357,12 @@ export const hostAnnouncements = {
         description:
             'Announced and listed when This computer’s daemon on Windows will not start at sign-in (US-6.2.1).',
     }),
-    noLoginStart: defineMessage<{ host: string }>({
+    noLoginStart: defineMessage<{ host: string; ends: string }>({
         id: 'announce.noLoginStart',
         defaultMessage:
-            'TRC found no systemd or OpenRC session for your user, so nothing starts {host}’s daemon at login or after a crash. Your sessions come back when the app connects again.',
+            'TRC could not register {host}’s daemon with systemd or OpenRC, so nothing starts it at login or after a crash; your sessions come back when the app connects again. {ends, select, yes {Programs end when you log out.} other {Programs keep running when you log out.}}',
         description:
-            'Announced and listed when This computer’s daemon on Linux runs without a service manager (US-7.2.1).',
+            'Announced and listed when no service manager starts This computer’s daemon on Linux (US-7.2.1); ends is yes when logging out ends its programs (US-7.2.3).',
     }),
     noLaunchAgent: defineMessage<{ host: string }>({
         id: 'announce.noLaunchAgent',

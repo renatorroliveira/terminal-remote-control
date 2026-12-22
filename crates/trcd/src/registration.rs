@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use rustix::fs::Mode;
 
-use crate::service::{probe, root_hash8, succeeds, succeeds_within};
+use crate::service::{HostFacts, ServiceMode, probe, root_hash8, succeeds, succeeds_within};
 
 /// How long the service manager may take to start or stop the core.
 const CHANGE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -31,6 +31,16 @@ pub struct Registration {
     /// `trcd-<hash8>`, as the transient unit and the LaunchAgent are named.
     name: String,
     file: PathBuf,
+}
+
+/// Whether a service that starts the core of `root` at login is registered, whatever manager runs now; it asks the disk
+/// alone.
+pub fn starts_at_login(root: &Path) -> bool {
+    config_home().is_some_and(|config| {
+        [Manager::Systemd, Manager::OpenRc]
+            .into_iter()
+            .any(|manager| Registration::new(manager, root, &config).is_registered())
+    })
 }
 
 /// The service for `root` with the manager that runs for this user, or `None` where neither does.
@@ -80,7 +90,8 @@ impl Registration {
     }
 
     /// Registers the service to run `binary` at login, or points the registered one at it, and starts nothing. A
-    /// service the user turned off stays off, as only a new one is turned on.
+    /// service the user turned off stays off, as only a new one is turned on; so a new one that cannot be leaves nothing
+    /// behind, and the next connection tries again.
     pub fn register(&self, binary: &Path, umask: Mode) -> io::Result<()> {
         let new = !self.is_registered();
         let changed = self.write(&self.text(binary, umask)?)?;
@@ -98,7 +109,24 @@ impl Registration {
         if read && enabled {
             return Ok(());
         }
+        if new {
+            self.forget();
+        }
         Err(self.refused("register"))
+    }
+
+    fn forget(&self) {
+        let _ = std::fs::remove_file(&self.file);
+        if self.manager == Manager::Systemd {
+            succeeds("systemctl", &["--user", "daemon-reload"]);
+        }
+    }
+
+    /// Whether sessions outlive the ssh connection that made them when this service runs their core. OpenRC's leave the
+    /// core's service, while systemd ends all of the user's units and scopes once their last login ends, unless
+    /// lingering is on (US-2.4.3); a core it runs already serves all the same, as another one cannot start beside it.
+    pub fn suits_ssh(&self, facts: impl FnOnce() -> HostFacts) -> bool {
+        self.manager == Manager::OpenRc || self.is_running() || facts().mode() == ServiceMode::Systemd
     }
 
     /// Registers the service as [`Self::register`] does, and starts it now.
@@ -202,14 +230,16 @@ impl Manager {
     }
 }
 
-/// The systemd unit: as D-44's transient one, but started at login.
+/// The systemd unit: as D-44's transient one, but started with the graphical session. Every login reaches
+/// `default.target`, one over ssh included, whose end then takes the sessions along (US-2.4.3); GNOME and KDE Plasma
+/// reach `graphical-session.target`.
 fn unit_text(binary: &str, umask: Mode) -> String {
     format!(
         "# Written by Terminal Remote Control for the sessions of this computer; Remove daemon deletes it.\n\
          [Unit]\nDescription=Terminal Remote Control daemon\nStartLimitIntervalSec=60\nStartLimitBurst=10\n\n\
          [Service]\nExecStart={} core --systemd --registered\nWorkingDirectory=/\nUMask={:04o}\n\
          Restart=on-failure\nRestartSec=1\nRestartPreventExitStatus=75 78\nKillMode=process\n\n\
-         [Install]\nWantedBy=default.target\n",
+         [Install]\nWantedBy=graphical-session.target\n",
         systemd_quoted(binary),
         umask.bits()
     )
@@ -226,7 +256,8 @@ fn systemd_quoted(word: &str) -> String {
 }
 
 /// The OpenRC service. `supervise-daemon` starts a core again whatever its exit status, one that refused to start
-/// included, so it gives up after 10 restarts in a minute; the next bridge starts it again.
+/// included, so it gives up after 10 restarts in two minutes, as each may wait 5 s for another core's lock first; the
+/// next bridge starts it again.
 fn script_text(binary: &str, umask: Mode) -> io::Result<String> {
     if !binary.chars().all(plain_in_script) {
         return Err(io::Error::other(
@@ -238,7 +269,7 @@ fn script_text(binary: &str, umask: Mode) -> io::Result<String> {
          # Written by Terminal Remote Control for the sessions of this computer; Remove daemon deletes it.\n\
          description=\"Terminal Remote Control daemon\"\nsupervisor=supervise-daemon\ncommand={binary}\n\
          command_args=\"core --openrc\"\ndirectory=/\numask={:04o}\n\
-         respawn_delay=1\nrespawn_max=10\nrespawn_period=60\n",
+         respawn_delay=1\nrespawn_max=10\nrespawn_period=120\n",
         umask.bits()
     ))
 }
@@ -282,7 +313,7 @@ mod tests {
         let text = unit_text(BINARY, UMASK);
         for line in [
             "ExecStart=\"/home/me/.trc/versions/ab12/trcd\" core --systemd --registered",
-            "WantedBy=default.target",
+            "WantedBy=graphical-session.target",
             "Restart=on-failure",
             "RestartPreventExitStatus=75 78",
             "KillMode=process",
@@ -309,7 +340,7 @@ mod tests {
             "command=/home/me/.trc/versions/ab12/trcd",
             "command_args=\"core --openrc\"",
             "respawn_max=10",
-            "respawn_period=60",
+            "respawn_period=120",
             "umask=0022",
         ] {
             assert!(text.lines().any(|written| written == line), "{line} in {text}");

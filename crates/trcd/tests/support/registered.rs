@@ -1,6 +1,8 @@
 //! What the tests of a registered core share, whichever service manager runs it (US-7.2.1, P-128).
 
 use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use trc_protocol::{
@@ -16,6 +18,33 @@ const RESTART_WAIT: Duration = Duration::from_secs(20);
 pub fn core_pid(installed: &Installed) -> Option<u32> {
     let lock = std::fs::read_to_string(installed.root.join("run/core.lock")).ok()?;
     lock.lines().next()?.parse().ok()
+}
+
+/// Has the app's bootstrap script, run by `shell` (`/bin/sh -s` with the environment it needs), do `command` on the
+/// install, and returns what it answered. As the app does, it sends the command only once the script said hello: dash
+/// reads ahead of the script it runs.
+pub fn bootstrap(installed: &Installed, shell: &mut Command, command: &str) -> String {
+    let script = include_str!("../../../../apps/desktop/resources/bin/bootstrap.sh");
+    let mut child = shell.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    write!(input, "TRC_NONCE=n\nTRC_ROOT='{}'\n{script}", installed.root.display()).unwrap();
+    let mut answer = String::new();
+    while !answer.contains("n HELLO") {
+        assert_ne!(output.read_line(&mut answer).unwrap(), 0, "no hello: {answer}");
+    }
+    write!(input, "{command}\nEXIT\n").unwrap();
+    drop(input);
+    output.read_to_string(&mut answer).unwrap();
+    child.wait().unwrap();
+    answer
+}
+
+/// Has the running core's lock name an older version, so the next bridge replaces the core, and returns its process ID.
+pub fn pretend_older_core(installed: &Installed) -> u32 {
+    let pid = core_pid(installed).expect("a running core");
+    std::fs::write(installed.root.join("run/core.lock"), format!("{pid}\n0.0.1\nnone\n")).unwrap();
+    pid
 }
 
 /// Waits until a core other than `before` serves the install.

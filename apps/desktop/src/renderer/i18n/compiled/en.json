@@ -628,7 +628,7 @@
   "announce.noLoginStart": [
     {
       "type": 0,
-      "value": "TRC found no systemd or OpenRC session for your user, so nothing starts "
+      "value": "TRC could not register "
     },
     {
       "type": 1,
@@ -636,7 +636,29 @@
     },
     {
       "type": 0,
-      "value": "’s daemon at login or after a crash. Your sessions come back when the app connects again."
+      "value": "’s daemon with systemd or OpenRC, so nothing starts it at login or after a crash; your sessions come back when the app connects again. "
+    },
+    {
+      "type": 5,
+      "value": "ends",
+      "options": {
+        "yes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Programs end when you log out."
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Programs keep running when you log out."
+            }
+          ]
+        }
+      }
     }
   ],
   "announce.noSession": [
@@ -2979,6 +3001,12 @@
     {
       "type": 0,
       "value": "Connected; programs end when you log out"
+    }
+  ],
+  "host.localOutlivesLogout": [
+    {
+      "type": 0,
+      "value": "Connected; programs keep running when you log out"
     }
   ],
   "host.reconnecting": [

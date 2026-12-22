@@ -13,4 +13,9 @@ manager: ServiceManager,
  * Whether the host ends the user's processes once the last connection closes, so sessions end with it
  * (US-2.4.4).
  */
-sessionsEndAtLogout: boolean, };
+sessionsEndAtLogout: boolean, 
+/**
+ * True where a service registered on a Linux desktop starts the daemon at login, though it may not run this one: a
+ * daemon that ran before is registered where it is (US-7.2.1). Absent otherwise, and from older daemons.
+ */
+startsAtLogin?: boolean, };

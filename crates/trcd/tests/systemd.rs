@@ -10,7 +10,9 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use support::Installed;
-use support::registered::{core_pid, create_session, greeted, kill, running_session, wait_for_another_core};
+use support::registered::{
+    core_pid, create_session, greeted, kill, pretend_older_core, running_session, wait_for_another_core,
+};
 use trc_protocol::ServiceManager;
 use trcd::service::root_hash8;
 
@@ -101,16 +103,41 @@ async fn registers_the_core_at_login_and_keeps_every_session_through_a_crash_and
     registered.bridge(&["bridge"]);
     assert_ne!(core_pid(installed), Some(second));
     let (mut client, service) = greeted(installed).await;
+    let manager = if Registered::lingers() {
+        ServiceManager::Systemd
+    } else {
+        ServiceManager::Detached
+    };
     assert_eq!(
-        service.manager,
-        ServiceManager::Systemd,
-        "an ssh bridge starts the registered unit (P-128)"
+        service.manager, manager,
+        "an ssh bridge starts what outlives its login (P-147)"
     );
+    assert_eq!(service.starts_at_login, Some(true));
     assert_eq!(
         running_session(&mut client).await.pid,
         Some(shell),
         "a stop ended the session"
     );
+}
+
+#[tokio::test]
+async fn an_upgrade_stays_in_the_unit_and_ends_no_session_us_2_5_3() {
+    let Some(registered) = Registered::new() else {
+        return;
+    };
+    let installed = &registered.installed;
+    registered.bridge(&["bridge", "--local"]);
+    let (mut client, _) = greeted(installed).await;
+    let shell = create_session(&mut client).await;
+    drop(client);
+    for args in [&["bridge", "--local"][..], &["bridge"]] {
+        let old = pretend_older_core(installed);
+        registered.bridge(args);
+        assert_ne!(core_pid(installed), Some(old), "{args:?}");
+        let (mut client, service) = greeted(installed).await;
+        assert_eq!(service.manager, ServiceManager::Systemd, "{args:?}");
+        assert_eq!(running_session(&mut client).await.pid, Some(shell), "{args:?}");
+    }
 }
 
 #[tokio::test]

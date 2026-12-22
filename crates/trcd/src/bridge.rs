@@ -34,9 +34,10 @@ pub fn run(layout: &InstallLayout, local: bool) -> io::Result<()> {
 async fn connect_or_start(layout: &InstallLayout, local: bool) -> io::Result<Stream> {
     let uid = crate::user::current()?;
     let run = RunDir::for_root(&layout.root, &uid);
+    let mut supervised = false;
     if run.dir.exists() {
         verify_private_dir(&run.dir, &uid)?;
-        replace_older_core(layout, &run);
+        supervised = replace_older_core(layout, &run);
         if let Ok(stream) = connect(&run.core_socket()).await {
             if local {
                 platform::register_core(layout);
@@ -45,7 +46,7 @@ async fn connect_or_start(layout: &InstallLayout, local: bool) -> io::Result<Str
         }
     }
     let mark = platform::log_mark(layout);
-    platform::start_core(layout, local)?;
+    platform::start_core(layout, local, supervised)?;
     let stream = connect_with_retry(&run.core_socket(), CORE_START_TIMEOUT)
         .await
         .map_err(|error| platform::with_what_the_core_said(error, layout, mark))?;
@@ -55,20 +56,23 @@ async fn connect_or_start(layout: &InstallLayout, local: bool) -> io::Result<Str
 
 /// Stops a running core older than this bridge, so the core started next is this version. One bridge at a time
 /// decides, under `upgrade.lock`, from a fresh look at the running core, so two bridges never stop the core one of
-/// them just started. A core that will not stop keeps serving: the app then talks to it in a protocol both speak.
-fn replace_older_core(layout: &InstallLayout, run: &RunDir) {
+/// them just started. A core that will not stop keeps serving: the app then talks to it in a protocol both speak. Says
+/// whether the registered service ran the core it stopped, which then runs the new one too.
+fn replace_older_core(layout: &InstallLayout, run: &RunDir) -> bool {
     if older_core(run).is_none() {
-        return;
+        return false;
     }
     let Ok(_lock) = lock_upgrades(run) else {
-        return;
+        return false;
     };
     let Some(core) = older_core(run) else {
-        return;
+        return false;
     };
+    let supervised = platform::service_runs_core(layout);
     if let Err(error) = stop_core(&core, layout, run) {
         eprintln!("trcd: the older core was not replaced: {error}");
     }
+    supervised
 }
 
 fn older_core(run: &RunDir) -> Option<RunningCore> {
@@ -112,10 +116,12 @@ mod platform {
 
     /// Starts the core under the host's service manager where that keeps sessions longer, otherwise detached. A
     /// manager that cannot start it falls back to detached, unless the manager runs the install's own core, which then
-    /// serves.
-    pub fn start_core(layout: &InstallLayout, local: bool) -> io::Result<()> {
+    /// serves. `supervised` says that the registered service ran the core this one replaces.
+    pub fn start_core(layout: &InstallLayout, local: bool, supervised: bool) -> io::Result<()> {
         let binary = newest_core_binary(layout);
-        match start_registered(&binary, &layout.root, local).or_else(|| start_supervised(&binary, &layout.root)) {
+        match start_registered(&binary, &layout.root, local || supervised)
+            .or_else(|| start_supervised(&binary, &layout.root))
+        {
             Some(Ok(())) => return Ok(()),
             Some(Err(error)) => eprintln!("trcd: {error}; starting the core detached"),
             None => {}
@@ -133,11 +139,19 @@ mod platform {
         }
     }
 
-    /// Starts the core as the service a Linux desktop registers for its own sessions (P-119), or that it registered
-    /// before when the bridge comes over ssh, so one root never has a core started in two ways (P-128); `None` where
-    /// neither applies.
-    fn start_registered(binary: &Path, root: &Path, local: bool) -> Option<io::Result<()>> {
-        let service = registration::find(root).filter(|service| local || service.is_registered())?;
+    /// Whether the service registered for this install runs its core now.
+    pub fn service_runs_core(layout: &InstallLayout) -> bool {
+        registration::find(&layout.root).is_some_and(|service| service.is_registered() && service.is_running())
+    }
+
+    /// Starts the core as the service a Linux desktop registers for its own sessions (P-119). A bridge that comes over
+    /// ssh, for which `always` is false, does so only where the service is registered and keeps its sessions as long as
+    /// a detached core would (P-128, P-147); `None` where neither applies.
+    fn start_registered(binary: &Path, root: &Path, always: bool) -> Option<io::Result<()>> {
+        let uid = rustix::process::geteuid().as_raw();
+        let facts = || read_host_facts(&current_account().user, uid);
+        let service = registration::find(root)
+            .filter(|service| always || (service.is_registered() && service.suits_ssh(facts)))?;
         let started = service.start(binary, current_umask());
         Some(started.or_else(|error| if service.is_running() { Ok(()) } else { Err(error) }))
     }
@@ -211,11 +225,16 @@ mod platform {
     /// How long `core --detach` has to start the core and end.
     const DETACH_TIMEOUT_MS: u32 = 10_000;
 
+    /// No service registers a core on Windows.
+    pub fn service_runs_core(_layout: &InstallLayout) -> bool {
+        false
+    }
+
     /// Points the user's Run value at the newest installed core, so it starts at the next sign-in (P-100), then starts
     /// that core now through `core --detach`, outside the app's job and process tree, as the core's parent is that
     /// process, which ends at once. A Run value that cannot be written only costs the start at sign-in, which the core
     /// reports (US-6.2.1).
-    pub fn start_core(layout: &InstallLayout, _local: bool) -> io::Result<()> {
+    pub fn start_core(layout: &InstallLayout, _local: bool, _supervised: bool) -> io::Result<()> {
         let binary = newest_core_binary(layout);
         if let Err(error) = crate::autostart::register(&binary, &layout.root) {
             eprintln!("trcd: the core will not start at sign-in: {error}");

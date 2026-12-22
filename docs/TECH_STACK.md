@@ -681,7 +681,10 @@ version and the binary's SHA-256 and runs anywhere.
 **Linux service mode (US-2.4, D-44).** The app uses systemd only as the host
 already has it: it never runs `loginctl enable-linger` and writes nothing
 outside the install root. A Linux desktop's own daemon is the exception (D-74):
-the app registers it as a systemd or OpenRC user service that starts at login.
+the app registers it as a systemd or OpenRC user service that starts with the
+desktop. An ssh connection to that computer uses the systemd unit only where it
+runs the core already or the rules below pick systemd, as systemd ends the unit
+and its sessions with the user's last login (P-147).
 
 1. If `loginctl show-user` reports `Linger=yes`, the bridge starts the core as
    a transient user unit, `systemd-run --user --unit trcd-<root hash>` with

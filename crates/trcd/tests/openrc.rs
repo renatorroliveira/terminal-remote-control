@@ -1,6 +1,7 @@
 //! The core as an OpenRC user service (US-7.2.1, P-119, P-128): This computer's bridge registers it, OpenRC restarts it
 //! after a crash, and no step ends a session. Each test runs an OpenRC session of its own, with a scratch home and
-//! runtime folder, so the developer's own services are never touched; without OpenRC the tests return early.
+//! runtime folder, so the developer's own services are never touched; without OpenRC the tests return early, unless
+//! `TRC_TEST_EXPECT_OPENRC` says that it is here.
 #![cfg(target_os = "linux")]
 
 mod support;
@@ -11,7 +12,9 @@ use std::process::{Command, Output};
 use std::time::Duration;
 
 use support::Installed;
-use support::registered::{core_pid, create_session, greeted, kill, running_session, wait_for_another_core};
+use support::registered::{
+    bootstrap, core_pid, create_session, greeted, kill, pretend_older_core, running_session, wait_for_another_core,
+};
 use trc_protocol::ServiceManager;
 use trcd::service::root_hash8;
 
@@ -37,7 +40,10 @@ impl Session {
             std::fs::create_dir_all(session.installed.home.join(".config/rc").join(folder)).unwrap();
         }
         let started = session.command("openrc", &["--user", "default"]).status();
-        started.is_ok_and(|status| status.success()).then_some(session)
+        let runs = started.is_ok_and(|status| status.success());
+        let expected = std::env::var_os("TRC_TEST_EXPECT_OPENRC").is_some();
+        assert!(runs || !expected, "OpenRC runs no user session here");
+        runs.then_some(session)
     }
 
     fn runtime(&self) -> PathBuf {
@@ -167,26 +173,44 @@ async fn an_ssh_bridge_starts_the_registered_service_rather_than_a_core_of_its_o
 }
 
 #[tokio::test]
+async fn an_upgrade_and_a_stop_of_the_service_end_no_session_us_2_5_3() {
+    let Some(session) = Session::start() else {
+        return;
+    };
+    session.bridge(&["bridge", "--local"]);
+    let (mut client, _) = greeted(&session.installed).await;
+    let shell = create_session(&mut client).await;
+    drop(client);
+    let old = pretend_older_core(&session.installed);
+    session.bridge(&["bridge", "--local"]);
+    assert_ne!(core_pid(&session.installed), Some(old));
+    let (mut client, service) = greeted(&session.installed).await;
+    assert_eq!(service.manager, ServiceManager::Openrc);
+    assert_eq!(
+        running_session(&mut client).await.pid,
+        Some(shell),
+        "the upgrade ended it"
+    );
+    drop(client);
+
+    let stopped = session
+        .command("rc-service", &["--user", &session.name, "stop"])
+        .status()
+        .unwrap();
+    assert!(stopped.success());
+    session.bridge(&["bridge"]);
+    let (mut client, _) = greeted(&session.installed).await;
+    assert_eq!(running_session(&mut client).await.pid, Some(shell), "the stop ended it");
+}
+
+#[tokio::test]
 async fn remove_daemon_unregisters_the_service_and_ends_its_core_us_3_3_3() {
     let Some(session) = Session::start() else {
         return;
     };
     session.bridge(&["bridge", "--local"]);
     let core = core_pid(&session.installed).unwrap();
-    let script = include_str!("../../../apps/desktop/resources/bin/bootstrap.sh");
-    let input = format!(
-        "TRC_NONCE=n\nTRC_ROOT='{}'\n{script}REMOVE\nEXIT\n",
-        session.installed.root.display()
-    );
-    let mut child = session
-        .command("/bin/sh", &["-s"])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    std::io::Write::write_all(child.stdin.as_mut().unwrap(), input.as_bytes()).unwrap();
-    let output = child.wait_with_output().unwrap();
-    let answer = String::from_utf8_lossy(&output.stdout);
+    let answer = bootstrap(&session.installed, &mut session.command("/bin/sh", &["-s"]), "REMOVE");
     assert!(answer.contains("n REMOVED"), "{answer}");
 
     assert!(!session.script().exists());

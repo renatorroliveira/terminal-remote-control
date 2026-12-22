@@ -852,14 +852,28 @@ describe('Shell on Linux: how This computer’s daemon runs (US-7.2.1)', () => {
         expect(shell.notifications.store.getState().items).toEqual([]);
     });
 
+    it('says nothing of a daemon that ran before it was registered, which starts at the next login', async () => {
+        const { client, spoken } = await setup(false, {}, { local: true, platform: 'linux' });
+        const service = { manager: 'detached', sessionsEndAtLogout: false, startsAtLogin: true } as const;
+        client.push('local', { ...CONNECTED, daemon: { ...CONNECTED.daemon, service } });
+        expect(spoken).toEqual(['This computer connected.']);
+    });
+
+    it('says that logging out ends programs where it does (US-7.2.3)', async () => {
+        const { client, spoken } = await setup(false, {}, { local: true, platform: 'linux' });
+        const service = { manager: 'detached', sessionsEndAtLogout: true } as const;
+        client.push('local', { ...CONNECTED, daemon: { ...CONNECTED.daemon, service } });
+        expect(spoken.at(-1)).toMatch(/connects again\. Programs end when you log out\.$/);
+    });
+
     it('states the reduced guarantee once, not as an error, without a service manager', async () => {
         const { shell, client, spoken } = await setup(false, {}, { local: true, platform: 'linux' });
         client.push('local', runBy('detached'));
         client.push('local', { status: 'disconnected', reason: 'ping-timeout' });
         client.push('local', runBy('detached'));
         const notice =
-            'TRC found no systemd or OpenRC session for your user, so nothing starts This computer’s daemon at login ' +
-            'or after a crash. Your sessions come back when the app connects again.';
+            'TRC could not register This computer’s daemon with systemd or OpenRC, so nothing starts it at login or ' +
+            'after a crash; your sessions come back when the app connects again. Programs keep running when you log out.';
         expect(spoken.filter((text) => text.includes('OpenRC'))).toEqual([notice]);
         const listed = shell.notifications.store.getState().items.filter((item) => item.text === notice);
         expect(listed.map((item) => item.level)).toEqual(['info']);

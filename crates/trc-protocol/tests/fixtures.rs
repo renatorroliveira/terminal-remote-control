@@ -319,6 +319,7 @@ fn server_messages_v2() -> Vec<(&'static str, ServerMessage)> {
                     service: Some(ServiceInfo {
                         manager: ServiceManager::Systemd,
                         sessions_end_at_logout: false,
+                        starts_at_login: None,
                     }),
                     details: Some(DaemonDetails {
                         home: "/home/tester".into(),
