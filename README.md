@@ -132,8 +132,9 @@ the app does today.
   (`winget install zig.zig --version 0.17.1`, `winget install jedisct1.minisign --version 0.12`). `pnpm rust:check` and
   `pnpm build:daemon` download and verify the pinned ConPTY (`tools/fetch-conpty`) the first time.
 - On Linux: Zig 0.17.1 from [ziglang.org](https://ziglang.org/download/) if your distribution has another version, its
-  own minisign and unzip packages, and Xvfb, dbus-run-session and openbox, in whose private desktop the end-to-end and
-  accessibility suites open their windows. The macOS daemon and test host and the `*:mac` and `*:win` scripts do not run.
+  own minisign and unzip packages, and Xvfb, dbus-run-session and at-spi2-core, in whose private desktop the end-to-end and
+  accessibility suites open their windows. `pnpm dist` also needs
+  rpmbuild, and `pnpm verify:artifact` bsdtar, rpm2cpio, cpio and lsof. The macOS daemon and test host and the `*:mac` and `*:win` scripts do not run.
 - For the Linux test hosts: a Docker engine on Linux; colima and the docker CLI (`brew install colima docker`), or Docker Desktop with its WSL 2
   engine on Windows.
 - For the accessibility probes: Xcode command-line tools (Swift), and the Accessibility permission for your terminal,

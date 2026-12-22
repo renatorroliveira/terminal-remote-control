@@ -14,6 +14,9 @@ const PACKAGE = 'app-misc/trc-desktop-bin';
 /** The folder the archive holds, and the name of the repository in it. */
 const REPOSITORY = 'trc-gentoo';
 
+/** The same files always make the same archive, so a publish that resumes finds the sums it published (GNU tar). */
+const REPRODUCIBLE = ['--owner=0', '--group=0', '--numeric-owner', '--sort=name', '--mtime=@0', '--mode=u=rwX,go=rX'];
+
 /** The debs the ebuild downloads, one per architecture. */
 export function gentooDistfiles(version: string): readonly string[] {
     return ['amd64', 'arm64'].map((arch) => `TRC-${version}-linux-${arch}.deb`);
@@ -41,8 +44,7 @@ export function writeGentooRepository(version: string, packages: string): string
         const lines = gentooDistfiles(version).map((name) => manifestLine(name, readFileSync(join(packages, name))));
         writeFileSync(join(folder, 'Manifest'), `${lines.join('\n')}\n`);
         const archive = gentooArchive(version);
-        const owner = ['--owner=0', '--group=0', '--numeric-owner', '--sort=name'];
-        run('tar', ['-czf', join(packages, archive), ...owner, '-C', scratch, REPOSITORY]);
+        run('tar', ['-czf', join(packages, archive), ...REPRODUCIBLE, '-C', scratch, REPOSITORY]);
         return archive;
     } finally {
         rmSync(scratch, { recursive: true, force: true });

@@ -189,7 +189,8 @@ export const settingDescriptionMessages = defineMessages({
     },
     hints: {
         id: 'setting.hints.description',
-        defaultMessage: 'VoiceOver, NVDA or JAWS reads it after the terminal’s name: the accessibility help shortcut.',
+        defaultMessage:
+            'VoiceOver, NVDA, JAWS, Narrator or Orca reads it after the terminal’s name: the accessibility help shortcut.',
         description: 'Setting description.',
     },
     audioCues: {

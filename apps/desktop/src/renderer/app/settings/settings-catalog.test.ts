@@ -18,6 +18,7 @@ describe('settingsMatching: the settings page’s search (A11Y-10.3)', () => {
         expect(ids('SCROLLBACK')).toEqual(['scrollbackLines']);
         expect(ids('SCREEN READER')).toEqual(['screenReaderMode']);
         expect(ids('voiceover')).toEqual(['hints']);
+        expect(ids('orca')).toEqual(['hints']);
         expect(ids('cürsor')).toEqual(['cursorStyle', 'cursorWidth', 'cursorBlink']);
     });
 

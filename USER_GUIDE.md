@@ -236,7 +236,7 @@ The Sessions list is a tree: each connected host, then its sessions. It is one s
   a session the host [restored](#after-a-restart), and "scrollback not saved" while the host can't save its
   scrollback (VoiceOver reads why with the host's name). VoiceOver also reads its position, such as "2 of 3".
 - **New session.** The + beside a connected host's name, and the host's actions, offer a new session in its default
-  shell and one in each of its other shells. The default is your login shell on the host until you choose another in
+  shell, and one in each shell it has when there are several. The default is your login shell on the host until you choose another in
   Settings, under Hosts.
 - **New session with options.** Choose the host, the shell, the working folder, a name, and environment variables
   (one `NAME=value` per line; `NAME=` removes a variable). On a host whose daemon is 0.4.0 or later, two switches
@@ -816,8 +816,8 @@ shortcuts included. This part covers what differs.
 
 ### Requirements and install on Linux
 
-- GNOME or KDE Plasma on Wayland, or GNOME on X11 on Ubuntu 24.04. The packages were installed and tried on Ubuntu
-  22.04 and 24.04, Debian 13, Fedora 43, openSUSE Tumbleweed and Leap 16, and Gentoo.
+- GNOME or KDE Plasma on Wayland, or GNOME on X11 on Ubuntu 24.04. The packages were installed and started on Ubuntu
+  22.04, 24.04 and 26.04 and Debian 13, and installed on Fedora 44 and 45, openSUSE Tumbleweed and Leap 16, and Gentoo.
 - Your distribution's OpenSSH client, 8.5 or later, and an SSH agent with your key in it, as GNOME and KDE start one.
 - Unprivileged user namespaces, which keep the app's windows in a sandbox. They are on in every distribution above;
   Ubuntu 24.04 and later allow them only to programs their packages name, so choose the deb there.
@@ -851,7 +851,9 @@ releases are alpha builds and aren't signed.
   (`fusermount3`), which most desktops have, and adds nothing to your app menu.
 
 The packages add Terminal Remote Control to the app menu and the command `trc-desktop`. To update, install the newer
-file the same way. To remove the app, remove the package `trc-desktop` (`app-misc/trc-desktop-bin` on Gentoo) or
+file the same way. Version 0.9 keeps each host's default shell in `hosts.json`, which older versions refuse to read:
+before going back to one, set every default shell to the login shell in Settings, or it starts with no hosts. To remove
+the app, remove the package `trc-desktop` (`app-misc/trc-desktop-bin` on Gentoo) or
 delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each
 host's details and in This computer's, removes them first.
 
@@ -909,7 +911,7 @@ window; Settings › Accessibility › Zoom sets how.
 What you select in the terminal or in review mode goes to the desktop's PRIMARY selection as well: a middle click in any
 app pastes it, and a middle click in the terminal pastes what you selected elsewhere. Several lines are confirmed first,
 as in any paste. When a program such as htop or vim uses the mouse, clicks go to it: hold Shift to select with a drag,
-or to paste with a middle click.
+or to paste with a middle click. Copied lines end as Linux programs expect, not as on Windows.
 
 ### Linux keys
 
@@ -918,8 +920,9 @@ Ctrl+Shift+F1 and review mode Ctrl+Shift+F2. TRC refuses a shortcut the desktop 
 
 ### Contrast, text size and animation on Linux
 
-With the System theme, TRC follows the desktop's light or dark style, and with every theme its High Contrast and
-Reduced Animation settings, as you change them. GNOME's Large Text makes the whole window larger.
+With the System theme, TRC follows the desktop's light or dark style and its High Contrast setting as you change them;
+the other themes keep their own colors, and Midnight, the default, is a high-contrast theme already. Every theme follows
+the desktop's Reduced Animation setting. GNOME's Large Text makes the whole window larger.
 
 ### Files and folders on Linux
 
@@ -947,17 +950,19 @@ for service in ~/.config/rc/init.d/trcd-*; do
 done
 ```
 
-Then end what is left and delete its folders, as in [Removing TRC by hand](#removing-trc-by-hand).
+Then end what is left and delete its folders, as in [Removing TRC by hand](#removing-trc-by-hand). Once the app is
+removed too, `rm -r ~/.config/"Terminal Remote Control"` deletes its logs and Chromium's data.
 
 ### Troubleshooting on Linux
 
-| What happens                                            | What to do                                                                                                                                                                            |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Terminal Remote Control cannot run safely here"        | The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm. If you did, an administrator turned user namespaces off for everyone. |
-| The AppImage says "No suitable fusermount binary found" | Install FUSE 3 (`fuse3`), or the package for your distribution instead.                                                                                                               |
-| TRC says nothing starts This computer's daemon at login | Your user has no systemd or OpenRC session. Sessions keep running until you restart the computer, and come back when TRC next connects.                                               |
-| Orca says nothing in TRC                                | Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login.                   |
-| A session's programs ended when you logged out          | systemd ends them unless your user has lingering on: `loginctl enable-linger`.                                                                                                        |
+| What happens                                                                                                         | What to do                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Terminal Remote Control cannot run safely here"                                                                     | The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm instead.                                                                         |
+| The installed app does not start, and `trc-desktop` in a terminal says "No usable sandbox" or names `chrome-sandbox` | Unprivileged user namespaces are turned off for every program. An administrator can turn them on: `user.max_user_namespaces` above 0, and `kernel.unprivileged_userns_clone` 1 where it exists. |
+| The AppImage says "No suitable fusermount binary found"                                                              | Install FUSE 3 (`fuse3`), or the package for your distribution instead.                                                                                                                         |
+| TRC says nothing starts This computer's daemon at login                                                              | Your user has no systemd or OpenRC session, or it refused the daemon: OpenRC takes none from a folder whose path has spaces or special characters. Sessions come back when TRC next connects.   |
+| Orca says nothing in TRC                                                                                             | Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login.                             |
+| A session's programs ended when you logged out                                                                       | systemd ends them unless your user has lingering on: `loginctl enable-linger`.                                                                                                                  |
 
 ## What's not there yet
 

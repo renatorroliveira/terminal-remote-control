@@ -20,6 +20,17 @@ describe('KnownHosts (US-1.1.1, P-18)', () => {
         expect(await new KnownHosts(userData).list()).toEqual([first, second]);
     });
 
+    it('keeps the hosts of a file a later version wrote, without the fields it does not know', async () => {
+        const home = directory();
+        const { id } = await new KnownHosts(home).add('devbox-1', '~/.trc');
+        const file = join(home, 'hosts.json');
+        const later = JSON.parse(readFileSync(file, 'utf8')) as { hosts: object[]; later?: number };
+        later.hosts = later.hosts.map((host) => ({ ...host, later: { of: 'a later version' } }));
+        writeFileSync(file, JSON.stringify({ ...later, later: 1 }));
+        const [host] = await new KnownHosts(home).list();
+        expect(host).toEqual({ id, address: { destination: 'devbox-1' }, installRoot: '~/.trc' });
+    });
+
     it('returns the existing host when the same address is added again', async () => {
         const hosts = new KnownHosts(directory());
         const first = await hosts.add('devbox-1', '~/.trc');

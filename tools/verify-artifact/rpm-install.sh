@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks an rpm where rpm distributions would install it (P-118, P-145): run as root in a container of one, such as
-#   docker run --rm -v "$PWD:/repo:ro" fedora:43 /repo/tools/verify-artifact/rpm-install.sh /repo/<the rpm>
+#   docker run --rm -v "$PWD:/repo:ro" fedora:45 /repo/tools/verify-artifact/rpm-install.sh /repo/<the rpm>
 # It installs with its dependencies, finds every library it loads, keeps its command through an upgrade, which runs the
 # old version's removal script after the new version's install, and leaves nothing behind once removed.
 set -eu
@@ -17,6 +17,8 @@ check() {
     missing=$(ldd "$app/trc-desktop" | grep 'not found' || true)
     [ -z "$missing" ] || fail "libraries missing $1: $missing"
     [ -f /usr/share/applications/dev.trc.desktop.desktop ] || fail "no desktop entry $1"
+    # Docker lets no program make a user namespace, where electron-builder's own script would set this up as root's.
+    [ -z "$(find "$app" -perm /6000)" ] || fail "a set-user-ID file $1"
 }
 
 # Neither tool knows the package's signature, which E8 adds (SEC-04.1).

@@ -2,8 +2,8 @@ name: Linux packages
 description: >-
     Builds the AppImage, the deb and the rpm of this runner's architecture and checks each as its users get it (P-118):
     its contents; the installed deb with Ubuntu's restriction of user namespaces on, which its AppArmor profile answers
-    (P-124); the AppImage refusing to run under that restriction, and running without it; and the rpm installed, upgraded
-    and removed on Fedora and openSUSE.
+    (P-124); the AppImage refusing to run under that restriction, and running without it; the rpm installed, upgraded
+    and removed on Fedora and openSUSE; and, on x64, the ebuild installed and removed on Gentoo.
 inputs:
     arch:
         description: This runner's architecture, x64 or arm64.
@@ -38,10 +38,23 @@ runs:
               pnpm verify:artifact apps/desktop/dist/TRC-*-linux-*.AppImage
         - shell: bash
           env:
-              FEDORA: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
-              OPENSUSE: opensuse/leap@sha256:4aabe81160354b70500ec91944ae99f8cbc6686a1846b58691e10995baeda9f8
+              FEDORA: fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c # 45
+              OPENSUSE: opensuse/leap@sha256:4aabe81160354b70500ec91944ae99f8cbc6686a1846b58691e10995baeda9f8 # 16.0
           run: |
               for image in "$FEDORA" "$OPENSUSE"; do
                   docker run --rm -v "$PWD:/repo:ro" "$image" /repo/tools/verify-artifact/rpm-install.sh \
                       "/repo/$(ls apps/desktop/dist/TRC-*-linux-*.rpm)"
               done
+        # The release's own repository archive, for a version Portage takes, around this build's deb.
+        - if: inputs.arch == 'x64'
+          shell: bash
+          env:
+              GENTOO: gentoo/stage3@sha256:e3b05ba50d622d05db17d8b87bcabcadb65878ed69af08a70004b1b82f0c2ddb # amd64-openrc-20261130
+          run: |
+              mkdir "$RUNNER_TEMP/gentoo"
+              for arch in amd64 arm64; do
+                  cp apps/desktop/dist/TRC-*-linux-amd64.deb "$RUNNER_TEMP/gentoo/TRC-0.0.1-linux-$arch.deb"
+              done
+              node tools/release/gentoo.ts 0.0.1 "$RUNNER_TEMP/gentoo"
+              docker run --rm -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/gentoo:/debs:ro" "$GENTOO" \
+                  /repo/tools/verify-artifact/ebuild-install.sh /debs

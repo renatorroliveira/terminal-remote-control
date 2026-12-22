@@ -49,7 +49,6 @@ async function packageProblems(target: string, scratch: string): Promise<readonl
     if (unpacked !== undefined) {
         return [unpacked];
     }
-    const setUserId = run('find', [scratch, '-perm', '/6000']).stdout.trim();
     return [
         ...(await appProblems(join(scratch, INSTALLED))),
         ...desktopEntryProblems(
@@ -60,7 +59,7 @@ async function packageProblems(target: string, scratch: string): Promise<readonl
             `usr/share/icons/hicolor/256x256/apps/${EXECUTABLE}.png`,
             join(INSTALLED, APPARMOR_PROFILE),
         ]),
-        ...(setUserId === '' ? [] : [`the package holds set-user-ID files: ${setUserId}`]),
+        ...setUserIdProblems(scratch),
     ];
 }
 
@@ -94,7 +93,17 @@ async function installedProblems(command: string, scratch: string): Promise<read
         return [`${command} is missing`];
     }
     const folder = dirname(realpathSync(command));
-    return [...(await appProblems(folder)), ...(await launchProblems(command, folder, scratch))];
+    return [
+        ...(await appProblems(folder)),
+        ...setUserIdProblems(folder),
+        ...(await launchProblems(command, folder, scratch)),
+    ];
+}
+
+/** The files under `folder` that run as another user, which neither a package nor its install script may make. */
+function setUserIdProblems(folder: string): readonly string[] {
+    const found = run('find', [folder, '-perm', '/6000']).stdout.trim();
+    return found === '' ? [] : [`it holds set-user-ID files: ${found}`];
 }
 
 /** What is wrong with the app's own files: its fuses, a test seam, its notices and its daemons. */

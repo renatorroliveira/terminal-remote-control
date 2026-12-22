@@ -127,7 +127,7 @@
 <li><strong>Opening.</strong> Moving through the list doesn't switch sessions. Opening one moves focus to its terminal, and TRC says its name, host and state, and whether it has output you haven't seen.</li>
 <li><strong>Where a session is.</strong> Each session's name starts with the last two folders it's working in, such as <code>src/trc</code>, with your home folder shown as <code>~</code>, as in <code>~/src</code>. TRC shows it once the host has connected.</li>
 <li><strong>States.</strong> A shape at the end of each session says its state: filled while it runs, half filled while it starts or its host reconnects, hollow while its host is disconnected, and a circle with a dash once it has exited, stopped or failed to start. Pointing at it shows the state, and VoiceOver reads it with the name: Starting, Running, Exited (with the exit code or signal), Stopped, Failed to start, Ended by restart, Processes ended, Disconnected or Reconnecting. &quot;New output&quot; shows while it has output you haven't seen, &quot;restored&quot; until you open a session the host <a href="#after-a-restart">restored</a>, and &quot;scrollback not saved&quot; while the host can't save its scrollback (VoiceOver reads why with the host's name). VoiceOver also reads its position, such as &quot;2 of 3&quot;.</li>
-<li><strong>New session.</strong> The + beside a connected host's name, and the host's actions, offer a new session in its default shell and one in each of its other shells. The default is your login shell on the host until you choose another in Settings, under Hosts.</li>
+<li><strong>New session.</strong> The + beside a connected host's name, and the host's actions, offer a new session in its default shell, and one in each shell it has when there are several. The default is your login shell on the host until you choose another in Settings, under Hosts.</li>
 <li><strong>New session with options.</strong> Choose the host, the shell, the working folder, a name, and environment variables (one <code>NAME=value</code> per line; <code>NAME=</code> removes a variable). On a host whose daemon is 0.4.0 or later, two switches also choose whether the session is restored after a restart and whether its scrollback is saved to disk.</li>
 <li><strong>Session actions.</strong> Rename (F2 on the session's row, too, a shortcut you can change in Settings; an empty name shows the title the program sets), Session settings… (the two switches above), Stop, Restart (same shell, folder and environment; the scrollback stays), Duplicate (same shell and folder), Move up, Move down, and Close, which asks first because it deletes the session and its scrollback, on the host's disk too. Command+W, or Ctrl+Shift+W on Windows (Session &gt; Close session… on a Mac, File &gt; Close session… on Windows), closes the open session the same way, whether it runs or has ended. You can also drag a session up or down its host's list. The command palette lists the open session's actions too.</li>
 <li><strong>Ending a session.</strong> Type <code>exit</code>, or end its program. A session that exits cleanly (code 0) leaves the list, unless you turn off &quot;Close sessions that exit cleanly&quot; in <a href="#settings">Settings</a>; one that failed stays, so you can read its last output. While an ended session is open, a banner above its terminal says why it ended, and VoiceOver reads it when it ends; its Restart Session button starts the shell again below the scrollback, and Remove Session… asks, then takes it out of the list.</li>
@@ -420,7 +420,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <p>Version 0.9 brought the app to Linux, on x64 and arm64, with sessions on the computer itself. It works as on Windows, shortcuts included. This part covers what differs.</p>
 <h3 id="requirements-and-install-on-linux">Requirements and install on Linux</h3>
 <ul>
-<li>GNOME or KDE Plasma on Wayland, or GNOME on X11 on Ubuntu 24.04. The packages were installed and tried on Ubuntu 22.04 and 24.04, Debian 13, Fedora 43, openSUSE Tumbleweed and Leap 16, and Gentoo.</li>
+<li>GNOME or KDE Plasma on Wayland, or GNOME on X11 on Ubuntu 24.04. The packages were installed and started on Ubuntu 22.04, 24.04 and 26.04 and Debian 13, and installed on Fedora 44 and 45, openSUSE Tumbleweed and Leap 16, and Gentoo.</li>
 <li>Your distribution's OpenSSH client, 8.5 or later, and an SSH agent with your key in it, as GNOME and KDE start one.</li>
 <li>Unprivileged user namespaces, which keep the app's windows in a sandbox. They are on in every distribution above; Ubuntu 24.04 and later allow them only to programs their packages name, so choose the deb there.</li>
 </ul>
@@ -440,7 +440,7 @@ sudo emerge --ask app-misc/trc-desktop-bin</code></pre></li>
 <ul>
 <li><strong>Any other, or without root:</strong> make the AppImage runnable and start it: <code>chmod +x TRC-&lt;version&gt;-linux-x86_64.AppImage</code>, then <code>./TRC-&lt;version&gt;-linux-x86_64.AppImage</code>. It needs FUSE 3 (<code>fusermount3</code>), which most desktops have, and adds nothing to your app menu.</li>
 </ul>
-<p>The packages add Terminal Remote Control to the app menu and the command <code>trc-desktop</code>. To update, install the newer file the same way. To remove the app, remove the package <code>trc-desktop</code> (<code>app-misc/trc-desktop-bin</code> on Gentoo) or delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each host's details and in This computer's, removes them first.</p>
+<p>The packages add Terminal Remote Control to the app menu and the command <code>trc-desktop</code>. To update, install the newer file the same way. Version 0.9 keeps each host's default shell in <code>hosts.json</code>, which older versions refuse to read: before going back to one, set every default shell to the login shell in Settings, or it starts with no hosts. To remove the app, remove the package <code>trc-desktop</code> (<code>app-misc/trc-desktop-bin</code> on Gentoo) or delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each host's details and in This computer's, removes them first.</p>
 <h3 id="this-computer-on-linux">This computer on Linux</h3>
 <p>This computer, first in the sidebar, is the computer itself: its sessions run on it with no SSH, in your login shell unless you choose another, and work like any host's, from restore to sharing and command navigation. They have your desktop's environment, so graphical programs, your SSH agent and the session bus work in them.</p>
 <ul>
@@ -462,11 +462,11 @@ sudo emerge --ask app-misc/trc-desktop-bin</code></pre></li>
 <h3 id="gnome-magnifier">GNOME Magnifier</h3>
 <p>Turn on the magnifier with Super+Alt+8. It follows the terminal's cursor as you type and focus as you move through the window; Settings › Accessibility › Zoom sets how.</p>
 <h3 id="selecting-and-middle-click">Selecting and middle click</h3>
-<p>What you select in the terminal or in review mode goes to the desktop's PRIMARY selection as well: a middle click in any app pastes it, and a middle click in the terminal pastes what you selected elsewhere. Several lines are confirmed first, as in any paste. When a program such as htop or vim uses the mouse, clicks go to it: hold Shift to select with a drag, or to paste with a middle click.</p>
+<p>What you select in the terminal or in review mode goes to the desktop's PRIMARY selection as well: a middle click in any app pastes it, and a middle click in the terminal pastes what you selected elsewhere. Several lines are confirmed first, as in any paste. When a program such as htop or vim uses the mouse, clicks go to it: hold Shift to select with a drag, or to paste with a middle click. Copied lines end as Linux programs expect, not as on Windows.</p>
 <h3 id="linux-keys">Linux keys</h3>
 <p>The shortcuts are those of <a href="#windows-keys">Windows</a>, but for two that GNOME and KDE take: accessibility help is Ctrl+Shift+F1 and review mode Ctrl+Shift+F2. TRC refuses a shortcut the desktop needs, and says why.</p>
 <h3 id="contrast-text-size-and-animation-on-linux">Contrast, text size and animation on Linux</h3>
-<p>With the System theme, TRC follows the desktop's light or dark style, and with every theme its High Contrast and Reduced Animation settings, as you change them. GNOME's Large Text makes the whole window larger.</p>
+<p>With the System theme, TRC follows the desktop's light or dark style and its High Contrast setting as you change them; the other themes keep their own colors, and Midnight, the default, is a high-contrast theme already. Every theme follows the desktop's Reduced Animation setting. GNOME's Large Text makes the whole window larger.</p>
 <h3 id="files-and-folders-on-linux">Files and folders on Linux</h3>
 <p>The TRC home is <code>~/.trc</code>, with the same files as on a Mac, or the folder <code>TRC_HOME</code> names. TRC's logs and Chromium's data are in <code>~/.config/Terminal Remote Control</code>. This computer's daemon keeps its binaries, sockets, logs, sessions and shell integration scripts in the TRC home, as on a host, and its service file in the folder named above.</p>
 <p>Without the app, this removes the daemon and its sessions. With systemd:</p>
@@ -481,14 +481,15 @@ done</code></pre>
     rc-update --user delete &quot;$name&quot; default
     rm &quot;$service&quot;
 done</code></pre>
-<p>Then end what is left and delete its folders, as in <a href="#removing-trc-by-hand">Removing TRC by hand</a>.</p>
+<p>Then end what is left and delete its folders, as in <a href="#removing-trc-by-hand">Removing TRC by hand</a>. Once the app is removed too, <code>rm -r ~/.config/&quot;Terminal Remote Control&quot;</code> deletes its logs and Chromium's data.</p>
 <h3 id="troubleshooting-on-linux">Troubleshooting on Linux</h3>
 <table>
 <thead><tr><th scope="col">What happens</th><th scope="col">What to do</th></tr></thead>
 <tbody>
-<tr><td>&quot;Terminal Remote Control cannot run safely here&quot;</td><td>The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm. If you did, an administrator turned user namespaces off for everyone.</td></tr>
+<tr><td>&quot;Terminal Remote Control cannot run safely here&quot;</td><td>The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm instead.</td></tr>
+<tr><td>The installed app does not start, and <code>trc-desktop</code> in a terminal says &quot;No usable sandbox&quot; or names <code>chrome-sandbox</code></td><td>Unprivileged user namespaces are turned off for every program. An administrator can turn them on: <code>user.max_user_namespaces</code> above 0, and <code>kernel.unprivileged_userns_clone</code> 1 where it exists.</td></tr>
 <tr><td>The AppImage says &quot;No suitable fusermount binary found&quot;</td><td>Install FUSE 3 (<code>fuse3</code>), or the package for your distribution instead.</td></tr>
-<tr><td>TRC says nothing starts This computer's daemon at login</td><td>Your user has no systemd or OpenRC session. Sessions keep running until you restart the computer, and come back when TRC next connects.</td></tr>
+<tr><td>TRC says nothing starts This computer's daemon at login</td><td>Your user has no systemd or OpenRC session, or it refused the daemon: OpenRC takes none from a folder whose path has spaces or special characters. Sessions come back when TRC next connects.</td></tr>
 <tr><td>Orca says nothing in TRC</td><td>Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login.</td></tr>
 <tr><td>A session's programs ended when you logged out</td><td>systemd ends them unless your user has lingering on: <code>loginctl enable-linger</code>.</td></tr>
 </tbody>

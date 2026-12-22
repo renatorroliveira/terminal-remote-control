@@ -830,7 +830,7 @@
     "description": "How to fix a failed connection."
   },
   "failure.sshTooOld.problem": {
-    "defaultMessage": "This Mac’s OpenSSH is version {version}, and the app needs 8.5 or later.",
+    "defaultMessage": "This computer’s OpenSSH is version {version}, and the app needs 8.5 or later.",
     "description": "What went wrong when a connection failed."
   },
   "failure.sshTooOld.remedy": {
@@ -1882,7 +1882,7 @@
     "description": "Setting."
   },
   "setting.hints.description": {
-    "defaultMessage": "VoiceOver, NVDA or JAWS reads it after the terminal’s name: the accessibility help shortcut.",
+    "defaultMessage": "VoiceOver, NVDA, JAWS, Narrator or Orca reads it after the terminal’s name: the accessibility help shortcut.",
     "description": "Setting description."
   },
   "setting.letterSpacing": {

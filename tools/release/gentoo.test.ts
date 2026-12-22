@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { releaseAssets } from './assets.ts';
-import { gentooDistfiles, manifestLine } from './gentoo.ts';
+import { gentooDistfiles, manifestLine, writeGentooRepository } from './gentoo.ts';
 
 const EBUILD = join(import.meta.dirname, '../../packaging/gentoo/app-misc/trc-desktop-bin/trc-desktop-bin.ebuild');
 /** What `b2sum` and `sha512sum` print for `abc`. */
@@ -17,6 +18,24 @@ describe('the Gentoo repository (P-134)', () => {
             `DIST a.deb 3 BLAKE2B ${ABC_BLAKE2B} SHA512 ${ABC_SHA512}`,
         );
     });
+
+    it.runIf(process.platform === 'linux')(
+        'is the same archive each time, so a resumed release finds its sums',
+        async () => {
+            const packages = mkdtempSync(join(tmpdir(), 'trc-gentoo-test-'));
+            try {
+                for (const name of gentooDistfiles('0.9.0')) {
+                    writeFileSync(join(packages, name), name);
+                }
+                const first = readFileSync(join(packages, writeGentooRepository('0.9.0', packages)));
+                await new Promise((later) => setTimeout(later, 1_100));
+                const second = readFileSync(join(packages, writeGentooRepository('0.9.0', packages)));
+                expect(second.equals(first)).toBe(true);
+            } finally {
+                rmSync(packages, { recursive: true, force: true });
+            }
+        },
+    );
 
     it('downloads files the release publishes, by the names it gives them', () => {
         const names = [...readFileSync(EBUILD, 'utf8').matchAll(/\/(TRC-\S+\.deb)/g)].map(([, name = '']) => name);

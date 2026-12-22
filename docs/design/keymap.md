@@ -1,6 +1,6 @@
 # Key map (E1 macOS, E6 Windows, E7 Linux)
 
-This document fixes the default app shortcuts on macOS and Windows and the rules every binding follows (A11Y-05). The
+This document fixes the default app shortcuts on macOS, Windows and Linux and the rules every binding follows (A11Y-05). The
 defaults live in `apps/desktop/src/shared/keymap.ts`; these tables must match it.
 
 ## Rules

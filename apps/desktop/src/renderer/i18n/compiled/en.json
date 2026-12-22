@@ -2316,7 +2316,7 @@
   "failure.sshTooOld.problem": [
     {
       "type": 0,
-      "value": "This Mac’s OpenSSH is version "
+      "value": "This computer’s OpenSSH is version "
     },
     {
       "type": 1,
@@ -4525,7 +4525,7 @@
   "setting.hints.description": [
     {
       "type": 0,
-      "value": "VoiceOver, NVDA or JAWS reads it after the terminal’s name: the accessibility help shortcut."
+      "value": "VoiceOver, NVDA, JAWS, Narrator or Orca reads it after the terminal’s name: the accessibility help shortcut."
     }
   ],
   "setting.letterSpacing": [

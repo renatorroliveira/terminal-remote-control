@@ -93,6 +93,7 @@ linux:
 deb:
     packageName: trc-desktop
     packageCategory: utils
+    afterInstall: resources/linux/after-install.sh
     afterRemove: resources/linux/after-remove.sh
     depends:
         - libasound2t64 | libasound2
@@ -109,6 +110,7 @@ deb:
 rpm:
     packageName: trc-desktop
     packageCategory: Applications/System
+    afterInstall: resources/linux/after-install.sh
     afterRemove: resources/linux/after-remove.sh
     # The folders the app's files are in belong to the package too, or removing it would leave them behind.
     fpm: ['--directories=/opt/Terminal Remote Control']

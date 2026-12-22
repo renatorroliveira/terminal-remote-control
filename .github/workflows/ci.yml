@@ -81,15 +81,20 @@ jobs:
             - run: pnpm dist --${{ matrix.arch }}
 
     linux:
-        # The packages of each architecture, installed and run on its own runner (P-118), with the Linux daemons alone.
-        name: packages (Linux ${{ matrix.arch }})
+        # The packages of each architecture, installed and run on both supported Ubuntu releases (P-118, P-120), with the
+        # Linux daemons alone.
+        name: packages (${{ matrix.runner }})
         strategy:
             fail-fast: false
             matrix:
                 include:
                     - runner: ubuntu-24.04
                       arch: x64
+                    - runner: ubuntu-26.04
+                      arch: x64
                     - runner: ubuntu-24.04-arm
+                      arch: arm64
+                    - runner: ubuntu-26.04-arm
                       arch: arm64
         runs-on: ${{ matrix.runner }}
         timeout-minutes: 45

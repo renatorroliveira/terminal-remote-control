@@ -96,6 +96,15 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
     let launched: AxApp;
     const focused = (): Promise<FocusedReport> => probe(['focused', String(launched.app.process().pid), '5000']);
 
+    /** The named items of the native menu that is open, and which has the focus, as AT-SPI2 has them. */
+    const openMenu = async () => {
+        const tree = await probe<
+            readonly { readonly role: string; readonly name: string; readonly focused: boolean }[]
+        >(['tree', String(launched.app.process().pid)]);
+        const items = tree.filter(({ role, name }) => ['menu', 'menu item'].includes(role) && name !== '');
+        return { items: items.map(({ name }) => name), focused: items.find((item) => item.focused)?.name };
+    };
+
     beforeAll(async () => {
         launched = await launchSayingHi((app) => (ON_GNOME ? maximize(app, true) : Promise.resolve()));
     }, 180_000);
@@ -127,6 +136,22 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         expect(report.line?.trim(), JSON.stringify(report)).toBe('hi');
         const prompt = await under(launched, await cellInPage(launched, 1, 0));
         expect(prompt.line, JSON.stringify(prompt)).toMatch(PROMPT_END);
+    });
+
+    it('opens the Menu button’s menus as a menu that Orca reads, and gives focus back (US-7.1, A11Y-05)', async () => {
+        const { app, window, terminal } = launched;
+        await window.getByRole('button', { name: 'Menu', exact: true }).focus();
+        await window.keyboard.press('Enter');
+        try {
+            await expect.poll(openMenu, { timeout: 5_000 }).toEqual({
+                items: ['File', 'Edit', 'View', 'Terminal', 'Help'],
+                focused: 'File',
+            });
+        } finally {
+            await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.closePopup());
+        }
+        await expect.poll(openMenu, { timeout: 5_000 }).toEqual({ items: [], focused: undefined });
+        await expect.poll(() => hasFocus(terminal)).toBe(true);
     });
 
     it.skipIf(!ON_GNOME)(

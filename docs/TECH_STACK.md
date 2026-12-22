@@ -1,11 +1,11 @@
 # Terminal Remote Control — Tech Stack
 
-| Field        | Value                                                                |
-| ------------ | -------------------------------------------------------------------- |
-| Status       | Decisions accepted (v1.14). S1–S9 and S11–S15 done (§11); S10 later. |
-| Owner        | Renato Oliveira                                                      |
-| Last updated | 2026-12-21                                                           |
-| Requirements | [PRD.md](PRD.md). It sets the scope: nothing beyond it is built.     |
+| Field        | Value                                                            |
+| ------------ | ---------------------------------------------------------------- |
+| Status       | Decisions accepted (v1.15). S1–S15 done (§11).                   |
+| Owner        | Renato Oliveira                                                  |
+| Last updated | 2026-12-22                                                       |
+| Requirements | [PRD.md](PRD.md). It sets the scope: nothing beyond it is built. |
 
 This document records the technology choices for P0 and why each one was made.
 Versions were checked against the npm registry and crates.io on 2026-11-11.

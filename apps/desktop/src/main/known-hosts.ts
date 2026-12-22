@@ -19,30 +19,25 @@ export const DEFAULT_SHELL_SCHEMA: z.ZodType<DefaultShell> = z
     .object({ id: z.string().min(1).max(4096), name: z.string().min(1).max(1024) })
     .strict();
 
-const HOST_SCHEMA: z.ZodType<KnownHost> = z
-    .object({
-        id: z.string().regex(HOST_ID_PATTERN),
-        address: z
-            .object({
-                destination: z.string().regex(DESTINATION_PATTERN).max(1024),
-                port: z.number().int().min(1).max(65_535).exactOptional(),
-            })
-            .strict(),
-        installRoot: z.string().min(1).max(4096),
-        allowClipboardWrites: z.boolean().exactOptional(),
-        shellIntegrationOff: z.boolean().exactOptional(),
-        daemonRemoved: z.boolean().exactOptional(),
-        defaultShell: DEFAULT_SHELL_SCHEMA.exactOptional(),
-        local: z.literal(true).exactOptional(),
-    })
-    .strict();
+/** A later version's fields are left out rather than refused, which would lose the whole list on going back to this one. */
+const HOST_SCHEMA: z.ZodType<KnownHost> = z.object({
+    id: z.string().regex(HOST_ID_PATTERN),
+    address: z.object({
+        destination: z.string().regex(DESTINATION_PATTERN).max(1024),
+        port: z.number().int().min(1).max(65_535).exactOptional(),
+    }),
+    installRoot: z.string().min(1).max(4096),
+    allowClipboardWrites: z.boolean().exactOptional(),
+    shellIntegrationOff: z.boolean().exactOptional(),
+    daemonRemoved: z.boolean().exactOptional(),
+    defaultShell: DEFAULT_SHELL_SCHEMA.exactOptional(),
+    local: z.literal(true).exactOptional(),
+});
 
-const FILE_SCHEMA: z.ZodType<HostsFile> = z
-    .object({
-        hosts: z.array(HOST_SCHEMA).max(1000),
-        recent: z.array(z.string().max(1024)).max(RECENT_LIMIT).exactOptional(),
-    })
-    .strict();
+const FILE_SCHEMA: z.ZodType<HostsFile> = z.object({
+    hosts: z.array(HOST_SCHEMA).max(1000),
+    recent: z.array(z.string().max(1024)).max(RECENT_LIMIT).exactOptional(),
+});
 
 /** Where This computer's daemon installs, when the app has one (US-4.1, P-56). */
 export interface KnownHostsOptions {

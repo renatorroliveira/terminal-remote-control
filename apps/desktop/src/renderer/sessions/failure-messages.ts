@@ -71,7 +71,7 @@ const FAILURE_MESSAGES: Readonly<
     'ssh-too-old': {
         problem: defineMessage<FailureValues>({
             id: 'failure.sshTooOld.problem',
-            defaultMessage: 'This Mac’s OpenSSH is version {version}, and the app needs 8.5 or later.',
+            defaultMessage: 'This computer’s OpenSSH is version {version}, and the app needs 8.5 or later.',
             description: 'What went wrong when a connection failed.',
         }),
         remedy: defineMessage<FailureValues>({

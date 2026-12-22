@@ -4,12 +4,14 @@
 
 use std::collections::BTreeMap;
 
-/// Every variable the app may send: the display, the session bus and runtime folder, what the XDG session says of
-/// itself, KDE's marks that `xdg-open` reads, the ssh agent and the locale. `desktop-variables.ts` lists the same.
-const NAMES: [&str; 32] = [
+/// Every variable the app may send: the display, the session bus and runtime folder, the folders desktop programs find
+/// their data in, what the XDG session says of itself, KDE's marks that `xdg-open` reads, the input methods, the ssh
+/// agent and the locale. `desktop-variables.ts` lists the same.
+const NAMES: [&str; 39] = [
     "DBUS_SESSION_BUS_ADDRESS",
     "DESKTOP_SESSION",
     "DISPLAY",
+    "GTK_IM_MODULE",
     "KDE_FULL_SESSION",
     "KDE_SESSION_VERSION",
     "LANG",
@@ -27,10 +29,15 @@ const NAMES: [&str; 32] = [
     "LC_PAPER",
     "LC_TELEPHONE",
     "LC_TIME",
+    "QT_IM_MODULE",
+    "QT_IM_MODULES",
+    "SDL_IM_MODULE",
     "SSH_AUTH_SOCK",
     "WAYLAND_DISPLAY",
     "XAUTHORITY",
+    "XDG_CONFIG_DIRS",
     "XDG_CURRENT_DESKTOP",
+    "XDG_DATA_DIRS",
     "XDG_MENU_PREFIX",
     "XDG_RUNTIME_DIR",
     "XDG_SEAT",
@@ -39,6 +46,7 @@ const NAMES: [&str; 32] = [
     "XDG_SESSION_ID",
     "XDG_SESSION_TYPE",
     "XDG_VTNR",
+    "XMODIFIERS",
 ];
 
 /// The variables among `sent` that sessions get: those the list names, with a value a program can be given.
