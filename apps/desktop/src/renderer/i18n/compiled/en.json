@@ -2097,6 +2097,12 @@
       "value": "The shell couldn’t start."
     }
   ],
+  "failure.reason.uncheckedRestart": [
+    {
+      "type": 0,
+      "value": "The session started before TRC 0.8.1, and restarting it would start its shell in a folder outside this computer’s drive letters, which TRC never looks at on its own. Duplicate the session instead."
+    }
+  ],
   "failure.reason.unknown": [
     {
       "type": 0,

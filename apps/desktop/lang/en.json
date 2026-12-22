@@ -753,6 +753,10 @@
     "defaultMessage": "The shell couldn’t start.",
     "description": "The daemon could not start the session’s program."
   },
+  "failure.reason.uncheckedRestart": {
+    "defaultMessage": "The session started before TRC 0.8.1, and restarting it would start its shell in a folder outside this computer’s drive letters, which TRC never looks at on its own. Duplicate the session instead.",
+    "description": "Why restarting a session started before an upgrade was refused: its folder may be on a network share. \"Duplicate\" names the session action."
+  },
   "failure.reason.unknown": {
     "defaultMessage": "Try again.",
     "description": "Nothing says why the action failed."

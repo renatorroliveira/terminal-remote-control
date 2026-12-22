@@ -1,4 +1,4 @@
-import type { IntlShape } from 'react-intl';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import type { StoreApi } from 'zustand/vanilla';
 import type { ActionFailure, Workspace } from '../sessions/workspace-model';
 import type { Announcer } from './announcer';
@@ -9,6 +9,7 @@ import {
     failedActionMessages,
     failureReasonMessages,
     settingsNotSavedMessage,
+    uncheckedRestartMessage,
 } from './shell-messages';
 import type { AudioCue } from './sound/audio-cues';
 
@@ -54,9 +55,15 @@ function report(options: FailureReporterOptions, state: Workspace, failure: Acti
     const { intl, announcer, notifications } = options;
     const host = state.hosts.find((entry) => entry.id === failure.hostId)?.destination ?? failure.hostId;
     const action = intl.formatMessage(failedActionMessages[failure.action], { host });
-    const reason = intl.formatMessage(failureReasonMessages[failure.code]);
+    const reason = intl.formatMessage(reasonOf(failure));
     const text = intl.formatMessage(actionFailedMessage, { action, reason });
     options.playCue('failed');
     notifications.add({ text, level: 'error' });
     announcer.announce(text, { group: `failure:${failure.hostId}`, politeness: 'assertive' });
+}
+
+/** Why an action failed: a restart refused as unsupported is one only a session from before TRC 0.8.1 gets. */
+function reasonOf(failure: ActionFailure): MessageDescriptor {
+    const unchecked = failure.action === 'restart' && failure.code === 'unsupported';
+    return unchecked ? uncheckedRestartMessage : failureReasonMessages[failure.code];
 }
