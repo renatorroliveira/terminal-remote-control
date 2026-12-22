@@ -251,15 +251,21 @@ describe.each([
         expect(sent).toEqual(['x']);
     });
 
-    it.each(CURSORS)('sends composed text once %s', async (_where, output) => {
-        const { sent } = await terminalShowing(output, inline);
+    it.each(CURSORS)('sends composed text once %s, and leaves none of it on the surface', async (_where, output) => {
+        const { view, sent } = await terminalShowing(output, inline);
+        const shown = view.surface.textContent;
         await compose('ni');
         await frames();
         await commit('にほ');
         await frames();
         await compose('´');
         await commit('é');
+        await frames();
         expect(sent).toEqual(['にほ', 'é']);
+        expect(view.surface.textContent).toBe(shown);
+        expect([...view.surface.childNodes].every((node) => node instanceof HTMLElement && 'row' in node.dataset)).toBe(
+            true,
+        );
     });
 
     it.each(CURSORS)('sends nothing of a composition given up %s, then what is typed next', async (_where, output) => {

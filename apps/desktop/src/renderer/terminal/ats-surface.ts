@@ -235,10 +235,17 @@ export class AtsSurface {
         }
     }
 
-    /** Rebuilds every row node, after an IME composition may have changed the DOM. */
+    /**
+     * Rebuilds every row node, after an IME composition may have changed the DOM. On a blank screen Chromium composes
+     * beside the rows, where the text would stay for good, read as the terminal's.
+     */
     resetRows(): void {
+        const rows = new Set<Node>(this.#rows.values());
         for (const node of this.#rows.values()) {
             node.replaceChildren(...emptyRow(isInline(node)));
+        }
+        for (const node of [...this.#element.childNodes].filter((child) => !rows.has(child))) {
+            node.remove();
         }
         this.edits.synced();
     }

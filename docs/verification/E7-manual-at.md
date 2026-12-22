@@ -101,7 +101,12 @@ yet.** What the automated checks read in their place is listed at the end, with 
    reads each line. Repeat with JAWS' mouse echo.
 2. Drag to select across several lines, starting on text. **Expect:** the selection is what you dragged over.
 
-## 12. Shell menus and F2 on macOS and Windows (US-7.3)
+## 12. The pointer under VoiceOver on macOS (A11Y-06.5)
+
+1. In VoiceOver Utility, Navigation, have the VoiceOver cursor follow the mouse, and move the pointer over the
+   terminal's lines, then over review mode. **Expect:** VoiceOver reads each line as the pointer reaches it.
+
+## 13. Shell menus and F2 on macOS and Windows (US-7.3)
 
 1. Repeat pass 4, steps 2 to 4, with each screen reader. **Expect:** the same, in its own words.
 
