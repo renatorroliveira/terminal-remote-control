@@ -76,15 +76,6 @@ async fn sees(client: &mut AppClient, request_id: u32, session: &SessionId, want
     client.until(|client| client.text(stream).contains(&line)).await;
 }
 
-fn holders(installed: &Installed) -> usize {
-    let pattern = format!("{} holder", installed.binary.display());
-    let output = std::process::Command::new("pgrep")
-        .args(["-f", &pattern])
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&output.stdout).lines().count()
-}
-
 /// Every file below `folder` whose bytes hold `text`.
 fn files_with(folder: &Path, text: &str) -> Vec<String> {
     let mut found = Vec::new();
@@ -138,14 +129,16 @@ async fn saved_sessions_wait_for_the_first_app_and_come_back_on_its_desktop_p_12
     sees(&mut client, 2, &session, "unix:path=/before").await;
     drop(client);
     stop(core);
-    support::kill_matching(&format!("{} holder", installed.binary.display()));
+    let holders = format!("{} holder", installed.binary.display());
+    assert!(support::any_matching(&holders), "the session has a holder");
+    support::kill_matching(&holders);
     let record = installed.root.join("sessions").join(&session.0).join("meta.json");
     let saved = std::fs::read(&record).unwrap();
 
     let core = installed.start_core();
     wait_for_server(&installed.core_socket());
     std::thread::sleep(Duration::from_millis(500));
-    assert_eq!(holders(&installed), 0, "a session came back before any app");
+    assert!(!support::any_matching(&holders), "a session came back before any app");
     assert_eq!(
         std::fs::read(&record).unwrap(),
         saved,
