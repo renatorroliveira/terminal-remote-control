@@ -1,0 +1,200 @@
+# Epic 7 implementation plan: Linux desktop
+
+| Field  | Value                                                                                                                                           |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status | Design decisions confirmed by the owner on 2026-12-21; sequencing left to the session                                                           |
+| Owner  | Renato Oliveira                                                                                                                                 |
+| Scope  | PRD §9.7 (US-7.1 to US-7.3) plus every global requirement for what E7 delivers, A11Y-13 on every desktop included, in one release, 0.9.0 (P-85) |
+| Inputs | [PRD.md](../PRD.md) v0.22, [TECH_STACK.md](../TECH_STACK.md) v1.14, the E1 to E6 plans, v0.8.1                                                  |
+
+## 1. Context
+
+E6 shipped as v0.7.0, v0.8.0 and v0.8.1. E7 makes the Linux app a supported desktop app, with This computer, and adds
+US-7.3 and A11Y-13 on every desktop.
+
+What exists:
+
+- `trcd` runs on Linux hosts from E1, with systemd and detached modes (D-44), and both musl daemons ship in every
+  package;
+- the app builds on Linux, and its unit tests run on Ubuntu in CI;
+- the ssh path, the bootstrap script, the peer check and the install plan already work on Linux;
+- a committed Linux PNG icon set.
+
+What is missing:
+
+- **This computer.** The app offers it on macOS and Windows only. The local transport drops the variables that lead to
+  the user's systemd instance, nothing registers the daemon, and local shells would get no `DISPLAY`,
+  `WAYLAND_DISPLAY`, D-Bus address or `SSH_AUTH_SOCK`.
+- **Linux conventions.** The keymap has macOS's and Windows' rules only, so Linux gets Alt+F1 and Alt+F2, which GNOME
+  and KDE both take. Nothing writes the PRIMARY selection or handles a middle click.
+- **Assistive technology on Linux.** Chromium decides once, at startup, whether to join the accessibility bus, and
+  Electron raises no event when a screen reader starts. AT-SPI2 hit tests are reported to stop on Electron's empty
+  content view. GNOME's High Contrast does not reach `prefers-contrast` in Electron 45.
+- **Packaging.** No Linux target. electron-builder's defaults would build a snap, and an AppImage that turns the
+  Chromium sandbox off.
+- **Tests.** No AT-SPI2 probe, no local-session suite on Linux, no Linux package check, no Linux arm64 runner.
+- **Gaps E6 left on macOS and Windows**, which A11Y-13 now binds (E6 plan §7).
+
+E1's working agreement (E1 plan §3) and its autonomy rule (P-20) apply. This computer is the owner's desktop: tests
+run in scratch roots, kill processes only under them, never log the owner out, and never change desktop settings
+without restoring them.
+
+## 2. Decisions
+
+| ID    | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P-118 | **Owner, 2026-12-21.** Linux packages for x64 and arm64: an AppImage, a deb and an rpm, plus a Gentoo ebuild. Unsigned until E8 (SEC-04.1). Installing a deb, an rpm or the ebuild needs root, so SEC-07.1 gets an exception for the desktop app's own packages; the app, the daemon and everything they install still never need it.                                                                                                                                      |
+| P-119 | **Owner, 2026-12-21.** The Linux app registers its local daemon with the service manager it detects, systemd or OpenRC, to start at login. Without either, the daemon runs detached and the app says that nothing starts it at login. Amends D-44, P-23 and P-39 for This computer only, as P-61 did for macOS; remote Linux hosts keep them.                                                                                                                              |
+| P-120 | **Owner, 2026-12-21.** Supported desktops: GNOME on Wayland (Ubuntu LTS current and previous, Fedora current), GNOME on X11 on Ubuntu 24.04 only, since later GNOME releases dropped that session, KDE Plasma on Wayland, and systems without systemd. Amends PRD §7.1 and §7.3.                                                                                                                                                                                           |
+| P-121 | **Owner, 2026-12-21.** For 0.9.0 only, the session may push to `origin/main` and run the release workflow. No force pushes. The rule that the session never pushes applies again after the release.                                                                                                                                                                                                                                                                        |
+| P-122 | **Owner, 2026-12-21.** The session continues through every story to the published release, with no stop before it. `technical-auditor` and `code-reviewer` run on the final code until neither has a critical or high finding.                                                                                                                                                                                                                                             |
+| P-123 | As P-88 ruled for 0.7.0 and 0.8.0, automated checks gate 0.9.0 and the scripted manual passes run before 1.0.0. The verification files say which cells no one has checked by hand.                                                                                                                                                                                                                                                                                         |
+| P-124 | The packaged Linux app never runs without Chromium's sandbox. AppImage launchers add `--no-sandbox` where the system blocks user namespaces, so the app checks for that switch at startup, explains the problem, names the deb and rpm, and exits.                                                                                                                                                                                                                         |
+| P-125 | What an AppImage's launcher adds to the environment (`PATH`, `LD_LIBRARY_PATH`, `XDG_DATA_DIRS`, `GSETTINGS_SCHEMA_DIR`, `APPDIR`, `APPIMAGE` and the like) is removed before the app starts ssh, the bootstrap or any other program.                                                                                                                                                                                                                                      |
+| P-126 | Linux gets its own keymap platform. It follows Windows' keymap (D-67), P-65 and P-86, except that accessibility help is Ctrl+Shift+F1 and review mode Ctrl+Shift+F2. GNOME and KDE both take Alt+F1 and Alt+F2, and KDE takes Ctrl+F1 to Ctrl+F4. The keymap refuses the keys GNOME and KDE reserve.                                                                                                                                                                       |
+| P-127 | The app joins the accessibility bus at every start by setting `ACCESSIBILITY_ENABLED=1` for itself before Chromium starts, and removes it from every child process. Chromium still builds its tree only once an assistive technology asks. As Electron raises no event for that on Linux, the app polls `app.accessibilitySupportEnabled`. S10 confirms it with Orca.                                                                                                      |
+| P-128 | Registration writes one file per install root and nothing else: `~/.config/systemd/user/trcd-<hash8>.service`, enabled for `default.target`, or `~/.config/rc/init.d/trcd-<hash8>`, added to the user's `default` runlevel. A bridge that comes over ssh to a root with a registered service starts that service, so one root never has two rules. Remove daemon unregisters and deletes the file.                                                                         |
+| P-129 | A local session gets the desktop's variables from the app, not from the daemon's environment: a fixed list (display, session bus, runtime folder, XDG session, ssh agent, locale) that the app sends when it connects to This computer. The core keeps them in memory only, never logs or stores them, and applies them to sessions it starts afterwards. A core that started at login restores sessions when the first client connects, so restored shells have them too. |
+| P-130 | Selecting text in the terminal or in review mode writes the PRIMARY selection with the text a copy would give. A middle click pastes PRIMARY through the same path as a paste, its multi-line confirmation included. While a program has mouse reporting on, the middle click goes to the program, and Shift+middle click pastes. Shift+Insert pastes the clipboard, as on Windows (P-86).                                                                                 |
+| P-131 | GNOME and KDE display preferences Chromium does not report (High Contrast, Large Text) are read from the desktop, live, by the means S10 finds. The app's own settings always override them.                                                                                                                                                                                                                                                                               |
+| P-132 | Test environments: this computer for KDE on Wayland, OpenRC and x64; a container with systemd, a headless GNOME session and Orca for GNOME; GitHub's `ubuntu-24.04` and `ubuntu-24.04-arm` runners for the packages, Ubuntu's sandbox restriction and arm64.                                                                                                                                                                                                               |
+| P-133 | The app's Linux identity is `dev.trc.desktop`: desktop entry, Wayland app ID, notifications and icon. The command and package are `trc-desktop`, the ebuild `app-misc/trc-desktop-bin`. The packages name the maintainer by the owner's GitHub noreply address, not a personal one.                                                                                                                                                                                        |
+| P-134 | The ebuild lives in `packaging/gentoo`. The release fills in the version and attaches it. It installs the released deb's files for amd64 and arm64.                                                                                                                                                                                                                                                                                                                        |
+| P-135 | A11Y-13 on macOS and Windows is developed here and checked in GitHub Actions as far as a runner allows. What needs a real desktop there stays listed as unchecked until the owner runs it.                                                                                                                                                                                                                                                                                 |
+
+## 3. Design
+
+### 3.1 Service registration (P-119, P-128)
+
+`crates/trcd` gains a Linux service module beside `launchd.rs` and `autostart.rs`. The local bootstrap passes a flag
+that only This computer sends. The order of detection is:
+
+1. **systemd**, when `systemctl --user` answers. The unit is the transient unit's equal: `Restart=on-failure`,
+   `RestartSec=1`, `RestartPreventExitStatus=75 78`, `KillMode=process`. Holders keep their own scopes.
+2. **OpenRC**, when the user's OpenRC session is running (`rc-status --user` answers and `XDG_RUNTIME_DIR` is set). The
+   script runs the core under `supervise-daemon`, which restarts it. Holders call `setsid`, so stopping the service
+   leaves them running.
+3. **Detached** otherwise.
+
+The files are written atomically and rewritten only when their text changes, and an upgrade repoints them at the new
+binary. A registration that fails falls back to detached and is reported.
+
+`ServiceManager` in the protocol gains `openrc`. What This computer says about logout comes from the mode: under
+systemd without lingering, logging out ends sessions (US-7.2.3), and they come back at the next login. Under OpenRC the
+answer depends on elogind's `KillUserProcesses`.
+
+### 3.2 Desktop variables (P-129)
+
+The hello of a This computer connection carries the variables. The core validates the names against its own list, so a
+client cannot set anything else, and places them below the profile's and the session's overrides.
+
+### 3.3 Accessibility on Linux (P-127, P-130, P-131)
+
+The Accessible Text Surface stays as it is unless S10 finds a defect. The empty content view is hidden on Linux as on
+Windows. `tools/atspi-probe`, a Rust CLI like `uia-probe`, makes the calls Orca and GNOME Magnifier make: focus, text,
+caret offset and character extents, selection and hit tests, on the terminal, review mode and the session list.
+
+### 3.4 Packages, CI and release (P-118, P-124, P-134)
+
+- electron-builder builds the AppImage with its static runtime, which needs no libfuse2, and the deb and rpm, whose
+  install script adds the AppArmor profile on Ubuntu 24.04 and later.
+- `pnpm verify:artifact` gains a Linux path: fuses, no test seam, the daemon manifest, notices, a launch with no
+  listening sockets, and for the AppImage the refusal of P-124.
+- CI builds and checks the packages on both architectures. The release does the same and publishes them with the ebuild
+  and the checksums.
+
+## 4. Stories
+
+**ST-94 Plan and requirements** (every E7 requirement)
+
+- This plan; PRD v0.22 and TECH_STACK v1.14 with the owner's decisions; the ID check covers this plan.
+
+**Done when** the doc-ID check passes and the commit is made.
+
+**ST-95 Spike S10: Linux assistive technology and desktop behavior** (R1, R2, R3, R11, P-127, P-131)
+
+- With a real Orca: an app started before and after it, on Wayland and X11; what Orca reads in the terminal.
+- AT-SPI2 focus, text, caret extents, selection and hit tests on the terminal.
+- PRIMARY and middle click; High Contrast, Large Text and Reduce Animation; unseen test windows on Wayland.
+
+**Done when** `docs/spikes/S10.md` has the results and §3 is revised where they ask for it.
+
+**ST-96 Development and tests on Linux** (D-27, D-59, D-61)
+
+- `pnpm install` fetches Electron; the test-host tools work with a plain Docker engine, GNU tar and no arm64 emulation.
+- Unseen test windows; the README's Linux prerequisites; cargo-nextest pinned in CI.
+
+**ST-97 Linux keymap and conventions** (US-7.1.3, US-7.1.4, A11Y-03.1, A11Y-05, A11Y-10.1, P-126)
+
+- The third keymap platform, its reserved keys, `docs/design/keymap.md`, the menus, help and settings texts.
+
+**ST-98 Assistive technology on Linux** (US-7.1.1, A11Y-01, A11Y-06, A11Y-10.2, A11Y-13, P-127)
+
+- Joining the bus, noticing a screen reader, pointer reading, and the Orca quick start.
+
+**ST-99 PRIMARY selection** (US-7.1.2, A11Y-04.2, P-130)
+
+**ST-100 Display preferences** (A11Y-07.3, A11Y-08, P-131)
+
+**ST-101 Service registration** (US-7.2.1, US-7.2.2, US-2.5, R4, R5, P-119, P-128)
+
+- systemd, OpenRC and detached; upgrade, crash and removal without losing a session.
+
+**ST-102 Desktop variables in local sessions** (US-7.2.2, SEC-08, P-125, P-129)
+
+**ST-103 This computer on Linux** (US-7.2, US-4.2 to US-4.4)
+
+- The app's side: offering it, its service states, the reduced guarantee, and logout told truthfully.
+
+**ST-104 Quicker renaming, shell choice and Settings** (US-7.3, on every desktop)
+
+**ST-105 Accessibility interfaces on every desktop** (A11Y-06.5, A11Y-09.6, A11Y-13, P-135)
+
+- Pointer reading while a program has mouse reporting on.
+- An input method's replacements and deletes reach the process as the matching edit, or are refused aloud.
+- Probes: hit tests in `ax-probe`; the MSAA and IAccessible2 caret, selection and review mode in `uia-probe`.
+
+**ST-106 Packages** (US-7.1.1, SEC-04, SEC-07.1, P-118, P-124, P-133, P-134)
+
+**ST-107 CI and release** (P-118, P-132)
+
+**ST-108 Linux suites** (PRD §11.1, §11.2, NFR-11, P-132)
+
+- `pnpm test:ax:linux`, the local-session e2e and integration suites on Linux, the GNOME and systemd container.
+
+**ST-109 User guide and README** (A11Y-10.4)
+
+- Installing, updating and removing the app on each distribution; This computer on Linux; the Orca quick start.
+
+**ST-110 Verification** (every global requirement for what E7 delivers)
+
+- `E7-manual-at.md`, `E7-nfr.md` and `E7-security.md`.
+
+**ST-111 Release gate, reviews and v0.9.0** (P-121, P-122)
+
+- `pnpm check`, integration, e2e and accessibility suites; review rounds until no critical or high finding; the release.
+
+## 5. Traceability
+
+| PRD item                 | Stories                 | PRD item                       | Stories                      |
+| ------------------------ | ----------------------- | ------------------------------ | ---------------------------- |
+| US-7.1                   | ST-95 to ST-100, ST-106 | A11Y-05, A11Y-10               | ST-97, ST-98                 |
+| US-7.2                   | ST-101 to ST-103        | A11Y-06, A11Y-09, A11Y-13      | ST-95, ST-98, ST-105, ST-108 |
+| US-7.3                   | ST-104                  | A11Y-07, A11Y-08               | ST-100                       |
+| US-2.5, US-4.2 to US-4.4 | ST-101, ST-103          | SEC-01, SEC-02, SEC-04, SEC-07 | ST-101, ST-106, ST-110       |
+| A11Y-01 to A11Y-04       | ST-95, ST-98, ST-99     | SEC-05, SEC-08                 | ST-102, ST-110               |
+| R1, R2, R3, R11 (Linux)  | ST-95, ST-98            | NFR-01 to NFR-11               | ST-108, ST-110               |
+| R4, R5 (Linux desktop)   | ST-101, ST-108          |                                |                              |
+
+## 6. How it runs
+
+The session implements the stories in order; sub-agents research, explore and review. Each decision made on the way is
+added to §2, marked **to confirm** when it changes the PRD or an earlier decision, and listed for the owner with the
+release.
+
+## 7. Status
+
+| Story           | Status      | Commit |
+| --------------- | ----------- | ------ |
+| ST-94           | Done        |        |
+| ST-95 to ST-111 | Not started |        |

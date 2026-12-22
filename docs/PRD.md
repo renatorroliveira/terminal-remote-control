@@ -2,7 +2,7 @@
 
 | Field        | Value                           |
 | ------------ | ------------------------------- |
-| Status       | Draft v0.21                     |
+| Status       | Draft v0.22                     |
 | Owner        | Renato Oliveira                 |
 | Last updated | 2026-12-21                      |
 | Scope        | P0 in seven epics, then GA (E8) |
@@ -128,11 +128,11 @@ Non-goals for P0 are listed in [§12](#12-out-of-scope-for-p0).
 
 ### 7.1 Desktop app
 
-| OS      | Versions                                                                      | Notes                                                                       |
-| ------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| macOS   | Current and previous major release; Apple silicon and Intel                   | Local shells: the user's login shell.                                       |
-| Windows | Windows 11, all versions under Microsoft support; x64 and arm64               | Local shells: PowerShell 7, Windows PowerShell 5.1, cmd, WSL distributions. |
-| Linux   | Ubuntu LTS (current and previous), Fedora (current); GNOME on Wayland and X11 | Local shells: the user's login shell.                                       |
+| OS      | Versions                                                                                                                                                                     | Notes                                                                       |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| macOS   | Current and previous major release; Apple silicon and Intel                                                                                                                  | Local shells: the user's login shell.                                       |
+| Windows | Windows 11, all versions under Microsoft support; x64 and arm64                                                                                                              | Local shells: PowerShell 7, Windows PowerShell 5.1, cmd, WSL distributions. |
+| Linux   | Ubuntu LTS (current and previous) and Fedora (current) with GNOME on Wayland, and on X11 on Ubuntu 24.04 only; KDE Plasma on Wayland; with or without systemd; x64 and arm64 | Local shells: the user's login shell.                                       |
 
 ### 7.2 Remote hosts
 
@@ -158,9 +158,9 @@ AT.
 | Capability               | macOS                                                                                             | Windows                                                                                                                                                                             | Linux                                                                                                                      |
 | ------------------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Platform API             | NSAccessibility (text markers, hit testing, selection notifications); NSTextInputClient for input | UI Automation (TextPattern, TextEditPattern and their events); MSAA with WinEvents and the system caret; IAccessible2 (text, caret, hit testing); Text Services Framework for input | AT-SPI2 (Accessible, Component, Text, Action, Selection, Value and their events); IBus and Wayland text-input-v3 for input |
-| Screen readers           | VoiceOver                                                                                         | JAWS, NVDA (current and previous); Narrator                                                                                                                                         | Orca                                                                                                                       |
+| Screen readers           | VoiceOver                                                                                         | JAWS, NVDA (current and previous); Narrator                                                                                                                                         | Orca, on GNOME and KDE Plasma                                                                                              |
 | Braille                  | VoiceOver braille                                                                                 | JAWS and NVDA braille                                                                                                                                                               | Orca braille (BRLTTY)                                                                                                      |
-| Magnifier                | Zoom                                                                                              | Magnifier                                                                                                                                                                           | GNOME Magnifier                                                                                                            |
+| Magnifier                | Zoom                                                                                              | Magnifier                                                                                                                                                                           | GNOME Magnifier; KDE Plasma's Zoom                                                                                         |
 | Voice control, dictation | Voice Control, Dictation                                                                          | Voice Access, Voice Typing                                                                                                                                                          | — (no OS-provided voice control; not gated)                                                                                |
 | Read aloud               | Spoken Content: Speak Selection, Speak items under the pointer                                    | Narrator; Magnifier read aloud                                                                                                                                                      | Orca                                                                                                                       |
 | Keyboard access          | Full Keyboard Access                                                                              | Standard keyboard navigation                                                                                                                                                        | Standard keyboard navigation                                                                                               |
@@ -249,8 +249,8 @@ screen reader's normal reading commands, to re-read errors, long logs and
 full-screen program output.
 
 1. One shortcut (proposed: Alt+F2 on Windows and Option+F2 on macOS, matching
-   the VS Code Accessible View; the Linux default is set in design because
-   GNOME reserves Alt+F2) opens review mode for the focused session. The same
+   the VS Code Accessible View; Ctrl+Shift+F2 on Linux, as GNOME and KDE take
+   Alt+F2) opens review mode for the focused session. The same
    shortcut or Escape returns focus to the terminal input. Opening review mode
    never sends input to the process.
 2. Review mode presents the scrollback and current screen as a read-only,
@@ -437,8 +437,8 @@ Users MUST be able to drive the app by voice and dictate into the terminal.
 
 Users MUST be able to learn the app with their AT and without sighted help.
 
-1. Accessibility help (proposed: Alt+F1 on Windows and Option+F1 on macOS; the
-   Linux default is set in design because GNOME reserves Alt+F1) opens an
+1. Accessibility help (proposed: Alt+F1 on Windows and Option+F1 on macOS;
+   Ctrl+Shift+F1 on Linux, as GNOME and KDE take Alt+F1) opens an
    accessible dialog listing the shortcuts for the current context (terminal,
    review mode, session list) with links to documentation. It is also
    reachable from the Help menu, which sits in the same place in every window.
@@ -624,7 +624,10 @@ Nothing MUST run with elevated rights, so a bug in the product cannot compromise
 a host.
 
 1. Install, upgrade, operation and removal on every host run as the user,
-   without root, sudo or administrator rights.
+   without root, sudo or administrator rights. **Exception (owner, E7):** the
+   desktop app's own deb, rpm and Gentoo packages are installed and removed
+   with the system's package manager, which needs root. The AppImage needs
+   none, and no package lets the app or the daemon use such rights.
 2. On Windows, the daemon runs outside the desktop app's process tree and job
    object so that closing the app cannot end it.
 
@@ -889,7 +892,8 @@ Acceptance criteria:
 
 1. "New session" (shortcut, button, menu, command palette) creates a session on
    the focused session's host, or on the last-used host, with the user's login
-   shell in the home directory or the focused session's working directory
+   shell, or the host's default shell profile once one is set (US-7.3.3), in
+   the home directory or the focused session's working directory
    (configurable), and focuses it.
 2. "New session…" opens a dialog to choose host, shell profile, working
    directory, name and environment overrides.
@@ -1480,8 +1484,8 @@ Acceptance criteria:
 
 ### 9.7 E7 — Linux desktop
 
-**Outcome.** Everything from E1 to E6 works on Linux desktops (Ubuntu LTS and
-Fedora; GNOME on Wayland and X11) with Orca and GNOME Magnifier, including
+**Outcome.** Everything from E1 to E6 works on the Linux desktops of §7.1
+(GNOME and KDE Plasma) with Orca and the desktop's magnifier, including
 persistent local sessions.
 
 **Scope.** Linux desktop app with the local Linux daemon; Linux and macOS hosts.
@@ -1500,9 +1504,13 @@ Acceptance criteria:
 1. Every E1–E3 and E5 capability, and US-4.5, works from the Linux app.
 2. Selecting text sets the PRIMARY selection, and middle-click pastes
    (A11Y-04).
-3. Default shortcuts avoid the keys GNOME reserves (Alt+F1, Alt+F2). Review
-   mode and accessibility help get their Linux defaults (A11Y-03, A11Y-10).
+3. Default shortcuts avoid the keys GNOME and KDE reserve (Alt+F1 and Alt+F2
+   among them). Review mode and accessibility help get their Linux defaults
+   (A11Y-03, A11Y-10).
 4. Copy and paste follow Linux conventions (A11Y-04, US-1.12).
+5. The app comes as an AppImage, a deb and an rpm for x64 and arm64, and as a
+   Gentoo ebuild. No package runs the app without Chromium's sandbox: where the
+   system blocks it, the app says so and names the package that works.
 
 #### US-7.2 — Local Linux sessions
 
@@ -1511,15 +1519,19 @@ Acceptance criteria:
 
 Acceptance criteria:
 
-1. On first launch, the app installs the daemon per user and registers it as a
-   systemd user unit. Without a systemd user instance, the daemon runs as a
+1. On first launch, the app installs the daemon per user and registers it with
+   the service manager it finds, as a systemd user unit or an OpenRC user
+   service, so that it starts at login. Without either, the daemon runs as a
    detached process and the app states the reduced guarantee: no automatic
    start at login or boot.
 2. Local sessions behave as in US-4.2 to US-4.4: every E1–E3 and E5
    capability; they outlive the app; they survive daemon crashes and upgrades;
    and they respawn after a reboot.
-3. Logging out ends local sessions unless lingering is enabled. Logout is then
-   treated like a reboot.
+3. Under systemd, logging out ends local sessions unless lingering is enabled.
+   Logout is then treated like a reboot. Elsewhere, the app says what logging
+   out does.
+4. A local session has the desktop's own environment, so graphical programs,
+   the session bus and the user's ssh agent work in it.
 
 #### US-7.3 — Quicker renaming, shell choice and Settings
 

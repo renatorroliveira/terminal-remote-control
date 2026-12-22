@@ -111,8 +111,8 @@ add nothing it doesn't need. Record any new or changed dependency or tool in
 The implementation breakdown of each epic goes in
 `docs/plans/epic-NN-implementation-plan.md`, not in the PRD. Its stories are
 `ST-<n>` and its planning decisions `P-<nn>`, numbered on from the previous
-epic's plan so every identifier stays unique. E5's plan is
-`docs/plans/epic-05-implementation-plan.md`; keep its status table current.
+epic's plan so every identifier stays unique. E7's plan is
+`docs/plans/epic-07-implementation-plan.md`; keep its status table current.
 
 Platforms arrive in this order (PRD §7.4): macOS desktop app plus Linux remote
 daemon (E1–E3), macOS daemon for local sessions and macOS hosts (E4), Windows
