@@ -190,6 +190,8 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   CI's runners don't show it, so there only the DACL account test guards it.
 - The terminal cancels every key it encodes, which keeps it from Windows too: a
   key the OS acts on, such as Alt+F4, must leave in `leavesToBrowser`.
+- Holders outlive upgrades with their old code: a fix inside the holder needs a
+  holder protocol bump and a core-side guard for older holders (round 5, 0.8.1).
 
 ## What the product is
 

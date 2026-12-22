@@ -943,7 +943,8 @@ Acceptance criteria:
    known working directory, environment and size. The scrollback stays, with a
    "restarted" marker line. On Windows a working directory off the drive
    letters gives way to the home directory, as in US-3.1.7 (SEC-06; owner,
-   E6).
+   E6); a session started before 0.8.1, which cannot, refuses the restart and
+   says why (review, E6).
 4. Close: stops the session if running and removes it and its scrollback, after
    a confirmation that names what will be deleted.
 5. Duplicate: new session on the same host, with the same shell and current

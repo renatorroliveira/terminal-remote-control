@@ -459,8 +459,14 @@ candidate on 2026-12-21; 0.8.1 fixes each one that does not say it stays open or
   more: in a `\\?\` path Windows follows a link before the `..` after it, Duplicate and a new session in the open
   session's folder sent the reported folder unchecked, and a refused restart went on reporting the share. A `\\?\`
   path with a `.` or `..` part is now refused unseen, the app marks a folder a session reported (`cwdReported`) so
-  the core checks it as a restart does, and a refused restart reports the home folder; a line says when a folder
-  could not be checked, and Windows tests restart and create sessions in a share an OSC 7 named (US-1.10.5).
+  it is checked as a restart's is, and a refused restart reports the home folder; a line says when a folder could
+  not be checked, and Windows tests restart and create sessions in a share an OSC 7 named (US-1.10.5). Round 5 found
+  that the core checked those folders on its event loop, where a slow drive would hold up every session, and that a
+  session started before 0.8.1 still restarted in its folder unchecked, as its holder, which outlives the upgrade, is
+  0.8.0's. Each session's holder now checks the folder, in its own process, before a create, a restore or a restart
+  starts the shell there; holder protocol 5 marks such holders, and the core checks an older holder's folder on a
+  blocking thread and refuses that restart when the folder leads off the drive letters, which the app explains. A
+  folder mounted from a volume, which its path cannot place, gives the line that it could not be checked.
 - Review round 2 found that the user guide's Windows uninstall commands, added for 0.8.0, scrolled sideways in a code
   block the keyboard could not reach, which failed axe in `shell.spec.ts` (A11Y-10.4). Code blocks now wrap, and,
   as round 3 found the page still scrolled sideways at 320 CSS px, so do long paths in the text; `shell.spec.ts`
@@ -505,3 +511,4 @@ fixed:
 | 3     | technical-auditor | 0/0/3/3         | — (all six fixed; its rounds end: a link to a share and a restart reached a share, and the guide scrolled sideways at 320 px)                                                                   |
 | 4     | code-reviewer     | 0/0/4/4         | — (all eight fixed; its rounds end: a `\\?\` path with `..` after a link, Duplicate, Restart's untested wiring, Alt+Space)                                                                      |
 | 4     | technical-auditor | 0/0/1/6         | — (all seven fixed; its rounds end: Duplicate, and wording)                                                                                                                                     |
+| 5     | code-reviewer     | 0/1/1/2         | H1 a session started before 0.8.1 restarted in a share its output named, unchecked: holder protocol 5, and the core refuses such a restart                                                      |
