@@ -1,9 +1,10 @@
 import { type DragEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { type IntlShape, useIntl } from 'react-intl';
 import { useStore } from 'zustand';
+import { chordFromKey, formatChord, parseChord } from '../../shared/keymap';
 import { useShell } from '../app/shell-context';
 import { contextMenuMessages } from '../app/shell-messages';
-import { hostActions, sessionActions } from '../app/workspace-actions';
+import { hostActions, newSessionActions, sessionActions } from '../app/workspace-actions';
 import { useContextMenu } from '../ui/context-menu';
 import { CommandFinishedIcon, EndedIcon, NotificationsIcon, PlusIcon } from '../ui/icons';
 import { hostStateText } from './host-state-text';
@@ -20,7 +21,7 @@ import {
     treeMessages,
 } from './session-messages';
 import { sessionStateText } from './session-state-text';
-import { type TreeRow, treeAction } from './tree-keys';
+import { renameAction, type TreeRow, treeAction } from './tree-keys';
 import type { WorkspaceController } from './workspace-controller';
 import { type HostGroup, hostGroups, isConnected, type SessionItem } from './workspace-model';
 
@@ -41,8 +42,8 @@ const TYPE_AHEAD_MS = 500;
 const DRAG_TYPE = 'application/x-trc-session';
 
 /**
- * The sessions as an APG tree (US-1.6.4): each host, with its state and a + button that starts a session there
- * (US-1.7.1), then its sessions, each naming its state and badges (US-1.9.3) and its position. One tab stop; arrow
+ * The sessions as an APG tree (US-1.6.4): each host, with its state and a + button whose menu starts a session there
+ * in one of its shells (US-1.7.1, US-7.3.2), then its sessions, each naming its state and badges (US-1.9.3) and its position. One tab stop; arrow
  * keys, Home, End and type-ahead move focus without opening (US-1.8.1); Enter, Space or a click opens a session or
  * toggles a host. Every row has a context menu (A11Y-11.11), and sessions reorder by dragging (US-1.10.6).
  */
@@ -67,11 +68,12 @@ export function SessionTree({ workspace, onOpened }: SessionTreeProps) {
         return action.kind !== 'none';
     };
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number): void => {
-        if (run(treeAction(rows, index, event.key)) || focus.typeTo(event, index)) {
+        const action = isRename(event, shell) ? renameAction(rows, index) : treeAction(rows, index, event.key);
+        if (run(action) || focus.typeTo(event, index)) {
             event.preventDefault();
         }
     };
-    const { triggerProps, menu } = useContextMenu((origin) => {
+    const { triggerProps, openBelow, menu } = useContextMenu((origin) => {
         const key = origin.closest<HTMLElement>('[data-tree-key]')?.dataset['treeKey'];
         return menuFor({ intl, workspace, groups, shell }, key);
     });
@@ -94,11 +96,30 @@ export function SessionTree({ workspace, onOpened }: SessionTreeProps) {
                     workspace={workspace}
                     onKeyDown={onKeyDown}
                     onOpened={onOpened}
+                    onNewSession={(button) =>
+                        openBelow(
+                            button,
+                            {
+                                label: intl.formatMessage(hostSessionsMessages.newSession, {
+                                    host: group.host.destination,
+                                }),
+                                items: newSessionActions(intl, workspace, group.host, onOpened),
+                            },
+                            button.closest<HTMLElement>('[data-tree-key]') ?? undefined,
+                        )
+                    }
                 />
             ))}
             {menu}
         </div>
     );
+}
+
+/** Whether a key press is the shortcut of Rename, which only the tree reads (US-7.3.1). */
+function isRename(event: KeyboardEvent, shell: ReturnType<typeof useShell>): boolean {
+    const pressed = chordFromKey(event);
+    const bound = shell === undefined ? parseChord('F2') : shell.keymap.chordFor('session.rename');
+    return pressed !== undefined && bound !== undefined && formatChord(pressed) === formatChord(bound);
 }
 
 interface Position {
@@ -115,6 +136,8 @@ interface HostRowsProps {
     readonly workspace: WorkspaceController;
     readonly onKeyDown: (event: KeyboardEvent<HTMLDivElement>, index: number) => void;
     readonly onOpened: () => void;
+    /** The + button was pressed: its menu offers the host's shells (US-7.3.2). */
+    readonly onNewSession: (button: HTMLElement) => void;
 }
 
 function HostRows(props: HostRowsProps) {
@@ -154,9 +177,10 @@ function HostRows(props: HostRowsProps) {
                         {...{ [NEW_SESSION_ATTRIBUTE]: '' }}
                         className={styles['add']}
                         aria-label={intl.formatMessage(hostSessionsMessages.newSession, { host: host.destination })}
+                        aria-haspopup="menu"
                         onClick={(event) => {
                             event.stopPropagation();
-                            void workspace.newSession(host.id).then(props.onOpened);
+                            props.onNewSession(event.currentTarget);
                         }}
                     >
                         <PlusIcon />

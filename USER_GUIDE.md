@@ -216,7 +216,8 @@ The Sessions list is a tree: each connected host, then its sessions. It is one s
 | Expand or collapse a host                | Right or Left Arrow, Return, or click its name            |
 | Go from a session to its host            | Left Arrow                                                |
 | Open a session                           | Return, Space or click                                    |
-| New session on this or the last host     | Command-T, or the + to the right of a host's name         |
+| New session on this or the last host     | Command-T                                                 |
+| New session on a host, in a shell of it  | The + to the right of its name, or its actions            |
 | New session with a shell, folder or name | Shift-Command-T                                           |
 | Next and previous session                | Shift-Command-] and Shift-Command-[                       |
 | A session's or host's actions            | Shift-F10, the Menu key, Control-click or right-click     |
@@ -232,10 +233,13 @@ The Sessions list is a tree: each connected host, then its sessions. It is one s
   Disconnected or Reconnecting. "New output" shows while it has output you haven't seen, "restored" until you open
   a session the host [restored](#after-a-restart), and "scrollback not saved" while the host can't save its
   scrollback (VoiceOver reads why with the host's name). VoiceOver also reads its position, such as "2 of 3".
+- **New session.** The + beside a connected host's name, and the host's actions, offer a new session in its default
+  shell and one in each of its other shells. The default is your login shell on the host until you choose another in
+  Settings, under Hosts.
 - **New session with options.** Choose the host, the shell, the working folder, a name, and environment variables
   (one `NAME=value` per line; `NAME=` removes a variable). On a host whose daemon is 0.4.0 or later, two switches
   also choose whether the session is restored after a restart and whether its scrollback is saved to disk.
-- **Session actions.** Rename (F2 on the session's row, too; an empty name shows the title the program sets),
+- **Session actions.** Rename (F2 on the session's row, too, a shortcut you can change in Settings; an empty name shows the title the program sets),
   Session settings… (the two
   switches above), Stop, Restart (same shell, folder and environment; the scrollback stays), Duplicate (same shell
   and folder), Move up, Move down, and Close, which asks first because it deletes the session and its scrollback,
@@ -509,7 +513,7 @@ again.
 | Sessions                 | Where new sessions start (the home folder, or the open session's folder); scrollback lines for new sessions (1,000 to 100,000); the seconds Stop waits; closing sessions that exit cleanly; asking before a paste of more than one line            |
 | Commands                 | Announcing failed commands; a sound for a failed command and for one that succeeds (see [Commands](#commands))                                                                                                                                     |
 | Background sessions      | For a bell, a session that ends and a long command that finishes, announcing it and posting a macOS notification; the seconds before a command counts as long (see [Background sessions](#background-sessions))                                    |
-| Hosts                    | For each host, whether its programs may write the clipboard (OSC 52), and whether its shells start with shell integration                                                                                                                          |
+| Hosts                    | For each host, its default shell, whether its programs may write the clipboard (OSC 52), and whether its shells start with shell integration                                                                                                       |
 
 ## Appearance
 
@@ -681,8 +685,9 @@ work like any host's, from restore to sharing and command navigation.
   you sign in. Nothing asks for an administrator. It should appear as TRC daemon in Settings, Apps, Startup, and in Task
   Manager's Startup apps; leave it on. When it is off, TRC says so and lists it in Notifications: turn it on there, then choose
   Restart daemon in This computer's details.
-- **Shells.** New session starts PowerShell 7 when it is installed, otherwise Windows PowerShell. New session with
-  options (Ctrl+Shift+Space) also offers Windows PowerShell, Command Prompt and each of your WSL distributions;
+- **Shells.** New session starts PowerShell 7 when it is installed, otherwise Windows PowerShell, unless you choose
+  another default in Settings, under Hosts. The + beside This computer and New session with options (Ctrl+Shift+Space)
+  also offer Windows PowerShell, Command Prompt and each of your WSL distributions;
   Docker Desktop's own distribution is left out. Each shell starts with your own Windows environment, as a new
   Windows Terminal tab does.
 - **What survives.** Sessions keep running when you quit the app, when it crashes, when Task Manager ends it or its

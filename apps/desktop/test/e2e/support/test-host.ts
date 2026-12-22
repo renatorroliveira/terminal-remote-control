@@ -184,6 +184,17 @@ export async function addHost(window: Page, destination: string): Promise<void> 
 }
 
 /**
+ * Starts a session on a connected host with its + button, whose menu offers its default shell first (US-7.3.2);
+ * `shell` picks another by its name.
+ */
+export async function newSessionOn(window: Page, destination: string, shell?: string): Promise<void> {
+    const name = `New session on ${destination}`;
+    await window.getByRole('button', { name, exact: true }).click();
+    const item = shell === undefined ? name : `${name} with ${shell}`;
+    await window.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
+/**
  * Adds `destination` as a known host, connects it from its badge, creates a session, past the warning a host that
  * ends processes at logout gives first (US-2.4.4), and returns the session's text surface once it opens.
  */
@@ -191,7 +202,7 @@ export async function openTerminal(window: Page, destination: string): Promise<L
     await addHost(window, destination);
     await window.getByRole('button', { name: `Connect ${destination}` }).click();
     await window.getByRole('button', { name: `Disconnect ${destination}` }).waitFor({ timeout: 60_000 });
-    await window.getByRole('button', { name: `New session on ${destination}` }).click();
+    await newSessionOn(window, destination);
     const terminal = window.getByRole('textbox', { name: new RegExp(`, ${destination}$`) });
     const warning = window.getByRole('alertdialog', { name: `Programs on ${destination} end when you disconnect` });
     await terminal.or(warning).first().waitFor({ timeout: 30_000 });

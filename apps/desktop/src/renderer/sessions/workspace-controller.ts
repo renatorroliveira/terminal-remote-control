@@ -9,7 +9,7 @@ import type {
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ConnectionState, DaemonRemoval } from '../../shared/connection';
 import type { TrcBridge } from '../../shared/contract';
-import { connectTarget, type KnownHost } from '../../shared/hosts';
+import { connectTarget, type DefaultShell, type KnownHost } from '../../shared/hosts';
 import type { CachedSession, SessionCache } from '../../shared/session-cache';
 import type { Settings } from '../../shared/settings';
 import { type ClientRequest, type HostClient, HostRequestError } from '../connection/host-client';
@@ -36,6 +36,7 @@ import {
     hostToggled,
     hostUpdated,
     isConnected,
+    profilesListed,
     restoresSeen,
     type SessionKey,
     sessionActivity,
@@ -381,6 +382,17 @@ export class WorkspaceController {
     }
 
     /**
+     * Sets the shell that new sessions on a host start in when none is chosen, or gives its login shell back
+     * (US-7.3.3); a refused save is reported.
+     */
+    async setDefaultShell(hostId: string, shell: DefaultShell | undefined): Promise<void> {
+        await this.#attempt('defaultShell', hostId, async () => {
+            const changed = await this.#hosts.setDefaultShell(hostId, shell);
+            this.#update((workspace) => hostUpdated(workspace, changed));
+        });
+    }
+
+    /**
      * Tests a host's connection (US-1.1.5): true at once when it is connected; otherwise it connects, and resolves
      * true and disconnects again once connected, or false when the connection fails, which the failure dialog
      * explains.
@@ -482,17 +494,37 @@ export class WorkspaceController {
         this.#update((workspace) => hostToggled(workspace, hostId));
     }
 
-    /** Creates a session on a connected host and opens it (US-1.7.1). */
+    /** Creates a session on a connected host, in its default shell unless the options choose one, and opens it (US-1.7.1). */
     async newSession(hostId: string, options?: NewSessionOptions): Promise<void> {
         const host = this.#host(hostId);
         if (host === undefined || !isConnected(host) || !(await this.#mayCreate(host))) {
             return;
         }
         await this.#attempt('create', host.id, async () => {
-            const session = await this.#terminals.create(host.id, withHostIntegration(host, options));
+            const session = await this.#create(host, options);
             this.#update((workspace) => sessionChanged(workspace, host.id, { kind: 'created', session }));
             this.open(sessionKey(host.id, session.id));
         });
+    }
+
+    /** A default shell the host no longer has gives way to its login shell, which is reported (US-7.3.3). */
+    async #create(host: HostEntry, options: NewSessionOptions | undefined): Promise<SessionInfo> {
+        const chosen = withHostIntegration(host, options);
+        const standard = options?.profileId === undefined ? host.defaultShell : undefined;
+        if (standard === undefined) {
+            return this.#terminals.create(host.id, chosen);
+        }
+        try {
+            return await this.#terminals.create(host.id, { ...chosen, profileId: standard.id });
+        } catch (error) {
+            const refused = error instanceof HostRequestError && error.code === 'badRequest';
+            if (!refused || (await this.profiles(host.id)).some((profile) => profile.id === standard.id)) {
+                throw error;
+            }
+            const session = await this.#terminals.create(host.id, chosen);
+            this.#failed('defaultShellGone', host.id, error);
+            return session;
+        }
     }
 
     /** Creates a session with the options the New session dialog chose (US-1.7.2). */
@@ -526,10 +558,14 @@ export class WorkspaceController {
         return candidates.find(connected);
     }
 
-    /** The shell profiles a connected host offers (US-1.7.2). */
+    /** The shell profiles a connected host offers now (US-1.7.2), which the workspace keeps for its menus (US-7.3.2). */
     async profiles(hostId: string): Promise<readonly ShellProfile[]> {
         const reply = await this.#client.request(hostId, { type: 'listProfiles' });
-        return reply.type === 'profiles' ? reply.profiles : [];
+        const profiles = reply.type === 'profiles' ? reply.profiles : [];
+        if (this.#host(hostId) !== undefined) {
+            this.#update((workspace) => profilesListed(workspace, hostId, profiles));
+        }
+        return profiles;
     }
 
     /** Renames a session; an empty name gives the program's title back (US-1.10.1). */
@@ -800,6 +836,7 @@ export class WorkspaceController {
             case 'connected':
                 void this.#reattach(hostId);
                 void this.#listSessions(hostId);
+                this.profiles(hostId).catch(() => undefined);
                 break;
             case 'disconnected':
             case 'failed':

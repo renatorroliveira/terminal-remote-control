@@ -62,6 +62,12 @@ function handlers(display: unknown = {}): InvokeHandlers {
             installRoot: '~/.trc',
             ...(removed ? { daemonRemoved: true } : {}),
         }),
+        'hosts:set-default-shell': async (id, chosen) => ({
+            id,
+            address: { destination: 'devbox-1' },
+            installRoot: '~/.trc',
+            ...(chosen === undefined ? {} : { defaultShell: chosen }),
+        }),
         'hosts:set-shell-integration': async (id, on) => ({
             id,
             address: { destination: 'x' },
@@ -100,6 +106,10 @@ describe('registerHandlers (zod at the renderer boundary)', () => {
             /invalid arguments/,
         );
         await expect(async () => registered.get('clipboard:select')?.({}, '')).rejects.toThrow(/invalid arguments/);
+        const shell = { id: 'zsh', name: 'zsh', path: '/bin/zsh' };
+        await expect(async () => registered.get('hosts:set-default-shell')?.({}, 'local', shell)).rejects.toThrow(
+            /invalid arguments/,
+        );
         await expect(async () => registered.get('links:check')?.({}, 'x'.repeat(9_000))).rejects.toThrow(
             /invalid arguments/,
         );

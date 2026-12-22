@@ -6,14 +6,16 @@ import type { ThemePreference } from '../../../shared/display';
 import { SETTINGS_LIMITS, type Settings } from '../../../shared/settings';
 import { TERMINAL_APPEARANCE_LIMITS, type TerminalAppearance } from '../../../shared/terminal-appearance';
 import { TERMINAL_ZOOM } from '../../../shared/terminal-zoom';
+import { stripControlCharacters } from '../../../shared/text';
 import type { WorkspaceController } from '../../sessions/workspace-controller';
 import type { HostEntry } from '../../sessions/workspace-model';
+import { SelectField } from '../../ui/select-field';
 import type { Shell } from '../shell';
 import styles from './SettingsView.module.css';
 import { ShortcutsSetting } from './ShortcutsSetting';
 import { ChoiceSetting, NumberSetting, SwitchSetting } from './setting-fields';
 import { SETTING_ENTRIES, type SettingId } from './settings-catalog';
-import { settingChoiceMessages as choice, settingLabelMessages } from './settings-messages';
+import { settingChoiceMessages as choice, ownShellMessage, settingLabelMessages } from './settings-messages';
 import type { SettingsStore } from './settings-store';
 
 /** What a setting's control works on. */
@@ -50,6 +52,9 @@ export function SettingControl({ id, shell, settings, workspace }: SettingContro
             />
         );
     }
+    if (id === 'defaultShell') {
+        return <HostShells workspace={workspace} />;
+    }
     if (id === 'shellIntegration') {
         return (
             <HostSwitches
@@ -79,7 +84,10 @@ type Renderer = (context: Context) => ReactNode;
 const APPEARANCE = TERMINAL_APPEARANCE_LIMITS;
 
 const RENDERERS: Readonly<
-    Record<Exclude<SettingId, 'screenReaderMode' | 'clipboardWrites' | 'shellIntegration' | 'shortcuts'>, Renderer>
+    Record<
+        Exclude<SettingId, 'screenReaderMode' | 'defaultShell' | 'clipboardWrites' | 'shellIntegration' | 'shortcuts'>,
+        Renderer
+    >
 > = {
     audioCues: ({ intl, settings, update, preview }) => (
         <SwitchSetting
@@ -378,6 +386,51 @@ function HostSwitches(props: {
                     onChange={(on) => void props.change(host.id, on)}
                 />
             ))}
+            <p id={descriptionId} className={styles['description']}>
+                {description}
+            </p>
+        </fieldset>
+    );
+}
+
+/** The ID of every host's first shell profile, its login shell or Windows' default, which is what no choice means. */
+const OWN_SHELL = 'login';
+
+/**
+ * Each host's default shell (US-7.3.3), among the shells it last offered; a chosen one it does not have, or that nothing
+ * says it has while it is not connected, stays listed by its name.
+ */
+function HostShells({ workspace }: { readonly workspace: WorkspaceController }) {
+    const intl = useIntl();
+    const hosts = useStore(workspace.store, (state) => state.hosts);
+    const profiles = useStore(workspace.store, (state) => state.profiles);
+    const descriptionId = useId();
+    const { label, description } = text(intl, 'defaultShell');
+    return (
+        <fieldset className={styles['hosts']} aria-describedby={descriptionId}>
+            <legend className={styles['label']}>{label}</legend>
+            {hosts.map((host) => {
+                const offered = (profiles.get(host.id) ?? []).map(({ id, name }) => ({ id, name }));
+                const own = { id: OWN_SHELL, name: intl.formatMessage(ownShellMessage) };
+                const known = offered.some(({ id }) => id === OWN_SHELL) ? offered : [own, ...offered];
+                const chosen = host.defaultShell;
+                const listed = chosen === undefined || known.some(({ id }) => id === chosen.id);
+                const shells = listed ? known : [...known, chosen];
+                return (
+                    <SelectField
+                        key={host.id}
+                        label={host.destination}
+                        options={shells.map(({ id, name }) => ({ id, label: stripControlCharacters(name) }))}
+                        selected={chosen?.id ?? OWN_SHELL}
+                        onChange={(id) =>
+                            void workspace.setDefaultShell(
+                                host.id,
+                                id === OWN_SHELL ? undefined : shells.find((shell) => shell.id === id),
+                            )
+                        }
+                    />
+                );
+            })}
             <p id={descriptionId} className={styles['description']}>
                 {description}
             </p>

@@ -64,6 +64,7 @@ const GROUP_OF: Readonly<Record<SettingId, SettingGroup>> = {
     notifyBackgroundEnd: 'background',
     announceBackgroundCommand: 'background',
     notifyBackgroundCommand: 'background',
+    defaultShell: 'hosts',
     clipboardWrites: 'hosts',
     shellIntegration: 'hosts',
 };

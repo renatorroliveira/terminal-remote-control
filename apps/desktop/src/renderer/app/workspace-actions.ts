@@ -2,6 +2,7 @@ import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { SCREEN_READER_MODES } from '../../shared/accessibility';
 import type { KnownHost } from '../../shared/hosts';
 import { displayChord } from '../../shared/keymap';
+import { stripControlCharacters } from '../../shared/text';
 import { hostActionMessages } from '../sessions/host-messages';
 import { connectionActionMessage, hostSessionsMessages } from '../sessions/messages';
 import { paletteSessionMessages, sessionActionMessages } from '../sessions/session-messages';
@@ -20,7 +21,40 @@ export interface WorkspaceAction {
 }
 
 /**
- * A host's actions: a new session while it is connected; connect, disconnect or cancel; and, with the shell, test
+ * A connected host's new sessions (US-7.3.2): one in its default shell, then one in each shell it offers when it offers
+ * a choice. `onCreated` runs once the session is there.
+ */
+export function newSessionActions(
+    intl: IntlShape,
+    workspace: WorkspaceController,
+    host: HostEntry,
+    onCreated: () => void = () => undefined,
+): readonly WorkspaceAction[] {
+    if (!isConnected(host)) {
+        return [];
+    }
+    const profiles = workspace.store.getState().profiles.get(host.id) ?? [];
+    const create = (profileId?: string) => () =>
+        void workspace.newSession(host.id, profileId === undefined ? undefined : { profileId }).then(onCreated);
+    return [
+        {
+            id: `${host.id}:new-session`,
+            label: intl.formatMessage(hostSessionsMessages.newSession, { host: host.destination }),
+            run: create(),
+        },
+        ...(profiles.length < 2 ? [] : profiles).map((profile) => ({
+            id: `${host.id}:new-session:${profile.id}`,
+            label: intl.formatMessage(hostSessionsMessages.newSessionWith, {
+                host: host.destination,
+                shell: stripControlCharacters(profile.name),
+            }),
+            run: create(profile.id),
+        })),
+    ];
+}
+
+/**
+ * A host's actions: new sessions while it is connected; connect, disconnect or cancel; and, with the shell, test
  * the connection, show its and its daemon's details, move the install location and forget the host (US-1.1.5,
  * US-1.4.3, US-3.3.1, A11Y-11.9).
  */
@@ -36,9 +70,7 @@ export function hostActions(
         label: intl.formatMessage(message, { host: host.destination }),
         run,
     });
-    const create = isConnected(host)
-        ? [named('new-session', hostSessionsMessages.newSession, () => void workspace.newSession(host.id))]
-        : [];
+    const create = newSessionActions(intl, workspace, host);
     const connection =
         action === 'review-key'
             ? []

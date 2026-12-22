@@ -100,3 +100,18 @@ export function MenuIcon({ className }: IconProps) {
         </svg>
     );
 }
+
+/** The settings page: a gear, a ring with eight teeth (US-7.3.4). */
+export function SettingsIcon({ className }: IconProps) {
+    return (
+        <svg aria-hidden="true" focusable="false" width={SIZE} height={SIZE} viewBox="0 0 20 20" className={className}>
+            <circle cx="10" cy="10" r="4.4" fill="none" stroke="currentColor" strokeWidth="2.6" />
+            <path
+                d="M10 5L10 2.4M13.54 6.46L15.37 4.63M15 10L17.6 10M13.54 13.54L15.37 15.37M10 15L10 17.6M6.46 13.54L4.63 15.37M5 10L2.4 10M6.46 6.46L4.63 4.63"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+            />
+        </svg>
+    );
+}

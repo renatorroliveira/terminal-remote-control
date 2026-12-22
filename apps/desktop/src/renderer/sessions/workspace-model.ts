@@ -1,4 +1,4 @@
-import type { ErrorCode, SessionChange, SessionId, SessionInfo } from '@trc/protocol';
+import type { ErrorCode, SessionChange, SessionId, SessionInfo, ShellProfile } from '@trc/protocol';
 import type { ConnectionState } from '../../shared/connection';
 import { formatHostAddress } from '../../shared/host-address';
 import type { KnownHost } from '../../shared/hosts';
@@ -30,6 +30,8 @@ export interface Workspace {
     readonly hosts: readonly HostEntry[];
     /** Each host's sessions, in the daemon's order. */
     readonly sessions: ReadonlyMap<string, readonly SessionInfo[]>;
+    /** The shell profiles each host last offered, from its last connection (US-7.3.2). */
+    readonly profiles: ReadonlyMap<string, readonly ShellProfile[]>;
     /** The session shown in the terminal area. */
     readonly open: SessionKey | undefined;
     /** Host groups the user collapsed. */
@@ -62,6 +64,8 @@ export type FailedAction =
     | 'forget'
     | 'clipboard'
     | 'shellIntegration'
+    | 'defaultShell'
+    | 'defaultShellGone'
     | 'reattach'
     | 'options'
     | 'clearScrollback'
@@ -119,6 +123,7 @@ export interface StateChangeOptions {
 export const EMPTY_WORKSPACE: Workspace = {
     hosts: [],
     sessions: new Map(),
+    profiles: new Map(),
     open: undefined,
     collapsed: new Set(),
     failureNotice: undefined,
@@ -210,12 +215,15 @@ export function hostRestored(workspace: Workspace, hostId: string, sessions: rea
 export function hostRemoved(workspace: Workspace, hostId: string): Workspace {
     const sessions = new Map(workspace.sessions);
     sessions.delete(hostId);
+    const profiles = new Map(workspace.profiles);
+    profiles.delete(hostId);
     const collapsed = new Set(workspace.collapsed);
     collapsed.delete(hostId);
     return {
         ...workspace,
         hosts: workspace.hosts.filter((host) => host.id !== hostId),
         sessions,
+        profiles,
         collapsed,
         open: workspace.open?.startsWith(`${hostId}/`) === true ? undefined : workspace.open,
         failureNotice: workspace.failureNotice === hostId ? undefined : workspace.failureNotice,
@@ -252,6 +260,19 @@ export function failureAcknowledged(workspace: Workspace): Workspace {
 /** Whether a host has a working connection. */
 export function isConnected(host: HostEntry): boolean {
     return host.state.status === 'connected';
+}
+
+/**
+ * The profile a new session on a host starts in when none is chosen: its default shell while the host has it, else the
+ * first, which is its login shell, or Windows' default shell (US-7.3.3).
+ */
+export function defaultProfile(host: KnownHost, profiles: readonly ShellProfile[]): ShellProfile | undefined {
+    return profiles.find((profile) => profile.id === host.defaultShell?.id) ?? profiles[0];
+}
+
+/** Takes the shell profiles a host offers. */
+export function profilesListed(workspace: Workspace, hostId: string, profiles: readonly ShellProfile[]): Workspace {
+    return { ...workspace, profiles: new Map([...workspace.profiles, [hostId, profiles]]) };
 }
 
 /** Replaces a host's sessions with the daemon's list. */

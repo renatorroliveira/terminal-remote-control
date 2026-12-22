@@ -1,7 +1,7 @@
 import type { ErrorCode, ServerMessage, SessionInfo } from '@trc/protocol';
 import type { ConnectionState, ConnectTarget, DaemonRemoval } from '../../shared/connection';
 import { parseHostAddress } from '../../shared/host-address';
-import { DEFAULT_INSTALL_ROOT, isInstallRoot, type KnownHost } from '../../shared/hosts';
+import { DEFAULT_INSTALL_ROOT, type DefaultShell, isInstallRoot, type KnownHost } from '../../shared/hosts';
 import { type ClientRequest, HostRequestError } from '../connection/host-client';
 import type { CommandDirection, CommandMove, CommandOutput } from '../terminal/command-navigator';
 import type { FindResult } from '../terminal/find';
@@ -110,7 +110,7 @@ export class FakeWorkspaceClient implements WorkspaceClient {
         return () => this.#messages.delete(hostId);
     }
 
-    /** Every request but the session list, in order. */
+    /** Every request but the session and profile lists, which each connection asks for, in order. */
     readonly requests: ClientRequest[] = [];
 
     /** Request types the daemon refuses, with the code it refuses them with. */
@@ -125,11 +125,11 @@ export class FakeWorkspaceClient implements WorkspaceClient {
         if (request.type === 'listSessions') {
             return Promise.resolve({ type: 'sessions', requestId: 1, sessions: [...this.#sessions] });
         }
-        this.requests.push(request);
         if (request.type === 'listProfiles') {
             const profiles = [bashSession('x').profile, { ...bashSession('x').profile, id: 'zsh', name: 'zsh' }];
             return Promise.resolve({ type: 'profiles', requestId: 1, profiles });
         }
+        this.requests.push(request);
         return Promise.resolve({ type: 'done', requestId: 1 });
     }
 }
@@ -401,6 +401,19 @@ export class FakeKnownHostStore implements KnownHostStore {
         }
         const { daemonRemoved: _previous, ...host } = found;
         const changed = removed ? { ...host, daemonRemoved: true } : host;
+        this.#hosts[index] = changed;
+        return Promise.resolve(changed);
+    }
+
+    /** Sets a host's default shell, or gives its login shell back. */
+    setDefaultShell(id: string, shell: DefaultShell | undefined): Promise<KnownHost> {
+        const index = this.#hosts.findIndex((host) => host.id === id);
+        const found = this.#hosts[index];
+        if (found === undefined) {
+            return Promise.reject(new Error(`no host ${id}`));
+        }
+        const { defaultShell: _previous, ...host } = found;
+        const changed = shell === undefined ? host : { ...host, defaultShell: shell };
         this.#hosts[index] = changed;
         return Promise.resolve(changed);
     }

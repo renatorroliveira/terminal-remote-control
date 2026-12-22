@@ -13,7 +13,7 @@ import {
     scratchLocal,
     startLocal,
 } from './support/local-host';
-import { rowTexts } from './support/test-host';
+import { newSessionOn, rowTexts } from './support/test-host';
 
 test.describe('This computer (US-4.1, US-4.2, US-6.2)', () => {
     const missingLocal = localMissing();
@@ -31,7 +31,7 @@ test.describe('This computer (US-4.1, US-4.2, US-6.2)', () => {
         const hosts = window.getByRole('list', { name: 'Known hosts' });
         await expect(hosts.getByRole('listitem').first()).toContainText('This computer', { timeout: 20_000 });
         await window.getByRole('button', { name: 'Disconnect This computer' }).waitFor({ timeout: 60_000 });
-        await window.getByRole('button', { name: 'New session on This computer' }).click();
+        await newSessionOn(window, 'This computer');
         const terminal = window.getByRole('textbox', { name: /, This computer$/ });
         await terminal.waitFor({ timeout: 30_000 });
         await terminal.focus();
@@ -46,7 +46,7 @@ test.describe('This computer (US-4.1, US-4.2, US-6.2)', () => {
         const local = scratchLocal();
         scratch.trcHome = local.trcHome;
         const { app, window } = await launchLocal(local);
-        await window.getByRole('button', { name: 'New session on This computer' }).click();
+        await newSessionOn(window, 'This computer');
         const terminal = window.getByRole('textbox', { name: /, This computer$/ });
         await terminal.waitFor({ timeout: 30_000 });
         await terminal.focus();

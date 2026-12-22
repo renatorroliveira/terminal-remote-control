@@ -7,13 +7,8 @@ import {
     Heading,
     Input,
     Label,
-    ListBox,
-    ListBoxItem,
     Modal,
     ModalOverlay,
-    Popover,
-    Select,
-    SelectValue,
     Text,
     TextArea,
     TextField,
@@ -23,11 +18,12 @@ import { useStore } from 'zustand';
 import type { SessionDialog, Shell } from '../app/shell';
 import { BUTTON, PRIMARY_BUTTON } from '../ui/buttons';
 import styles from '../ui/dialog.module.css';
+import { SelectField } from '../ui/select-field';
 import { parseEnvironment } from './environment';
 import { DEFAULT_SAVING, SessionSavingFields, SessionSettingsForm } from './SessionSavingFields';
 import { closeMessages, newSessionMessages, renameMessages } from './session-messages';
 import type { NewSessionOptions, WorkspaceController } from './workspace-controller';
-import { hostGroups, isConnected, type SessionItem } from './workspace-model';
+import { defaultProfile, hostGroups, isConnected, type SessionItem } from './workspace-model';
 
 /** What the session dialogs act on. */
 export interface SessionDialogsProps {
@@ -164,10 +160,11 @@ function NewSessionForm(props: DialogForProps & { readonly hostId: string | unde
     const [saving, setSaving] = useState(DEFAULT_SAVING);
     const [envInvalid, setEnvInvalid] = useState(false);
     const host = hosts.find((entry) => entry.id === hostId);
+    const chosenProfile = profileId ?? (host === undefined ? undefined : defaultProfile(host, profiles)?.id);
     const savesSessions = host?.state.status === 'connected' && host.state.daemon.proto >= SAVING_PROTOCOL;
     const create = (event: FormEvent): void => {
         event.preventDefault();
-        const chosen = sessionOptions(fields, profileId ?? profiles[0]?.id);
+        const chosen = sessionOptions(fields, chosenProfile);
         const options = chosen === undefined || !savesSessions ? chosen : { ...chosen, options: saving };
         if (options === undefined) {
             setEnvInvalid(true);
@@ -189,7 +186,7 @@ function NewSessionForm(props: DialogForProps & { readonly hostId: string | unde
                 <p className={styles['text']}>{intl.formatMessage(newSessionMessages.noHost)}</p>
             ) : (
                 <form onSubmit={create} className={styles['dialog'] ?? ''}>
-                    <Choice
+                    <SelectField
                         label={intl.formatMessage(newSessionMessages.host)}
                         options={hosts.map((host) => ({ id: host.id, label: host.destination }))}
                         selected={hostId}
@@ -199,10 +196,10 @@ function NewSessionForm(props: DialogForProps & { readonly hostId: string | unde
                         }}
                         autoFocus
                     />
-                    <Choice
+                    <SelectField
                         label={intl.formatMessage(newSessionMessages.profile)}
                         options={profiles.map((profile) => ({ id: profile.id, label: profile.name }))}
-                        selected={profileId ?? profiles[0]?.id}
+                        selected={chosenProfile}
                         onChange={setProfileId}
                     />
                     <SessionFields fields={fields} envInvalid={envInvalid} onChange={field} />
@@ -274,39 +271,6 @@ function sessionOptions(fields: NewSessionFields, profileId: string | undefined)
         ...(name === '' ? {} : { name }),
         env,
     };
-}
-
-interface ChoiceProps {
-    readonly label: string;
-    readonly options: readonly { readonly id: string; readonly label: string }[];
-    readonly selected: string | undefined;
-    readonly onChange: (id: string) => void;
-    readonly autoFocus?: boolean;
-}
-
-function Choice(props: ChoiceProps) {
-    return (
-        <Select
-            selectedKey={props.selected ?? null}
-            onSelectionChange={(key) => key !== null && props.onChange(String(key))}
-            autoFocus={props.autoFocus === true}
-            className={styles['field'] ?? ''}
-        >
-            <Label>{props.label}</Label>
-            <Button className={BUTTON}>
-                <SelectValue />
-            </Button>
-            <Popover className={styles['popover'] ?? ''}>
-                <ListBox items={props.options} className={styles['options'] ?? ''}>
-                    {(option) => (
-                        <ListBoxItem id={option.id} className={styles['option'] ?? ''}>
-                            {option.label}
-                        </ListBoxItem>
-                    )}
-                </ListBox>
-            </Popover>
-        </Select>
-    );
 }
 
 function useProfiles(workspace: WorkspaceController, hostId: string | undefined): readonly ShellProfile[] {

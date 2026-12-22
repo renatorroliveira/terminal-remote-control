@@ -437,7 +437,7 @@ either way.
       holds the settings page's settings (`src/shared/settings.ts`), the
       screen-reader mode, the sidebar layout and whether the first-quit notice
       was shown (US-2.1.5), each field falling back to its own default; `hosts.json` holds the known hosts (address, port, install
-      location and OSC 52 permission), which the main process serves over the
+      location, default shell and OSC 52 permission), which the main process serves over the
       `hosts:*` channels; `sessions.json` holds each host's sessions as last
       listed (ID, name, title, shell name, order and state, nothing more; P-30),
       over `sessions:load` and `sessions:save`, so they show at launch before

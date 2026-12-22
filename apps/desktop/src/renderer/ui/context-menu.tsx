@@ -38,6 +38,11 @@ const FOCUSABLE = 'button, [role="option"], [tabindex]';
  */
 export function useContextMenu(contentFor: (origin: HTMLElement) => ContextMenuContent | undefined): {
     readonly triggerProps: ContextMenuTriggerProps;
+    /**
+     * Opens a menu below a button that has one. `returnTo` takes focus first, as the popover returns focus to what had it
+     * when it opened.
+     */
+    readonly openBelow: (button: HTMLElement, content: ContextMenuContent, returnTo: HTMLElement | undefined) => void;
     readonly menu: ReactNode;
 } {
     const [open, setOpen] = useState<OpenMenu | undefined>();
@@ -48,6 +53,11 @@ export function useContextMenu(contentFor: (origin: HTMLElement) => ContextMenuC
         if (content !== undefined && content.items.length > 0) {
             setOpen({ ...content, x, y, returnTo: focusableAt(origin) });
         }
+    };
+    const openBelow = (button: HTMLElement, content: ContextMenuContent, returnTo: HTMLElement | undefined): void => {
+        const { left, bottom } = button.getBoundingClientRect();
+        returnTo?.focus();
+        setOpen({ ...content, x: left, y: bottom, returnTo });
     };
     const close = (): HTMLElement | undefined => {
         const returnTo = open?.returnTo;
@@ -105,7 +115,7 @@ export function useContextMenu(contentFor: (origin: HTMLElement) => ContextMenuC
             </Popover>
         </>
     );
-    return { triggerProps, menu };
+    return { triggerProps, openBelow, menu };
 }
 
 function focusableAt(origin: HTMLElement): HTMLElement | undefined {

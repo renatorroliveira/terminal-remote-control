@@ -1201,6 +1201,12 @@
       "value": "Go to session…"
     }
   ],
+  "command.sessionRename": [
+    {
+      "type": 0,
+      "value": "Rename the focused session in the Sessions list"
+    }
+  ],
   "command.settingsShow": [
     {
       "type": 0,
@@ -1695,6 +1701,34 @@
     {
       "type": 0,
       "value": "."
+    }
+  ],
+  "failure.defaultShell": [
+    {
+      "type": 0,
+      "value": "Couldn’t change the default shell on "
+    },
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": "."
+    }
+  ],
+  "failure.defaultShellGone": [
+    {
+      "type": 0,
+      "value": "The default shell chosen for "
+    },
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": " is no longer there, so the session started in the host’s own default shell."
     }
   ],
   "failure.details": [
@@ -4430,6 +4464,24 @@
       "value": "Bar cursor width, pixels"
     }
   ],
+  "setting.defaultShell": [
+    {
+      "type": 0,
+      "value": "Default shell"
+    }
+  ],
+  "setting.defaultShell.description": [
+    {
+      "type": 0,
+      "value": "What a new session starts in when you don’t choose a shell. Connect a host to choose among the shells it has."
+    }
+  ],
+  "setting.defaultShell.own": [
+    {
+      "type": 0,
+      "value": "The host’s own default"
+    }
+  ],
   "setting.floodThreshold": [
     {
       "type": 0,
@@ -5034,6 +5086,24 @@
     {
       "type": 1,
       "value": "host"
+    }
+  ],
+  "sidebar.newSessionWith": [
+    {
+      "type": 0,
+      "value": "New session on "
+    },
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": " with "
+    },
+    {
+      "type": 1,
+      "value": "shell"
     }
   ],
   "sidebar.noSessions": [

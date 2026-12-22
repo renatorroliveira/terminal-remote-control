@@ -2,6 +2,7 @@ import { expect, type Locator, test } from '@playwright/test';
 import {
     addHost,
     launchWithTestHosts,
+    newSessionOn,
     removeInstall,
     rowTexts,
     scratchInstallRoot,
@@ -33,13 +34,12 @@ test.describe('a host that ends sessions at logout (US-2.4.4)', () => {
         await expect(window.getByRole('treeitem', { name: new RegExp(`^${HOST}.*${ending}`) })).toBeVisible({
             timeout: 60_000,
         });
-        const create = window.getByRole('button', { name: `New session on ${HOST}` });
-        await create.click();
+        await newSessionOn(window, HOST);
         const warning = window.getByRole('alertdialog', { name: `Programs on ${HOST} end when you disconnect` });
         await warning.getByRole('button', { name: 'Create Session' }).click();
         const terminal = window.getByRole('textbox', { name: new RegExp(`, ${HOST}$`) });
         await expect.poll(() => screenText(terminal), { timeout: 30_000 }).toMatch(/[$#%] *$/m);
-        await create.click();
+        await newSessionOn(window, HOST);
         await expect(window.getByRole('treeitem', { name: /, Running$/ })).toHaveCount(2, { timeout: 30_000 });
         await expect(warning).toHaveCount(0);
         await app.close();

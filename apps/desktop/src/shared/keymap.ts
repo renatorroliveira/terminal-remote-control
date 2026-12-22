@@ -1,4 +1,8 @@
-/** Every command a shortcut, a menu item or the command palette can run (docs/design/keymap.md). */
+/**
+ * Every command a shortcut, a menu item or the command palette can run (docs/design/keymap.md). `session.rename` is the
+ * Sessions list's own: the list reads its shortcut, and elsewhere the key goes on to what has focus, as F2 does to a
+ * program in the terminal (US-7.3.1).
+ */
 export const COMMAND_IDS = [
     'region.next',
     'region.previous',
@@ -15,6 +19,7 @@ export const COMMAND_IDS = [
     'session.next',
     'session.previous',
     'session.close',
+    'session.rename',
     'session.quickSwitch',
     'terminal.listLinks',
     'terminal.zoomIn',
@@ -112,6 +117,7 @@ export const DEFAULT_KEYMAP: Readonly<Partial<Record<CommandId, string>>> = {
     'session.next': 'Shift+Cmd+]',
     'session.previous': 'Shift+Cmd+[',
     'session.close': 'Cmd+W',
+    'session.rename': 'F2',
     'session.quickSwitch': 'Cmd+P',
     'terminal.listLinks': 'Shift+Cmd+O',
     'terminal.zoomIn': 'Cmd+=',
@@ -148,6 +154,7 @@ export const WINDOWS_KEYMAP: Readonly<Partial<Record<CommandId, string>>> = {
     'session.next': 'Ctrl+Tab',
     'session.previous': 'Ctrl+Shift+Tab',
     'session.close': 'Ctrl+Shift+W',
+    'session.rename': 'F2',
     'session.quickSwitch': 'Ctrl+Shift+G',
     'terminal.listLinks': 'Ctrl+Shift+O',
     'terminal.zoomIn': 'Ctrl+=',

@@ -107,6 +107,11 @@ export const settingLabelMessages = defineMessages({
         defaultMessage: 'Ask before pasting more than one line',
         description: 'Setting.',
     },
+    defaultShell: {
+        id: 'setting.defaultShell',
+        defaultMessage: 'Default shell',
+        description: 'Setting: one choice per host (US-7.3.3).',
+    },
     clipboardWrites: {
         id: 'setting.clipboardWrites',
         defaultMessage: 'Programs may write the clipboard (OSC 52)',
@@ -234,6 +239,12 @@ export const settingDescriptionMessages = defineMessages({
         defaultMessage: 'A session that exits with another code or a signal always stays.',
         description: 'Setting description.',
     },
+    defaultShell: {
+        id: 'setting.defaultShell.description',
+        defaultMessage:
+            'What a new session starts in when you don’t choose a shell. Connect a host to choose among the shells it has.',
+        description: 'Setting description.',
+    },
     clipboardWrites: {
         id: 'setting.clipboardWrites.description',
         defaultMessage: 'TRC says each time a program puts text on the clipboard. Programs can never read it.',
@@ -269,6 +280,13 @@ export const settingDescriptionMessages = defineMessages({
 });
 
 /** The choices of the settings that offer some. */
+/** A host's own default, while the host is not connected and so its shells are unknown (US-7.3.3). */
+export const ownShellMessage = defineMessage({
+    id: 'setting.defaultShell.own',
+    defaultMessage: 'The host’s own default',
+    description: 'Choice of a default shell: the login shell, or the default shell on Windows.',
+});
+
 export const settingChoiceMessages = defineMessages({
     srAuto: { id: 'setting.choice.srAuto', defaultMessage: 'Automatic', description: 'Screen-reader mode choice.' },
     srOn: { id: 'setting.choice.srOn', defaultMessage: 'On', description: 'Screen-reader mode choice.' },

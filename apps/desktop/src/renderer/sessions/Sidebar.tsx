@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl';
 import { useStore } from 'zustand';
 import { REGION_ATTRIBUTE } from '../app/regions';
 import { BUTTON } from '../ui/buttons';
+import { SettingsIcon } from '../ui/icons';
 import { HostsPanel } from './HostsPanel';
 import { sidebarMessages } from './messages';
 import { SessionTree } from './SessionTree';
@@ -46,6 +47,7 @@ export function Sidebar({ id, className, workspace, onOpened, settingsShown, onS
                     aria-current={settingsShown ? 'page' : false}
                     onPress={onSettings}
                 >
+                    <SettingsIcon />
                     {intl.formatMessage(sidebarMessages.settings)}
                 </Button>
             </div>

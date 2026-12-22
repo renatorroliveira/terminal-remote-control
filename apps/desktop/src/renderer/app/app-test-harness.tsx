@@ -105,6 +105,7 @@ export function renderApp(savedWidth = 400, sessions: readonly SessionInfo[] = [
         saved,
         spoken,
         guides,
+        settings,
         settingsSource,
         quits,
         rendered: render(

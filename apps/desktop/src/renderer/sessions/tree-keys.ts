@@ -23,8 +23,7 @@ const NONE: TreeAction = { kind: 'none' };
 /**
  * The APG tree keys (US-1.6.4): Up and Down move, Home and End jump, Right expands a host or enters it, Left
  * collapses it or returns from a session to its host, and Enter or Space opens a session or toggles a host. Moving
- * never opens (US-1.8.1). F2 renames a session (US-1.10.10); bound to the tree alone, it never takes F2 from a
- * program in the terminal.
+ * never opens (US-1.8.1).
  */
 export function treeAction(rows: readonly TreeRow[], index: number, key: string): TreeAction {
     const row = rows[index];
@@ -47,11 +46,15 @@ export function treeAction(rows: readonly TreeRow[], index: number, key: string)
         case 'Enter':
         case ' ':
             return row.kind === 'host' ? { kind: 'toggle', key: row.key } : { kind: 'open', key: row.key };
-        case 'F2':
-            return row.kind === 'session' ? { kind: 'rename', key: row.key } : NONE;
         default:
             return NONE;
     }
+}
+
+/** What the shortcut of Rename does on a tree row: it renames a session (US-1.10.10, US-7.3.1). */
+export function renameAction(rows: readonly TreeRow[], index: number): TreeAction {
+    const row = rows[index];
+    return row?.kind === 'session' ? { kind: 'rename', key: row.key } : NONE;
 }
 
 function right(rows: readonly TreeRow[], row: TreeRow, index: number): TreeAction {

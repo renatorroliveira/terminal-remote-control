@@ -1,7 +1,7 @@
 import type { AccessibilityState, ScreenReaderMode } from './accessibility';
 import type { DisplaySettings } from './display';
 import type { GuideSection } from './guide';
-import type { KnownHost } from './hosts';
+import type { DefaultShell, KnownHost } from './hosts';
 import type { CommandId } from './keymap';
 import type { LinkCheck } from './links';
 import type { SessionCache } from './session-cache';
@@ -56,6 +56,10 @@ export interface InvokeContract {
     };
     readonly 'hosts:set-shell-integration': {
         readonly args: readonly [id: string, on: boolean];
+        readonly result: KnownHost;
+    };
+    readonly 'hosts:set-default-shell': {
+        readonly args: readonly [id: string, shell: DefaultShell | undefined];
         readonly result: KnownHost;
     };
     readonly 'help:open-guide': {
@@ -135,6 +139,8 @@ export interface TrcBridge {
         setDaemonRemoved(id: string, removed: boolean): Promise<KnownHost>;
         /** Starts a host's new shells with TRC's shell integration, or without it (US-5.1.3). */
         setShellIntegration(id: string, on: boolean): Promise<KnownHost>;
+        /** Sets the shell a host's new sessions start in; none gives its login shell back (US-7.3.3). */
+        setDefaultShell(id: string, shell: DefaultShell | undefined): Promise<KnownHost>;
     };
     readonly app: {
         /** Quits now: no session runs, or the user chose to quit (US-2.1). */

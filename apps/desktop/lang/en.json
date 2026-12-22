@@ -387,6 +387,10 @@
     "defaultMessage": "Go to session…",
     "description": "Command name: opens the quick switcher, a filterable list of every session on every host (US-5.4)."
   },
+  "command.sessionRename": {
+    "defaultMessage": "Rename the focused session in the Sessions list",
+    "description": "Command name: works only while a session’s row in the sidebar has focus."
+  },
   "command.settingsShow": {
     "defaultMessage": "Settings…",
     "description": "Command name."
@@ -616,6 +620,14 @@
   "failure.create": {
     "defaultMessage": "Couldn’t create a session on {host}.",
     "description": "Reported when a new session fails."
+  },
+  "failure.defaultShell": {
+    "defaultMessage": "Couldn’t change the default shell on {host}.",
+    "description": "Reported when saving a host’s default shell fails."
+  },
+  "failure.defaultShellGone": {
+    "defaultMessage": "The default shell chosen for {host} is no longer there, so the session started in the host’s own default shell.",
+    "description": "Reported when a host’s default shell was removed from the host since the user chose it."
   },
   "failure.details": {
     "defaultMessage": "Details",
@@ -1845,6 +1857,18 @@
     "defaultMessage": "Bar cursor width, pixels",
     "description": "Setting."
   },
+  "setting.defaultShell": {
+    "defaultMessage": "Default shell",
+    "description": "Setting: one choice per host (US-7.3.3)."
+  },
+  "setting.defaultShell.description": {
+    "defaultMessage": "What a new session starts in when you don’t choose a shell. Connect a host to choose among the shells it has.",
+    "description": "Setting description."
+  },
+  "setting.defaultShell.own": {
+    "defaultMessage": "The host’s own default",
+    "description": "Choice of a default shell: the login shell, or the default shell on Windows."
+  },
   "setting.floodThreshold": {
     "defaultMessage": "Lines a second before output is summarized",
     "description": "Setting."
@@ -2171,7 +2195,11 @@
   },
   "sidebar.newSessionOn": {
     "defaultMessage": "New session on {host}",
-    "description": "Accessible name of the + button that starts a session on a connected host."
+    "description": "Accessible name of the + button on a connected host, and the first item of its menu, which starts a session in the host’s default shell."
+  },
+  "sidebar.newSessionWith": {
+    "defaultMessage": "New session on {host} with {shell}",
+    "description": "Menu item: starts a session in one of the host’s shells, such as zsh or PowerShell 7 (US-7.3.2)."
   },
   "sidebar.noSessions": {
     "defaultMessage": "No open sessions.",

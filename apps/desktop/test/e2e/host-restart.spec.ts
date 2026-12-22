@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MAC_HOSTS } from '../mac-hosts';
 import {
     launchWithTestHosts,
+    newSessionOn,
     onTestHost,
     openTerminal,
     recordSpeech,
@@ -65,7 +66,7 @@ for (const HOST of HOSTS) {
             await run(window, HOST, 'echo before-restart-$((40+2))', 'before-restart-42');
             const saved = `grep -l before-restart-42 ${install.root.replace('~', '$HOME')}/sessions/*/scrollback.log 2>/dev/null`;
             await expect.poll(() => onTestHost(HOST, saved), { timeout: 15_000 }).toContain('scrollback.log');
-            await window.getByRole('button', { name: `New session on ${HOST}` }).click();
+            await newSessionOn(window, HOST);
             await expect(window.getByRole('treeitem', { name: /, Running$/ })).toHaveCount(2, { timeout: 30_000 });
             await recordSpeech(window);
             restartTestHost(HOST);

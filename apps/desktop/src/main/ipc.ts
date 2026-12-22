@@ -7,6 +7,7 @@ import { ADDED_HOST_ID_PATTERN, HOST_ID_PATTERN } from '../shared/hosts';
 import { SIDEBAR_WIDTH } from '../shared/layout';
 import { MAX_LINK_LENGTH } from '../shared/links';
 import { CONTROL_COLOR } from '../shared/window-controls';
+import { DEFAULT_SHELL_SCHEMA } from './known-hosts';
 import { SESSION_CACHE_SCHEMA } from './session-cache';
 import { SETTINGS_CHANGE_SCHEMA } from './settings-schema';
 
@@ -65,6 +66,7 @@ const ARGUMENTS: { readonly [C in InvokeChannel]: z.ZodType<InvokeContract[C]['a
     'hosts:set-clipboard-writes': z.tuple([HOST_ID, z.boolean()]),
     'hosts:set-shell-integration': z.tuple([HOST_ID, z.boolean()]),
     'hosts:set-daemon-removed': z.tuple([HOST_ID, z.boolean()]),
+    'hosts:set-default-shell': z.tuple([HOST_ID, DEFAULT_SHELL_SCHEMA.or(z.undefined())]),
     'help:open-guide': z.tuple([z.enum(GUIDE_SECTION_NAMES).or(z.undefined())]),
     'app:quit': z.tuple([]),
     'app:quit-notice-opened': z.tuple([]),

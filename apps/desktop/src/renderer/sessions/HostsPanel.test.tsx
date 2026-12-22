@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import type { KnownHost } from '../../shared/hosts';
+import type { DefaultShell, KnownHost } from '../../shared/hosts';
 import { AppProviders } from '../app/AppProviders';
 import { HostsPanel } from './HostsPanel';
 import { type KnownHostStore, WorkspaceController } from './workspace-controller';
@@ -52,6 +52,10 @@ class SlowKnownHostStore implements KnownHostStore {
 
     setDaemonRemoved(id: string, removed: boolean): Promise<KnownHost> {
         return this.#hosts.setDaemonRemoved(id, removed);
+    }
+
+    setDefaultShell(id: string, shell: DefaultShell | undefined): Promise<KnownHost> {
+        return this.#hosts.setDefaultShell(id, shell);
     }
 
     setShellIntegration(id: string, on: boolean): Promise<KnownHost> {

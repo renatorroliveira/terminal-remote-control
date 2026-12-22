@@ -4,6 +4,7 @@ import { launchApp } from '../e2e/support/launch';
 import { launchLocal, localMissing, removeLocalDaemon, scratchLocal, startLocal } from '../e2e/support/local-host';
 import {
     launchWithTestHosts,
+    newSessionOn,
     openTerminal,
     removeInstall,
     rowTexts,
@@ -356,7 +357,7 @@ test.describe('UI echo latency on This computer (NFR-01)', () => {
         const local = scratchLocal();
         try {
             const { app, window } = await launchLocal(local);
-            await window.getByRole('button', { name: 'New session on This computer' }).click();
+            await newSessionOn(window, 'This computer');
             const terminal = window.getByRole('textbox', { name: /, This computer$/ });
             await terminal.waitFor({ timeout: 30_000 });
             await ready(window, terminal, LOCAL_SHELL);
@@ -560,7 +561,7 @@ test.describe('restoring and reconnecting on live hosts (NFR-06, NFR-07)', () =>
 /** Five launches' delays from an interactive window to This computer's session listed as running, after one launch made it. */
 async function localListingDelays(local: ReturnType<typeof scratchLocal>): Promise<readonly number[]> {
     const first = await launchLocal(local);
-    await first.window.getByRole('button', { name: 'New session on This computer' }).click();
+    await newSessionOn(first.window, 'This computer');
     await first.window.getByRole('textbox', { name: /, This computer$/ }).waitFor({ timeout: 30_000 });
     await first.app.close();
     const delays: number[] = [];

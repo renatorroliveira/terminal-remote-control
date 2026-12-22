@@ -77,6 +77,24 @@ describe('KnownHosts: forgetting, install locations and recent hosts (US-1.1.1, 
         await expect(hosts.setShellIntegration('host-0000000000000000', false)).rejects.toThrow(/no host/);
     });
 
+    it('keeps a host’s default shell until the user gives its own back (US-7.3.3)', async () => {
+        const hosts = new KnownHosts(directory());
+        const host = await hosts.add('devbox-1', '~/.trc');
+        const zsh = { id: 'detected:zsh', name: 'zsh' };
+        expect(await hosts.setDefaultShell(host.id, zsh)).toEqual({ ...host, defaultShell: zsh });
+        expect((await hosts.list())[0]).toEqual({ ...host, defaultShell: zsh });
+        expect(await hosts.setDefaultShell(host.id, undefined)).toEqual(host);
+        await expect(hosts.setDefaultShell('host-0000000000000000', zsh)).rejects.toThrow(/no host/);
+    });
+
+    it('keeps This computer’s default shell as its only setting', async () => {
+        const home = directory();
+        const pwsh = { id: 'detected:pwsh', name: 'PowerShell 7' };
+        await new KnownHosts(home, { localRoot: home }).setDefaultShell('local', pwsh);
+        const [local] = await new KnownHosts(home, { localRoot: home }).list();
+        expect(local?.defaultShell).toEqual(pwsh);
+    });
+
     it('marks a host whose daemon the user removed, and clears the mark when it connects again (P-45)', async () => {
         const hosts = new KnownHosts(directory());
         const host = await hosts.add('devbox-1', '~/.trc');

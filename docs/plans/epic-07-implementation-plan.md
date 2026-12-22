@@ -66,6 +66,9 @@ without restoring them.
 | P-138 | The connection host, not the main process, runs the programs that report the Linux desktop's settings. A child of the main process inherits Chromium's open files and sockets, the debugging port of a test build among them (SEC-01.3).                                                                                                                                                                                                                                                       |
 | P-139 | Read-only text fields, review mode first, are editable to Chromium and read-only to assistive technology, and refuse every edit. Electron 45's Chromium 156 ignores the arrow keys in a field with `readonly`, on every platform: without a mouse or a screen reader's own commands, review mode could not be read in any release up to 0.8.1. Chromium 158 fixes it (`ReadOnlyTextControlSelection`); drop this once Electron has it.                                                         |
 | P-140 | What an input method, dictation or an on-screen keyboard does to terminal text that touches the cursor reaches the process as Backspaces and Deletes, then the new text; a change elsewhere is refused aloud, as no key makes it in every program. Text the user selected elsewhere is left alone when they type, as in every terminal.                                                                                                                                                        |
+| P-141 | F2 joins the key map as `session.rename`, a command the Sessions list alone reads, whatever key it has: a program in the terminal keeps its F2.                                                                                                                                                                                                                                                                                                                                                |
+| P-142 | The + button opens a menu, New session in the default shell first, then each shell the host offers when it has more than one; the host's actions and the command palette list the same. The app asks each host for its shells when it connects.                                                                                                                                                                                                                                                |
+| P-143 | A default shell is kept per host by its profile ID, with its name to show while the host is not connected. If the host no longer has it, the session starts in the host's own default shell and the app says so.                                                                                                                                                                                                                                                                               |
 
 ## 3. Design
 
@@ -215,7 +218,7 @@ release.
 | ST-101 | Done                                                               |        |
 | ST-102 | Done; the AppImage part is checked with the real package in ST-106 |        |
 | ST-103 | Done; its end-to-end tests come with ST-108                        |        |
-| ST-104 | Not started                                                        |        |
+| ST-104 | Done                                                               |        |
 | ST-105 | Not started                                                        |        |
 | ST-106 | Not started                                                        |        |
 | ST-107 | Not started                                                        |        |

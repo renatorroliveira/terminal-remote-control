@@ -233,6 +233,26 @@ describe('SettingsView: shortcuts (A11Y-05.7)', () => {
         await expect.element(integration).not.toBeChecked();
     });
 
+    it('chooses each host’s default shell among those it offers, or gives its own back (US-7.3.3)', async () => {
+        const { client, workspace, shell, rendered } = renderApp();
+        const screen = await rendered;
+        await connectedHost(screen, client);
+        shell.run('settings.show');
+        await openSection(screen, 'Hosts');
+        const group = settingsView(screen).getByRole('group', { name: 'Default shell' });
+        const chosen = (): unknown => workspace.store.getState().hosts[0]?.defaultShell;
+        const pick = async (name: string): Promise<void> => {
+            await group.getByRole('button', { name: /devbox-1$/ }).click();
+            await screen.getByRole('option', { name, exact: true }).click();
+        };
+        await pick('zsh');
+        await expect.poll(chosen).toEqual({ id: 'zsh', name: 'zsh' });
+        client.push('host-0', { status: 'closed' });
+        await expect.element(group.getByRole('button', { name: /zsh/ })).toBeVisible();
+        await pick('bash');
+        await expect.poll(chosen).toBeUndefined();
+    });
+
     it('lets each host’s programs write the clipboard (SEC-06.1)', async () => {
         const { client, workspace, shell, rendered } = renderApp();
         const screen = await rendered;

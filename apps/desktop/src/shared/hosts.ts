@@ -19,6 +19,12 @@ export function isWindowsInstallRoot(root: string): boolean {
     return anchored && root.length <= 4096 && !/[\n\0"]/.test(root);
 }
 
+/** A host's default shell: the ID of one of its shell profiles, and its name to show while the host is not connected. */
+export interface DefaultShell {
+    readonly id: string;
+    readonly name: string;
+}
+
 /** A host the user added (US-1.1.1). The app keeps it across restarts in the TRC home's `hosts.json` (P-18). */
 export interface KnownHost {
     readonly id: string;
@@ -31,6 +37,8 @@ export interface KnownHost {
     readonly daemonRemoved?: boolean;
     /** Whether its new shells start without TRC's shell integration; on unless set (US-5.1.3). */
     readonly shellIntegrationOff?: boolean;
+    /** The shell its new sessions start in; its login shell, or Windows' default shell, unless set (US-7.3.3). */
+    readonly defaultShell?: DefaultShell;
     /** This computer: reached without SSH, first in the sidebar, never forgotten or moved (US-4.1, US-4.2, P-59). */
     readonly local?: true;
 }

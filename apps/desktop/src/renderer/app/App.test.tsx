@@ -36,6 +36,10 @@ describe('App (US-1.6.1)', () => {
         await screen.getByRole('treeitem', { name: 'bash, Running' }).click();
         expect(terminals.shown).toEqual(['host-0/a']);
         await screen.getByRole('button', { name: 'New session on devbox-1' }).click();
+        await expect
+            .element(screen.getByRole('menuitem', { name: 'New session on devbox-1', exact: true }))
+            .toHaveFocus();
+        await userEvent.keyboard('{Enter}');
         await expect.poll(() => terminals.shown).toEqual(['host-0/a', 'host-0/b']);
         await host.click();
         await expect.element(host).toHaveAttribute('aria-expanded', 'false');
@@ -639,6 +643,45 @@ describe('App: managing sessions (US-1.10)', () => {
         await field.fill('deploy');
         await userEvent.keyboard('{Enter}');
         await expect.poll(() => client.requests).toContainEqual({ type: 'rename', session: 'a', name: 'deploy' });
+    });
+
+    it('renames with the key the user bound instead, and then F2 does nothing (US-7.3.1)', async () => {
+        await page.viewport(1400, 800);
+        const { client, settings, rendered } = renderApp();
+        const screen = await rendered;
+        await connectedHost(screen, client);
+        await settings.update({ shortcuts: { 'session.rename': 'Shift+Cmd+E' } });
+        const row = screen.getByRole('treeitem', { name: 'bash, Running' });
+        (row.element() as HTMLElement).focus();
+        await userEvent.keyboard('{F2}');
+        await expect.element(row).toHaveFocus();
+        await userEvent.keyboard('{Shift>}{Meta>}e{/Meta}{/Shift}');
+        await expect.element(screen.getByRole('dialog', { name: 'Rename bash' })).toBeVisible();
+    });
+
+    it('starts a session in the shell its host’s + button or context menu offers (US-7.3.2)', async () => {
+        await page.viewport(1400, 800);
+        const { client, terminals, rendered } = renderApp();
+        const screen = await rendered;
+        await connectedHost(screen, client);
+        const host = screen.getByRole('treeitem', { name: 'devbox-1, Connected' });
+        await screen.getByRole('button', { name: 'New session on devbox-1' }).click();
+        await noViolations();
+        const items = (): (string | null)[] =>
+            screen
+                .getByRole('menuitem')
+                .elements()
+                .map((item) => item.textContent);
+        expect(items()).toEqual([
+            'New session on devbox-1',
+            'New session on devbox-1 with bash',
+            'New session on devbox-1 with zsh',
+        ]);
+        await userEvent.keyboard('{Escape}');
+        await expect.element(host).toHaveFocus();
+        await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+        await screen.getByRole('menuitem', { name: 'New session on devbox-1 with zsh' }).click();
+        await expect.poll(() => terminals.options.at(-1)).toEqual({ profileId: 'zsh' });
     });
 
     it('closes a session only after a confirmation that names what it deletes (US-1.10.4)', async () => {

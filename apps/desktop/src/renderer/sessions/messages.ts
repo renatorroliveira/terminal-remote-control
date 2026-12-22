@@ -206,7 +206,13 @@ export const hostSessionsMessages = {
     newSession: defineMessage<{ host: string }>({
         id: 'sidebar.newSessionOn',
         defaultMessage: 'New session on {host}',
-        description: 'Accessible name of the + button that starts a session on a connected host.',
+        description:
+            'Accessible name of the + button on a connected host, and the first item of its menu, which starts a session in the host’s default shell.',
+    }),
+    newSessionWith: defineMessage<{ host: string; shell: string }>({
+        id: 'sidebar.newSessionWith',
+        defaultMessage: 'New session on {host} with {shell}',
+        description: 'Menu item: starts a session in one of the host’s shells, such as zsh or PowerShell 7 (US-7.3.2).',
     }),
     sessions: defineMessage<{ host: string }>({
         id: 'sidebar.sessionsOn',

@@ -113,6 +113,8 @@ class FakeTerminals implements TerminalHost {
     unattachable: string[] = [];
     /** Whether creating a session fails. */
     failCreate = false;
+    /** Shell profiles the host no longer has, which its daemon refuses. */
+    readonly missingProfiles = new Set<string>();
 
     reattachHost(hostId: string): Promise<readonly AttachFailure[]> {
         this.reattached.push(hostId);
@@ -133,6 +135,10 @@ class FakeTerminals implements TerminalHost {
     create(hostId: string, spec?: unknown): Promise<SessionInfo> {
         if (this.failCreate) {
             return Promise.reject(new HostRequestError('spawnFailed', 'no shell'));
+        }
+        const { profileId } = (spec ?? {}) as { readonly profileId?: string };
+        if (profileId !== undefined && this.missingProfiles.has(profileId)) {
+            return Promise.reject(new HostRequestError('badRequest', 'unknown shell profile'));
         }
         this.created.push(hostId);
         this.specs.push(spec);
@@ -916,6 +922,29 @@ describe('WorkspaceController: creating and switching (US-1.7, US-1.8.2)', () =>
         expect(terminals.created.at(-1)).toBe(host.id);
         await workspace.newSessionWith(host.id, { profileId: 'zsh', cwd: '/tmp', name: 'scratch', env: { A: '1' } });
         expect(terminals.specs.at(-1)).toEqual({ profileId: 'zsh', cwd: '/tmp', name: 'scratch', env: { A: '1' } });
+    });
+
+    it('starts a session in the host’s default shell unless one is chosen (US-7.3.3)', async () => {
+        const { host, terminals, workspace } = await connectedSetup();
+        await workspace.setDefaultShell(host.id, { id: 'zsh', name: 'zsh' });
+        await workspace.newSessionHere();
+        expect(terminals.specs.at(-1)).toEqual({ profileId: 'zsh' });
+        await workspace.newSession(host.id, { profileId: 'login' });
+        expect(terminals.specs.at(-1)).toEqual({ profileId: 'login' });
+        await workspace.setDefaultShell(host.id, undefined);
+        await workspace.newSession(host.id);
+        expect(terminals.specs.at(-1)).toBeUndefined();
+    });
+
+    it('falls back to the host’s own shell, and says so, when its default shell is gone (US-7.3.3)', async () => {
+        const { host, terminals, workspace } = await connectedSetup();
+        await workspace.setDefaultShell(host.id, { id: 'zsh', name: 'zsh' });
+        terminals.missingProfiles.add('zsh');
+        const before = terminals.created.length;
+        await workspace.newSession(host.id);
+        expect(terminals.created).toHaveLength(before + 1);
+        expect(terminals.specs.at(-1)).toBeUndefined();
+        expect(workspace.store.getState().actionFailure).toMatchObject({ action: 'defaultShellGone', hostId: host.id });
     });
 
     it('opens the next and previous session in list order, wrapping around', async () => {

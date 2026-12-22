@@ -4,6 +4,7 @@ import { localCommand, localMissing, removeLocalDaemon, scratchLocal, startLocal
 import {
     E2E_HOST,
     launchWithTestHosts,
+    newSessionOn,
     openTerminal,
     recordSpeech,
     removeInstall,
@@ -100,7 +101,7 @@ test.describe('commands on This computer (US-5.1, US-5.2, US-6.3, P-71)', () => 
         const window = await app.firstWindow();
         await recordSpeech(window);
         await window.getByRole('button', { name: 'Disconnect This computer' }).waitFor({ timeout: 60_000 });
-        await window.getByRole('button', { name: 'New session on This computer' }).click();
+        await newSessionOn(window, 'This computer');
         const terminal = window.getByRole('textbox', { name: /, This computer$/ });
         await terminal.waitFor({ timeout: 30_000 });
         await terminal.focus();

@@ -61,6 +61,11 @@ export const commandMessages = defineMessages<CommandId>({
         defaultMessage: 'Previous session',
         description: 'Command name.',
     },
+    'session.rename': {
+        id: 'command.sessionRename',
+        defaultMessage: 'Rename the focused session in the Sessions list',
+        description: 'Command name: works only while a session’s row in the sidebar has focus.',
+    },
     'session.quickSwitch': {
         id: 'command.sessionQuickSwitch',
         defaultMessage: 'Go to session…',
@@ -418,6 +423,17 @@ export const failedActionMessages = defineMessages<FailedAction>({
         id: 'failure.shellIntegration',
         defaultMessage: 'Couldn’t change whether {host} starts shells with shell integration.',
         description: 'Reported when saving a host’s shell-integration setting fails.',
+    },
+    defaultShell: {
+        id: 'failure.defaultShell',
+        defaultMessage: 'Couldn’t change the default shell on {host}.',
+        description: 'Reported when saving a host’s default shell fails.',
+    },
+    defaultShellGone: {
+        id: 'failure.defaultShellGone',
+        defaultMessage:
+            'The default shell chosen for {host} is no longer there, so the session started in the host’s own default shell.',
+        description: 'Reported when a host’s default shell was removed from the host since the user chose it.',
     },
     reattach: {
         id: 'failure.reattach',

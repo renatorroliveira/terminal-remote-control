@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { BusyIcon, ConnectedIcon, DisconnectedIcon, EndedIcon, NotificationsIcon } from './icons';
+import { BusyIcon, ConnectedIcon, DisconnectedIcon, EndedIcon, NotificationsIcon, SettingsIcon } from './icons';
 
 async function shapes(icon: React.ReactElement) {
     const screen = await render(icon);
@@ -31,5 +31,13 @@ describe('the connection state icons (A11Y-07.2: state never by color alone)', (
 
     it('draws the notification list as an outlined bell, hidden from AT as its button names it', async () => {
         expect(await shapes(<NotificationsIcon />)).toEqual({ hidden: 'true', filled: [], outlined: ['path'] });
+    });
+
+    it('draws settings as a gear: a ring with eight teeth (US-7.3.4)', async () => {
+        expect(await shapes(<SettingsIcon />)).toEqual({
+            hidden: 'true',
+            filled: [],
+            outlined: ['circle', 'path'],
+        });
     });
 });

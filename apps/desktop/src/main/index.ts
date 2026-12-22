@@ -231,6 +231,7 @@ type HostHandlers = Pick<
     | 'hosts:set-clipboard-writes'
     | 'hosts:set-daemon-removed'
     | 'hosts:set-shell-integration'
+    | 'hosts:set-default-shell'
 >;
 
 /** Checks and opens links (US-1.12.3, US-1.12.4), and opens the user guide in its own window (A11Y-10.4). */
@@ -304,6 +305,7 @@ function hostHandlers(knownHosts: KnownHosts): HostHandlers {
         'hosts:set-clipboard-writes': (id, allowed) => knownHosts.setClipboardWrites(id, allowed),
         'hosts:set-daemon-removed': (id, removed) => knownHosts.setDaemonRemoved(id, removed),
         'hosts:set-shell-integration': (id, on) => knownHosts.setShellIntegration(id, on),
+        'hosts:set-default-shell': (id, chosen) => knownHosts.setDefaultShell(id, chosen),
     };
 }
 

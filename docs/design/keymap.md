@@ -50,6 +50,7 @@ defaults live in `apps/desktop/src/shared/keymap.ts`; these tables must match it
 | Next session               | Shift+Command+]     | The macOS next-tab shortcut                                                                          |
 | Previous session           | Shift+Command+[     | The macOS previous-tab shortcut                                                                      |
 | Close session              | Command+W           | Terminal's and every browser's close-tab shortcut, through the confirmation                          |
+| Rename the focused session | F2                  | The rename key of Windows and most desktops; the Sessions list alone reads it (US-7.3.1)             |
 | Go to session              | Command+P           | VS Code's Quick Open; the app prints nothing, so Print's shortcut is free (US-5.4)                   |
 | List links                 | Shift+Command+O     | O for open; free in the app (US-1.12.3)                                                              |
 | Bigger terminal text       | Command+=           | The text-size shortcut of Terminal and every browser (A11Y-07.4)                                     |
@@ -114,6 +115,7 @@ The rules above hold on Windows with Windows' keys:
 | Next session               | Ctrl+Tab         | The Windows next-tab shortcut                                            |
 | Previous session           | Ctrl+Shift+Tab   | The Windows previous-tab shortcut                                        |
 | Close session              | Ctrl+Shift+W     | Windows Terminal's close tab; Ctrl+W is the shell's delete-word (P-65)   |
+| Rename the focused session | F2               | As on macOS                                                              |
 | Go to session              | Ctrl+Shift+G     | G for go; Ctrl+P is the shell's previous command (US-5.4)                |
 | List links                 | Ctrl+Shift+O     | O for open, as on macOS (US-1.12.3)                                      |
 | Bigger terminal text       | Ctrl+=           | The text-size shortcut of Windows Terminal and every browser (A11Y-07.4) |

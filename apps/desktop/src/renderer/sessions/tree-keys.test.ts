@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type TreeRow, treeAction } from './tree-keys';
+import { renameAction, type TreeRow, treeAction } from './tree-keys';
 
 const ROWS: readonly TreeRow[] = [
     { kind: 'host', key: 'h1', expanded: true, label: 'devbox' },
@@ -30,8 +30,9 @@ describe('treeAction: the APG tree keys (US-1.6.4)', () => {
         expect(treeAction(ROWS, 3, ' ')).toEqual({ kind: 'toggle', key: 'h2' });
     });
 
-    it('renames a session with F2, and nothing on a host (US-1.10.10)', () => {
-        expect(treeAction(ROWS, 1, 'F2')).toEqual({ kind: 'rename', key: 'h1/a' });
-        expect(treeAction(ROWS, 0, 'F2')).toEqual({ kind: 'none' });
+    it('renames a session with the shortcut of Rename, and nothing on a host (US-1.10.10, US-7.3.1)', () => {
+        expect(renameAction(ROWS, 1)).toEqual({ kind: 'rename', key: 'h1/a' });
+        expect(renameAction(ROWS, 0)).toEqual({ kind: 'none' });
+        expect(treeAction(ROWS, 1, 'F2')).toEqual({ kind: 'none' });
     });
 });

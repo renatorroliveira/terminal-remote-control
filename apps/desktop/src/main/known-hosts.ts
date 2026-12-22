@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { DESTINATION_PATTERN, formatHostAddress, parseHostAddress } from '../shared/host-address';
-import { HOST_ID_PATTERN, isInstallRoot, type KnownHost, LOCAL_HOST_ID } from '../shared/hosts';
+import { type DefaultShell, HOST_ID_PATTERN, isInstallRoot, type KnownHost, LOCAL_HOST_ID } from '../shared/hosts';
 import { JsonStore } from './json-store';
 
 interface HostsFile {
@@ -13,6 +13,11 @@ interface HostsFile {
 
 /** How many recent addresses `hosts.json` keeps. */
 const RECENT_LIMIT = 20;
+
+/** A host's default shell, as `hosts.json` keeps it and the page may set it (US-7.3.3). */
+export const DEFAULT_SHELL_SCHEMA: z.ZodType<DefaultShell> = z
+    .object({ id: z.string().min(1).max(4096), name: z.string().min(1).max(1024) })
+    .strict();
 
 const HOST_SCHEMA: z.ZodType<KnownHost> = z
     .object({
@@ -27,6 +32,7 @@ const HOST_SCHEMA: z.ZodType<KnownHost> = z
         allowClipboardWrites: z.boolean().exactOptional(),
         shellIntegrationOff: z.boolean().exactOptional(),
         daemonRemoved: z.boolean().exactOptional(),
+        defaultShell: DEFAULT_SHELL_SCHEMA.exactOptional(),
         local: z.literal(true).exactOptional(),
     })
     .strict();
@@ -110,6 +116,13 @@ export class KnownHosts {
         );
     }
 
+    /** Sets the shell a host's new sessions start in, or gives its login shell back (US-7.3.3). */
+    setDefaultShell(id: string, shell: DefaultShell | undefined): Promise<KnownHost> {
+        return this.#change(id, ({ defaultShell: _previous, ...host }) =>
+            shell === undefined ? host : { ...host, defaultShell: shell },
+        );
+    }
+
     /** Marks a host whose daemon the user removed, so it is not connected at launch (P-45); false drops the mark. */
     setDaemonRemoved(id: string, removed: boolean): Promise<KnownHost> {
         return this.#change(id, ({ daemonRemoved: _previous, ...host }) =>
@@ -178,6 +191,7 @@ function isSaved(host: KnownHost): boolean {
         host.id !== LOCAL_HOST_ID ||
         host.allowClipboardWrites === true ||
         host.daemonRemoved === true ||
-        host.shellIntegrationOff === true
+        host.shellIntegrationOff === true ||
+        host.defaultShell !== undefined
     );
 }

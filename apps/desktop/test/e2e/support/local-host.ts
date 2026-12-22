@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { type ElectronApplication, expect, type Page } from '@playwright/test';
 import { changedSince, daemonInputs } from '../../../../../tools/build-daemon/daemon-inputs';
 import { launchApp, skipFirstQuitNotice } from './launch';
-import { rowTexts } from './test-host';
+import { newSessionOn, rowTexts } from './test-host';
 
 const repository = resolve(import.meta.dirname, '../../../../..');
 const windows = process.platform === 'win32';
@@ -147,7 +147,7 @@ export function localCommand(commands: { readonly sh: string; readonly powershel
 
 /** Opens a local session, has its shell print its PID, and returns it. */
 export async function localShell(window: Page): Promise<number> {
-    await window.getByRole('button', { name: 'New session on This computer' }).click();
+    await newSessionOn(window, 'This computer');
     const terminal = window.getByRole('textbox', { name: /, This computer$/ });
     await terminal.waitFor({ timeout: 30_000 });
     await terminal.focus();

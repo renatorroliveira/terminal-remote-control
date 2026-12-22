@@ -55,11 +55,17 @@ function report(options: FailureReporterOptions, state: Workspace, failure: Acti
     const { intl, announcer, notifications } = options;
     const host = state.hosts.find((entry) => entry.id === failure.hostId)?.destination ?? failure.hostId;
     const action = intl.formatMessage(failedActionMessages[failure.action], { host });
-    const reason = intl.formatMessage(reasonOf(failure));
-    const text = intl.formatMessage(actionFailedMessage, { action, reason });
+    const text = saysWhy(failure)
+        ? action
+        : intl.formatMessage(actionFailedMessage, { action, reason: intl.formatMessage(reasonOf(failure)) });
     options.playCue('failed');
     notifications.add({ text, level: 'error' });
     announcer.announce(text, { group: `failure:${failure.hostId}`, politeness: 'assertive' });
+}
+
+/** Whether what failed is the reason as well: the default shell a host no longer has. */
+function saysWhy(failure: ActionFailure): boolean {
+    return failure.action === 'defaultShellGone';
 }
 
 /** Why an action failed: a restart refused as unsupported is one only a session from before TRC 0.8.1 gets. */

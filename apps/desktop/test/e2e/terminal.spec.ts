@@ -5,6 +5,7 @@ import { killMatching, linkClickModifier, shortcutKeys } from '../test-platform'
 import {
     E2E_HOST,
     launchWithTestHosts,
+    newSessionOn,
     openTerminal,
     recordSpeech,
     removeInstall,
@@ -341,6 +342,30 @@ test.describe('a live terminal on a Linux host: input methods (A11Y-09.4, A11Y-0
         await expect.poll(() => screenText(terminal)).toMatch(/echo 東京$/m);
         await window.keyboard.press('Enter');
         await expect.poll(() => rowTexts(terminal), { timeout: 15_000 }).toContain('東京');
+        await app.close();
+    });
+});
+
+test.describe('a live terminal on a Linux host: choosing a shell (US-7.3)', () => {
+    const install = liveHost();
+
+    test('starts a session in the shell the + menu offers, and later ones in the default the user sets', async () => {
+        const { app, window } = await launchWithTestHosts(install.root);
+        await openTerminal(window, E2E_HOST);
+        await newSessionOn(window, E2E_HOST, 'zsh');
+        await expect(window.getByRole('treeitem', { name: /zsh.*, Running$/ })).toHaveCount(1, { timeout: 30_000 });
+        await window.getByRole('button', { name: 'Settings', exact: true }).click();
+        await window.getByLabel('Search settings').first().fill('default shell');
+        const setting = window.getByRole('group', { name: 'Default shell' });
+        await setting.getByRole('button', { name: new RegExp(E2E_HOST) }).click();
+        await window.getByRole('option', { name: 'fish', exact: true }).click();
+        await newSessionOn(window, E2E_HOST);
+        await expect(window.getByRole('treeitem', { name: /, Running$/ })).toHaveCount(3, { timeout: 30_000 });
+        const terminal = window.getByRole('textbox', { name: new RegExp(`, ${E2E_HOST}$`) });
+        await terminal.focus();
+        await expect.poll(() => screenText(terminal), { timeout: 30_000 }).toMatch(/> *$/m);
+        await window.keyboard.type('echo fish-$FISH_VERSION\n');
+        await expect.poll(() => screenText(terminal), { timeout: 15_000 }).toMatch(/^fish-\d/m);
         await app.close();
     });
 });

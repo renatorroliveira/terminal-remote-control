@@ -72,6 +72,7 @@ const TOPICS: Readonly<Record<HelpContext, readonly Topic[]>> = {
         { action: keys.typeAhead, keys: keys.typeAheadKeys },
         { action: keys.openSession, keys: 'Return' },
         { action: keys.contextMenu, keys: 'Shift+F10' },
+        'session.rename',
         'session.newWithOptions',
         'session.close',
     ],
