@@ -465,12 +465,16 @@ candidate on 2026-12-21; 0.8.1 fixes each one that does not say it stays open or
   session started before 0.8.1 still restarted in its folder unchecked, as its holder, which outlives the upgrade, is
   0.8.0's. Each session's holder now checks the folder, in its own process, before a create, a restore or a restart
   starts the shell there; holder protocol 5 marks such holders, and the core checks an older holder's folder on a
-  blocking thread and refuses that restart when the folder leads off the drive letters, which the app explains. A
+  thread of its own and refuses that restart when the folder leads off the drive letters, which the app explains. A
   folder mounted from a volume, which its path cannot place, gives the line that it could not be checked. Round 6
   found that a session kept as it ended, with no shell started to check its folder, then restarted in it unchecked,
   and that a running older holder could be told a forged folder while it stopped for a restart the core had checked.
   A restart now checks a folder no shell started in yet, the core restarts an older holder only once its processes
-  ended, and its check, on a thread of its own, gives up after 5 seconds as unchecked.
+  ended, and its check, on a thread of its own, gives up after 5 seconds as unchecked. Round 7 found that the
+  shell's last output reaches the core up to 2 seconds after it ended, which could still name another folder: the
+  core now answers such a restart no sooner than 3 seconds after it, and refuses it when the folder changed meanwhile.
+  A saved record's folder, or a holderless restart's, is checked by the new holder too, as a 0.8.0 holder may have
+  started there unchecked.
 - Review round 2 found that the user guide's Windows uninstall commands, added for 0.8.0, scrolled sideways in a code
   block the keyboard could not reach, which failed axe in `shell.spec.ts` (A11Y-10.4). Code blocks now wrap, and,
   as round 3 found the page still scrolled sideways at 320 CSS px, so do long paths in the text; `shell.spec.ts`
@@ -517,3 +521,4 @@ fixed:
 | 4     | technical-auditor | 0/0/1/6         | — (all seven fixed; its rounds end: Duplicate, and wording)                                                                                                                                     |
 | 5     | code-reviewer     | 0/1/1/2         | H1 a session started before 0.8.1 restarted in a share its output named, unchecked: holder protocol 5, and the core refuses such a restart                                                      |
 | 6     | code-reviewer     | 0/1/1/3         | H1 a session kept as it ended restarted in a share another session's output named, unchecked: the restart checks it                                                                             |
+| 7     | code-reviewer     | 0/0/1/4         | — (all five fixed; its rounds end: the folder an older holder reported as its shell ended)                                                                                                      |
