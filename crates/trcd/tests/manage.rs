@@ -15,6 +15,7 @@ fn spec(name: &str) -> CreateSessionSpec {
     CreateSessionSpec {
         profile_id: None,
         cwd: None,
+        cwd_reported: None,
         name: Some(name.into()),
         env: BTreeMap::from([("PS1".into(), Some("$ ".into()))]),
         size: TerminalSize { cols: 80, rows: 24 },

@@ -1,8 +1,8 @@
 //! Folders a shell reports with OSC 7, which terminal output can also send (SEC-06). On Windows, looking at a folder
-//! off this computer's drives connects to the computer that holds it, so before a restore or a restart starts a shell
-//! in a reported folder, it looks at it only when it is on a drive letter and every link on its path, a symbolic link
-//! or a junction, leads to a drive letter too; Windows reaches a share through many spellings and through links, so no
-//! list of shares can close that off.
+//! off this computer's drives connects to the computer that holds it, so before a restore, a restart, a Duplicate or a
+//! new session in the open session's folder starts a shell in a reported folder, it looks at it only when it is on a
+//! drive letter and every link on its path, a symbolic link or a junction, leads to a drive letter too; Windows
+//! reaches a share through many spellings and through links, so no list of shares can close that off.
 
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -10,56 +10,97 @@ use std::path::{Component, Path, PathBuf};
 /// How many links a path may pass through, as Windows follows at most 63.
 const MAX_LINKS: usize = 63;
 
-/// The line that says a shell starts in the home folder, as its folder is on none of this computer's drives.
-pub fn unreached_folder_note(folder: &str) -> String {
-    format!(
-        "The folder {folder} is outside this computer's drive letters, which TRC never looks beyond on its own, so the shell starts in your home folder."
-    )
+/// Where looking at a folder leads, judged from its path and the links on it, without looking at anything off the
+/// drive letters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// Only this computer's drive letters.
+    Drives,
+    /// Off them: a share, a device, or a link to one.
+    Elsewhere,
+    /// Unknown: a part of its path could not be read, it passes more than 63 links, or it is a `\\?\` path with a `.`
+    /// or `..` part, which Windows takes as it comes, after following any link before it.
+    Unchecked,
 }
 
-/// Whether looking at `folder` stays on this computer: it is on a drive letter, and so is every link on its path.
-pub fn reaches_only_drives(folder: &str) -> bool {
-    is_drive_path(folder) && stays_on_drives(folder, &link_of)
+/// Where looking at `folder` leads, reading the links on its path.
+pub fn reach(folder: &str) -> Reach {
+    reach_with(folder, &link_of)
 }
 
-/// The folder a restarted shell starts in, the one its shell last reported, and the line to show when that cannot be:
-/// on Windows a folder off this computer's drives gives way to the home folder.
-pub fn restart_folder(reported: &str, home: &str, windows: bool) -> (String, Option<String>) {
-    if windows && !reaches_only_drives(reported) {
-        (home.to_owned(), Some(unreached_folder_note(reported)))
-    } else {
-        (reported.to_owned(), None)
+/// The line that says why a shell starts in the home folder instead of `folder`, or `None` when `folder` reaches only
+/// this computer's drive letters.
+pub fn unreached_note(folder: &str) -> Option<String> {
+    note_for(folder, reach(folder))
+}
+
+/// The folder a shell starts in when asked for one a shell reported: that folder, or on Windows, when it leads off
+/// this computer's drive letters or cannot be checked, the home folder and the line that says why.
+pub fn start_folder(reported: &str, home: &str, windows: bool) -> (String, Option<String>) {
+    match windows.then(|| unreached_note(reported)).flatten() {
+        Some(note) => (home.to_owned(), Some(note)),
+        None => (reported.to_owned(), None),
     }
 }
 
-/// Whether a Windows path is on a drive letter, `C:\…` or `C:/…`, also behind `\\?\`. A letter mapped to a share
-/// reaches only a server the user connected it to.
-pub fn is_drive_path(path: &str) -> bool {
-    let local = path.strip_prefix(r"\\?\").unwrap_or(path);
-    let bytes = local.as_bytes();
-    bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && (bytes[2] == b'\\' || bytes[2] == b'/')
+/// The line for a folder that reaches `reach`, none when that is only the drive letters.
+fn note_for(folder: &str, reach: Reach) -> Option<String> {
+    match reach {
+        Reach::Drives => None,
+        Reach::Elsewhere => Some(format!(
+            "The folder {folder} is outside this computer's drive letters, which TRC never looks beyond on its own, so the shell starts in your home folder."
+        )),
+        Reach::Unchecked => Some(format!(
+            "TRC could not check that the folder {folder} stays on this computer's drive letters, so the shell starts in your home folder."
+        )),
+    }
 }
 
-/// Whether every link on `folder`'s path leads to a drive letter, following each link's target with the rest of the
-/// path. `link_of` reads one component without following it: its target when it is a link, `None` when it is not or
-/// does not exist. A component it cannot read, or more than 63 links, counts as leaving.
-pub fn stays_on_drives(folder: &str, link_of: &dyn Fn(&Path) -> io::Result<Option<PathBuf>>) -> bool {
-    let mut path = lexical(Path::new(folder));
+/// Whether a Windows path is on a drive letter, `C:\…` or `C:/…`, or `\\?\C:\…`, where the file system takes the rest
+/// as it is and `/` separates nothing. A letter mapped to a share reaches only a server the user connected it to.
+pub fn is_drive_path(path: &str) -> bool {
+    match path.strip_prefix(r"\\?\") {
+        Some(local) => drive_root(local.as_bytes(), br"\"),
+        None => drive_root(path.as_bytes(), br"\/"),
+    }
+}
+
+/// Whether `path` starts with a drive letter, a colon and one of `separators`.
+fn drive_root(path: &[u8], separators: &[u8]) -> bool {
+    path.len() >= 3 && path[0].is_ascii_alphabetic() && path[1] == b':' && separators.contains(&path[2])
+}
+
+/// Where looking at `folder` leads, following each link on its path to its target with the rest of the path. `link_of`
+/// reads one component without following it: its target when it is a link, `None` when it is not or does not exist.
+pub fn reach_with(folder: &str, link_of: &dyn Fn(&Path) -> io::Result<Option<PathBuf>>) -> Reach {
+    let mut path = PathBuf::from(folder);
     for _ in 0..=MAX_LINKS {
-        if !is_drive_path(&path.to_string_lossy()) {
-            return false;
+        let text = path.to_string_lossy();
+        if !is_drive_path(&text) {
+            return Reach::Elsewhere;
         }
+        if has_verbatim_dots(&text) {
+            return Reach::Unchecked;
+        }
+        path = lexical(&path);
         match first_link(&path, link_of) {
-            Ok(None) => return true,
+            Ok(None) => return Reach::Drives,
             Ok(Some((link, target, rest))) => {
                 // A relative target is relative to the link's folder; joining keeps an absolute one as it is.
                 let base = link.parent().unwrap_or(&link);
-                path = lexical(&base.join(target).join(rest));
+                path = base.join(target).join(rest);
             }
-            Err(_) => return false,
+            Err(_) => return Reach::Unchecked,
         }
     }
-    false
+    Reach::Unchecked
+}
+
+/// Whether a `\\?\` path has a `.` or `..` part, which Windows leaves for the file system, so `link\..` follows `link`
+/// first: its text cannot say where it leads.
+fn has_verbatim_dots(path: &str) -> bool {
+    path.strip_prefix(r"\\?\")
+        .is_some_and(|local| local.split(['\\', '/']).any(|part| part == "." || part == ".."))
 }
 
 /// The first component of `path`, from its root down, that is a link: the link, its target, and the path below it.
@@ -80,8 +121,8 @@ fn first_link(
     Ok(None)
 }
 
-/// A path without its `.` components and with each `..` taken back, as Windows resolves them before it follows any
-/// link.
+/// A path without its `.` components and with each `..` taken back, as Windows resolves them in a path that is not
+/// `\\?\` before it follows any link.
 fn lexical(path: &Path) -> PathBuf {
     let mut resolved = PathBuf::new();
     for component in path.components() {
@@ -127,25 +168,32 @@ mod tests {
         for local in [r"C:\Accounts\me", "c:/x", r"\\?\C:\Accounts\me", r"D:\"] {
             assert!(is_drive_path(local), "{local}");
         }
-        let others = [r"\\.\C:\x", "C:", "C:x", r"Accounts\me", "/home/me", ""];
+        let others = [r"\\.\C:\x", r"\\?\C:/x", "C:", "C:x", r"Accounts\me", "/home/me", ""];
         for other in SHARES.iter().copied().chain(others) {
             assert!(!is_drive_path(other), "{other}");
-            assert!(!reaches_only_drives(other), "{other}");
+            assert_eq!(reach(other), Reach::Elsewhere, "{other}");
         }
     }
 
     #[test]
-    fn restarts_in_the_home_folder_off_the_drives_on_windows_sec_06() {
-        let (folder, note) = restart_folder(r"\\files\team", r"C:\Accounts\me", true);
+    fn starts_in_the_home_folder_off_the_drives_on_windows_and_says_why_sec_06() {
+        let (folder, note) = start_folder(r"\\files\team", r"C:\Accounts\me", true);
         assert_eq!(folder, r"C:\Accounts\me");
-        assert!(note.unwrap().contains(r"\\files\team"));
+        assert_eq!(note, note_for(r"\\files\team", Reach::Elsewhere));
+        assert!(note.unwrap().contains("outside this computer's drive letters"));
+        let unchecked = note_for(r"C:\x", Reach::Unchecked).unwrap();
+        assert!(
+            unchecked.contains(r"could not check that the folder C:\x stays"),
+            "{unchecked}"
+        );
+        assert_eq!(note_for(r"C:\x", Reach::Drives), None);
         assert_eq!(
-            restart_folder("/srv/app", "/home/me", false),
+            start_folder("/srv/app", "/home/me", false),
             ("/srv/app".to_owned(), None)
         );
     }
 
-    /// A link table for `stays_on_drives`, keyed by the link's path.
+    /// A link table for `reach_with`, keyed by the link's path.
     #[cfg(windows)]
     fn links(table: &'static [(&'static str, &'static str)]) -> impl Fn(&Path) -> io::Result<Option<PathBuf>> {
         move |path| {
@@ -166,25 +214,54 @@ mod tests {
             (r"C:\loop", r"C:\loop"),
         ];
         let read = links(table);
-        assert!(stays_on_drives(r"C:\repo\plain\x", &read));
-        assert!(stays_on_drives(r"C:\repo\local\x", &read));
-        assert!(stays_on_drives(r"C:\repo\local\up\x", &read));
-        assert!(!stays_on_drives(r"C:\repo\share\x", &read));
-        assert!(!stays_on_drives(r"C:\repo\verbatim", &read));
-        assert!(!stays_on_drives(r"C:\repo\local\up\out\x", &read));
-        assert!(
-            !stays_on_drives(r"C:\repo\x\..\share\x", &read),
-            "`..` is taken back before links are followed"
-        );
-        assert!(
-            !stays_on_drives(r"C:\loop\x", &read),
+        assert_eq!(reach_with(r"C:\repo\plain\x", &read), Reach::Drives);
+        assert_eq!(reach_with(r"C:\repo\local\x", &read), Reach::Drives);
+        assert_eq!(reach_with(r"C:\repo\local\up\x", &read), Reach::Drives);
+        assert_eq!(reach_with(r"C:\repo\share\x", &read), Reach::Elsewhere);
+        assert_eq!(reach_with(r"C:\repo\verbatim", &read), Reach::Elsewhere);
+        assert_eq!(reach_with(r"C:\repo\local\up\out\x", &read), Reach::Elsewhere);
+        let back = reach_with(r"C:\repo\x\..\share\x", &read);
+        assert_eq!(back, Reach::Elsewhere, "`..` is taken back before links are followed");
+        let looped = reach_with(r"C:\loop\x", &read);
+        assert_eq!(
+            looped,
+            Reach::Unchecked,
             "a link to itself is followed at most 63 times"
         );
         let unreadable = |_: &Path| -> io::Result<Option<PathBuf>> { Err(io::ErrorKind::PermissionDenied.into()) };
-        assert!(!stays_on_drives(r"C:\repo\x", &unreadable));
+        assert_eq!(reach_with(r"C:\repo\x", &unreadable), Reach::Unchecked);
     }
 
-    /// Reads a real junction, as `mklink /J` makes one, through the standard library, as `reaches_only_drives` does.
+    /// In a `\\?\` path Windows follows a link before the `..` after it, so `\\?\C:\repo\share\..\x` reaches the share
+    /// (review round 4); outside one, Windows takes `..` back first, as `lexical` does. A relative link target is taken
+    /// from the link's folder, a junction's `\\?\` target too, where joining it takes its `..` back.
+    #[cfg(windows)]
+    #[test]
+    fn refuses_dots_in_a_verbatim_path_unseen_sec_06() {
+        let table: &'static [(&str, &str)] = &[
+            (r"C:\repo\share", r"\\files\team"),
+            (r"C:\repo\junction", r"\\?\C:\real"),
+            (r"\\?\C:\real\up", r"..\out"),
+            (r"\\?\C:\out", r"\\files\team"),
+            (r"\\?\C:\real\side", r"..\other"),
+        ];
+        let read = links(table);
+        for verbatim in [
+            r"\\?\C:\repo\share\..\x",
+            r"\\?\C:\repo\x\.\y",
+            r"\\?\C:\repo\x\..",
+            r"\\?\C:\a/../b",
+        ] {
+            let looked = |_: &Path| -> io::Result<Option<PathBuf>> { panic!("looked at {verbatim}") };
+            assert_eq!(reach_with(verbatim, &looked), Reach::Unchecked, "{verbatim}");
+        }
+        assert_eq!(reach_with(r"C:\repo\share\..\x", &read), Reach::Drives);
+        assert_eq!(reach_with(r"C:\repo\junction\x", &read), Reach::Drives);
+        assert_eq!(reach_with(r"C:\repo\junction\side\x", &read), Reach::Drives);
+        assert_eq!(reach_with(r"C:\repo\junction\up\x", &read), Reach::Elsewhere);
+    }
+
+    /// Reads a real junction, as `mklink /J` makes one, through the standard library, as `reach` does.
     #[cfg(windows)]
     #[test]
     fn reads_a_junction_as_a_link_to_its_drive_folder() {
@@ -208,7 +285,7 @@ mod tests {
         assert!(made.status.success(), "{made:?}");
         let read = link_of(&junction).unwrap().expect("a junction is a link");
         assert!(is_drive_path(&read.to_string_lossy()), "{read:?}");
-        assert!(reaches_only_drives(&junction.join("inside").to_string_lossy()));
+        assert_eq!(reach(&junction.join("inside").to_string_lossy()), Reach::Drives);
         std::fs::remove_dir(&junction).unwrap();
         std::fs::remove_dir_all(&root).unwrap();
     }

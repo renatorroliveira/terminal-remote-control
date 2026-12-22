@@ -109,6 +109,7 @@ fn starts_a_detached_core_that_outlives_the_bridge() {
         spec: trc_protocol::CreateSessionSpec {
             profile_id: None,
             cwd: None,
+            cwd_reported: None,
             name: Some("kept".into()),
             env: Default::default(),
             size: TerminalSize { cols: 80, rows: 24 },
@@ -147,6 +148,7 @@ fn two_bridges_starting_at_once_share_one_core() {
         spec: trc_protocol::CreateSessionSpec {
             profile_id: None,
             cwd: None,
+            cwd_reported: None,
             name: None,
             env: Default::default(),
             size: TerminalSize { cols: 80, rows: 24 },

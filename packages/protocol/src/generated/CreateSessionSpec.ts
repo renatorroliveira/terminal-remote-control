@@ -15,6 +15,13 @@ profileId?: string,
  */
 cwd?: string, 
 /**
+ * Whether `cwd` is a folder a session reported, which terminal output can forge, as Duplicate and a new session
+ * in the open session's folder send, rather than one the user chose: on Windows the shell then starts there only
+ * when it stays on the drive letters, else in the home folder with a line that says why (SEC-06). Older cores
+ * ignore it.
+ */
+cwdReported?: boolean, 
+/**
  * A name chosen by the user.
  */
 name?: string, 

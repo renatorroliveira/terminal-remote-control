@@ -60,6 +60,7 @@ async fn running_sessions(client: &mut AppClient, count: u32) {
             spec: CreateSessionSpec {
                 profile_id: None,
                 cwd: None,
+                cwd_reported: None,
                 name: None,
                 env: Default::default(),
                 size: TerminalSize { cols: 120, rows: 40 },

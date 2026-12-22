@@ -19,6 +19,7 @@ fn create_spec(name: Option<&str>) -> CreateSessionSpec {
     CreateSessionSpec {
         profile_id: None,
         cwd: None,
+        cwd_reported: None,
         name: name.map(str::to_owned),
         env: BTreeMap::from([("PS1".into(), Some("$ ".into()))]),
         size: SIZE,

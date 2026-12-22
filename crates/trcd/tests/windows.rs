@@ -258,6 +258,7 @@ fn spec(profile: &str) -> CreateSessionSpec {
     CreateSessionSpec {
         profile_id: Some(profile.into()),
         cwd: None,
+        cwd_reported: None,
         name: None,
         env: BTreeMap::from([("PROMPT".into(), Some("trc$G ".into()))]),
         size: SIZE,
@@ -479,6 +480,87 @@ async fn print_saved(client: &mut AppClient, installed: &Installed, stream: u32,
         assert!(started.elapsed() < WAIT, "{marker} was not saved");
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
+}
+
+/// Waits for the session to report `cwd` as its folder, compared as Windows compares folder names.
+async fn until_cwd(client: &mut AppClient, id: &SessionId, cwd: &str) {
+    let wanted = |m: &ServerMessage| {
+        matches!(m, ServerMessage::SessionEvent { change: SessionChange::Updated { session } }
+            if &session.id == id && session.cwd.as_deref().is_some_and(|reported| reported.eq_ignore_ascii_case(cwd)))
+    };
+    client.take(wanted).await;
+}
+
+/// Types `cd` and waits for the folder it prints, compared without regard to case; ConPTY may set the window title
+/// right before it.
+async fn until_cd_prints(client: &mut AppClient, stream: u32, folder: &str) {
+    client.input(stream, "cd\r");
+    let folder = folder.to_lowercase();
+    client
+        .until(|c| c.text(stream).to_lowercase().contains(&format!("{folder}\r\n")))
+        .await;
+}
+
+/// The home folder the core starts shells in, this account's profile folder.
+fn profile_folder() -> String {
+    std::env::var("USERPROFILE").expect("USERPROFILE")
+}
+
+/// Output can report a share as the shell's folder with OSC 7, here from cmd's prompt; a restart then starts the shell
+/// in the home folder unseen, says why, and reports that folder in place of the share (SEC-06, review rounds 3 and 4).
+#[tokio::test]
+async fn restarts_in_the_home_folder_when_output_reported_a_share() {
+    let installed = Installed::new();
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let (id, stream) = cmd_session(&mut client).await;
+    client.input(stream, "prompt $E]7;file://h//files/team$E\\trc$G \r");
+    until_cwd(&mut client, &id, r"\\files\team").await;
+    client.send(&ClientMessage::Restart {
+        request_id: 4,
+        session: id.clone(),
+    });
+    client
+        .take(|m| matches!(m, ServerMessage::Done { request_id: 4 }))
+        .await;
+    let note = r"The folder \\files\team is outside this computer's drive letters";
+    client.until(|c| c.text(stream).contains(note)).await;
+    let home = profile_folder();
+    until_cwd(&mut client, &id, &home).await;
+    client.until(|c| c.text(stream).matches("trc> ").count() >= 2).await;
+    until_cd_prints(&mut client, stream, &home).await;
+}
+
+/// Duplicate and a new session in the open session's folder ask for a folder the session reported, which output can
+/// forge: a share starts the shell in the home folder unseen, with a line that says why, while a folder the user
+/// chose is used as it is (SEC-06, US-1.10.5, review round 4).
+#[tokio::test]
+async fn starts_a_new_session_in_the_home_folder_when_its_reported_folder_is_a_share() {
+    let installed = Installed::new();
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let reported = CreateSessionSpec {
+        cwd: Some(r"\\files\team".into()),
+        cwd_reported: Some(true),
+        ..spec("detected:cmd")
+    };
+    let session = create_with(&mut client, 1, reported).await;
+    let stream = attach(&mut client, 2, &session.id).await;
+    let note = r"The folder \\files\team is outside this computer's drive letters";
+    client
+        .until(|c| c.text(stream).contains(note) && c.text(stream).contains("trc> "))
+        .await;
+    until_cd_prints(&mut client, stream, &profile_folder()).await;
+    let windows = std::env::var("SystemRoot").expect("SystemRoot");
+    let chosen = CreateSessionSpec {
+        cwd: Some(windows.clone()),
+        ..spec("detected:cmd")
+    };
+    let session = create_with(&mut client, 3, chosen).await;
+    let stream = attach(&mut client, 4, &session.id).await;
+    client.until(|c| c.text(stream).contains("trc> ")).await;
+    until_cd_prints(&mut client, stream, &windows).await;
+    assert!(!client.text(stream).contains("drive letters"));
 }
 
 /// Ends every holder of the install, and with each its console host and shell, as a sign-out or a restart ends the
@@ -1019,7 +1101,8 @@ async fn starts_marked(client: &mut AppClient, stream: u32, line: &str) -> usize
     marks(&client.text(stream), "C") - starts
 }
 
-/// pwsh 7.5 and earlier leave PSReadLine out while a screen reader runs, and pwsh 7 may under the Restricted policy
+/// Windows PowerShell 5.1 and pwsh 7.5 and earlier leave PSReadLine out while a screen reader runs, and pwsh 7 may
+/// under the Restricted policy
 /// (US-6.3, A11Y-01): without it, a command's start is marked once as PowerShell looks up the line's commands, or at
 /// the next prompt once something replaced that hook, which hooks the lookups again. Tab completion marks nothing, a
 /// lookup handler of the user's changes no status, and PSReadLine loaded again marks as before; the app still hears

@@ -383,6 +383,7 @@ pub(crate) fn sample_meta(id: &str, order: u32, state: trc_protocol::SessionStat
         options,
         data_dir: None,
         integration_dir: None,
+        notes: Vec::new(),
     };
     let info = SessionInfo {
         id: SessionId(id.into()),

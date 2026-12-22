@@ -123,7 +123,9 @@ export interface RunningSessions {
 }
 
 /** What a new session may set beyond its size (US-1.7.2). */
-export type NewSessionOptions = Partial<Pick<CreateSessionSpec, 'profileId' | 'cwd' | 'name' | 'env' | 'options'>>;
+export type NewSessionOptions = Partial<
+    Pick<CreateSessionSpec, 'profileId' | 'cwd' | 'cwdReported' | 'name' | 'env' | 'options'>
+>;
 
 /** What pressing a host's connection button does now. */
 export type ConnectionAction = 'connect' | 'disconnect' | 'cancel' | 'review-key' | 'retry';
@@ -508,7 +510,7 @@ export class WorkspaceController {
             return Promise.resolve();
         }
         const cwd = this.#openFolder(host);
-        return cwd === undefined ? this.newSession(host) : this.newSession(host, { cwd });
+        return cwd === undefined ? this.newSession(host) : this.newSession(host, { cwd, cwdReported: true });
     }
 
     /** The host a new session goes to: the open session's, else the last-used, else the first connected one. */
@@ -605,12 +607,16 @@ export class WorkspaceController {
         return (await Promise.all(outcomes)).flat();
     }
 
-    /** Opens a new session on the same host with the same shell and working directory (US-1.10.5). */
+    /**
+     * Opens a new session on the same host with the same shell and working directory (US-1.10.5), which the daemon
+     * checks as a folder the session reported, as terminal output can forge it (SEC-06).
+     */
     async duplicateSession(key: SessionKey): Promise<void> {
         const found = this.#find(key);
         if (found !== undefined) {
             const { profile, cwd } = found.session;
-            await this.newSession(found.hostId, { profileId: profile.id, ...(cwd === undefined ? {} : { cwd }) });
+            const folder = cwd === undefined ? {} : { cwd, cwdReported: true };
+            await this.newSession(found.hostId, { profileId: profile.id, ...folder });
         }
     }
 

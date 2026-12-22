@@ -26,6 +26,7 @@ async fn create(client: &mut AppClient) -> SessionInfo {
         spec: CreateSessionSpec {
             profile_id: None,
             cwd: None,
+            cwd_reported: None,
             name: None,
             env: BTreeMap::from([("PS1".into(), Some("$ ".into()))]),
             size: SIZE,
@@ -238,6 +239,7 @@ fn fake_spec(home: &str) -> HolderSpec {
         options: Default::default(),
         data_dir: None,
         integration_dir: None,
+        notes: Vec::new(),
     }
 }
 

@@ -146,6 +146,7 @@ fn spec(program: &str) -> HolderSpec {
         options: Default::default(),
         data_dir: None,
         integration_dir: None,
+        notes: Vec::new(),
     }
 }
 

@@ -31,7 +31,7 @@ use super::stop_plan::{DEFAULT_GRACE, StopSignal, stop_plan};
 use crate::accept_backoff::AcceptBackoff;
 use crate::frame_io::{FrameReader, FrameSender};
 use crate::ipc::{Listener, ReadHalf, Stream, is_same_user};
-use crate::reported_folder::restart_folder;
+use crate::reported_folder::start_folder;
 use crate::shell_integration::start::{Shell, ShellStart, integrated, probe_bash_major};
 use crate::time::{format_utc, now_millis};
 
@@ -301,8 +301,10 @@ impl Holder {
             Ok(terminal) => self.terminal = Some(terminal),
             Err(error) => return self.fail(format!("terminal emulator: {error}")),
         }
+        let notes = spec.notes.clone();
         self.spec = Some(spec);
         let Some(restore) = restore else {
+            self.write_lines(&notes);
             self.start_saving(0);
             return self.spawn();
         };
@@ -467,8 +469,8 @@ impl Holder {
     }
 
     /// Starts the shell again below a marker, in the folder its shell last reported, unless on Windows that one leads
-    /// off this computer's drives, which terminal output may have named: then in the home folder, with a line that
-    /// says why (SEC-06).
+    /// off this computer's drives or cannot be checked, which terminal output may have named: then in the home folder,
+    /// which the session then reports, with a line that says why (SEC-06).
     fn respawn_with_marker(&mut self) {
         self.forget_command();
         let mut marker = format!(
@@ -476,9 +478,11 @@ impl Holder {
             format_utc(now_millis())
         );
         if let (Some(spec), Some(cwd)) = (&mut self.spec, &self.status.cwd) {
-            let (folder, note) = restart_folder(cwd, &spec.home, cfg!(windows));
+            let (folder, note) = start_folder(cwd, &spec.home, cfg!(windows));
             if let Some(note) = note {
                 marker.push_str(&format!("{}\r\n", strip_controls(&note)));
+                self.status.cwd = Some(folder.clone());
+                self.status_dirty = true;
             }
             spec.cwd = Some(folder);
         }

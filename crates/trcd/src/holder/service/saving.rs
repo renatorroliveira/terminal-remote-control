@@ -38,10 +38,18 @@ impl Holder {
             return 0;
         };
         let kept = dir.map_or(0, |dir| replay_file(terminal, &Path::new(&dir).join(FILE_NAME)));
+        self.write_lines(lines);
+        kept
+    }
+
+    /// Writes `lines` to the screen, each in the default colors and without any control it holds.
+    pub(super) fn write_lines(&mut self, lines: &[String]) {
+        let Some(terminal) = &mut self.terminal else {
+            return;
+        };
         for line in lines {
             terminal.feed(format!("\x1b[0m{}\r\n", strip_controls(line)).as_bytes());
         }
-        kept
     }
 
     /// Saves what changed since the last save, and reports when saving starts or stops failing. Saving turned back on

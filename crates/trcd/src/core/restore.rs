@@ -4,7 +4,7 @@
 use trc_protocol::{EndCause, ExitStatus, SessionState};
 
 use super::store::SessionMeta;
-use crate::reported_folder::{reaches_only_drives, unreached_folder_note};
+use crate::reported_folder::unreached_note;
 use crate::time::format_utc;
 
 /// What happens to a session whose holder is gone.
@@ -81,8 +81,8 @@ pub fn missing_folder_note(folder: &str) -> String {
 /// so terminal output may have named it, and looking at a folder on a share connects to its server, which no escape
 /// sequence may make happen without a user action (SEC-06, `reported_folder`).
 pub fn folder_refusal(folder: &str, windows: bool, exists: impl FnOnce(&str) -> bool) -> Option<String> {
-    if windows && !reaches_only_drives(folder) {
-        Some(unreached_folder_note(folder))
+    if let Some(note) = windows.then(|| unreached_note(folder)).flatten() {
+        Some(note)
     } else if exists(folder) {
         None
     } else {
@@ -201,7 +201,7 @@ mod tests {
             r"\\.\\UNC\files\team",
         ] {
             let note = folder_refusal(share, true, |folder| panic!("looked at {folder}")).unwrap();
-            assert_eq!(note, unreached_folder_note(share));
+            assert_eq!(Some(note), unreached_note(share));
         }
         assert_eq!(folder_refusal("//files/team", false, |_| true), None);
         assert_eq!(folder_refusal(r"C:\Accounts\me", true, |_| true), None);

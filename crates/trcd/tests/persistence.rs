@@ -27,6 +27,7 @@ async fn running(client: &mut AppClient, options: Option<SessionOptions>) -> (Se
         spec: CreateSessionSpec {
             profile_id: None,
             cwd: None,
+            cwd_reported: None,
             name: None,
             env: BTreeMap::from([("PS1".into(), Some("$ ".into()))]),
             size: SIZE,

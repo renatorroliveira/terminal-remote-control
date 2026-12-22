@@ -179,6 +179,7 @@ const strictSize = z.strictObject({ cols: u16, rows: u16 });
 const createSessionSpec: z.ZodType<CreateSessionSpec> = z.strictObject({
     profileId: z.string().exactOptional(),
     cwd: z.string().exactOptional(),
+    cwdReported: z.boolean().exactOptional(),
     name: z.string().exactOptional(),
     env: z.record(z.string(), z.string().nullable()),
     size: strictSize,

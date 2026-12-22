@@ -54,6 +54,7 @@ async fn create(
     let spec = CreateSessionSpec {
         profile_id: Some(profile.id.clone()),
         cwd: None,
+        cwd_reported: None,
         name: Some(profile.name.clone()),
         env: BTreeMap::new(),
         size: SIZE,

@@ -12,6 +12,7 @@ use crate::core::profiles::detect_profiles;
 use crate::core::registry::SessionRecord;
 use crate::core::restore::restart_marker;
 use crate::holder::protocol::{HolderCommand, HolderRestore, HolderSpec};
+use crate::reported_folder::start_folder;
 use crate::session_id::new_session_id;
 use crate::time::now_millis;
 
@@ -203,10 +204,17 @@ impl Core {
         let Some(profile) = profile.cloned() else {
             return error(Some(request_id), ErrorCode::BadRequest, "unknown shell profile");
         };
-        let cwd = spec
-            .cwd
-            .or_else(|| profile.cwd.clone())
-            .unwrap_or_else(|| self.context.account.home.clone());
+        let home = &self.context.account.home;
+        // A folder a session reported, which terminal output can forge, starts the shell there only when it stays on
+        // the drive letters on Windows (SEC-06); one the user chose is theirs.
+        let (cwd, notes) = match spec.cwd {
+            Some(cwd) if spec.cwd_reported == Some(true) => {
+                let (folder, note) = start_folder(&cwd, home, cfg!(windows));
+                (folder, note.into_iter().collect())
+            }
+            Some(cwd) => (cwd, Vec::new()),
+            None => (profile.cwd.clone().unwrap_or_else(|| home.clone()), Vec::new()),
+        };
         if !std::path::Path::new(&cwd).is_absolute() {
             return error(
                 Some(request_id),
@@ -231,12 +239,14 @@ impl Core {
             options: spec.options.unwrap_or_default(),
             data_dir: self.session_data_dir(&id),
             integration_dir: None,
+            notes: Vec::new(),
         };
         let info = self
             .registry
             .insert(SessionRecord::new(id.clone(), holder_spec.clone(), spec.name.clone()));
         tracing::info!(session = %id.0, "session created");
-        self.launch(id.clone(), holder_spec, spec.name, None);
+        // The notes go to the holder only, so a later restore of the saved session does not repeat them.
+        self.launch(id.clone(), HolderSpec { notes, ..holder_spec }, spec.name, None);
         self.persist(&id);
         self.broadcast(&ServerMessage::SessionEvent {
             change: SessionChange::Created { session: info.clone() },

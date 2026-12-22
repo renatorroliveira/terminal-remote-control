@@ -170,6 +170,7 @@ async fn create_session(client: &mut AppClient) -> u32 {
         spec: CreateSessionSpec {
             profile_id: None,
             cwd: None,
+            cwd_reported: None,
             name: Some("launchd".into()),
             env: BTreeMap::new(),
             size: TerminalSize { cols: 80, rows: 24 },

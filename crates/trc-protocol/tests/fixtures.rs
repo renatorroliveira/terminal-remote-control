@@ -83,6 +83,7 @@ fn client_messages() -> Vec<(&'static str, ClientMessage)> {
                 spec: CreateSessionSpec {
                     profile_id: Some("login".into()),
                     cwd: Some("/home/tester".into()),
+                    cwd_reported: None,
                     name: None,
                     env: BTreeMap::from([("EDITOR".into(), Some("vim".into())), ("PAGER".into(), None)]),
                     size: TerminalSize { cols: 80, rows: 24 },

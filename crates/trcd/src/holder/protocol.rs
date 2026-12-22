@@ -46,6 +46,10 @@ pub struct HolderSpec {
     /// core could not write it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub integration_dir: Option<String>,
+    /// Lines written above the shell's first output, such as why it starts in the home folder rather than the folder
+    /// asked for (SEC-06); none from older cores.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 /// How a holder brings back a session whose processes ended (US-3.1): its saved scrollback, lines below it, and then

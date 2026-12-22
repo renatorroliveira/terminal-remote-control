@@ -714,7 +714,7 @@ describe('WorkspaceController: managing sessions (US-1.10)', () => {
         ]);
     });
 
-    it('duplicates a session with its shell and working directory (US-1.10.5)', async () => {
+    it('duplicates a session with its shell and working directory, marked as the session reported it (US-1.10.5, SEC-06)', async () => {
         const { client, host, terminals, workspace } = await connectedSetup();
         client.listed = [{ ...info('a'), cwd: '/srv/app' }];
         client.messages.get(host.id)?.({
@@ -722,7 +722,7 @@ describe('WorkspaceController: managing sessions (US-1.10)', () => {
             change: { kind: 'updated', session: client.listed[0] as SessionInfo },
         });
         await workspace.duplicateSession(`${host.id}/a`);
-        expect(terminals.specs.at(-1)).toEqual({ profileId: 'login', cwd: '/srv/app' });
+        expect(terminals.specs.at(-1)).toEqual({ profileId: 'login', cwd: '/srv/app', cwdReported: true });
         expect(terminals.shown.at(-1)).toBe(`${host.id}/c`);
     });
 });
@@ -880,7 +880,7 @@ describe('WorkspaceController: session settings (US-1.7.1, US-1.10.2)', () => {
         });
         workspace.open(`${host.id}/a`);
         await workspace.newSessionHere();
-        expect(terminals.specs.at(-1)).toEqual({ cwd: '/srv/app' });
+        expect(terminals.specs.at(-1)).toEqual({ cwd: '/srv/app', cwdReported: true });
         await workspace.newSession(host.id);
         expect(terminals.specs.at(-1)).toBeUndefined();
     });
