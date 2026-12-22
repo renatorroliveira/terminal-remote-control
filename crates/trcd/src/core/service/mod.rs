@@ -8,6 +8,7 @@ mod holder_events;
 mod manage;
 mod recovery;
 mod requests;
+mod restart_guard;
 mod size;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -161,12 +162,13 @@ enum CoreEvent {
     HolderAdopted(Box<Adopted>),
     /// A holder that was silent when the core started never introduced itself.
     HolderLost(SessionId),
-    /// The folder a restart of a session with an older holder would start the shell in has been checked, off the event
-    /// loop: `refusal` says why the restart is refused, or is `None` when it may go ahead.
+    /// `folder`, which a restart of a session with an older holder would start the shell in, has been checked off the
+    /// event loop: `refusal` says why the restart is refused, or is `None` when it may go ahead.
     RestartChecked {
         client: ClientId,
         request_id: u32,
         session: SessionId,
+        folder: Option<String>,
         refusal: Option<String>,
     },
 }
@@ -286,8 +288,9 @@ impl Core {
                 client,
                 request_id,
                 session,
+                folder,
                 refusal,
-            } => self.restart_checked(client, request_id, &session, refusal),
+            } => self.restart_checked(client, request_id, &session, folder.as_deref(), refusal),
         }
     }
 

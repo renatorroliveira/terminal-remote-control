@@ -565,15 +565,38 @@ async fn starts_a_new_session_in_the_home_folder_when_its_reported_folder_is_a_s
     assert!(!client.text(stream).contains("drive letters"));
 }
 
-/// A holder from TRC 0.8.0, which speaks holder protocol 4: it reports its session in `state` with `cwd` as its
-/// shell's folder, and says over `restarts` each time the core passes a restart on, which such a holder makes in that
-/// folder unchecked.
-async fn serve_old_holder(
-    mut listener: trcd::ipc::Listener,
+/// The status a holder from TRC 0.8.0 reports: its session in `state`, with `cwd` as its shell's folder.
+fn old_status(state: SessionState, cwd: String) -> HolderStatus {
+    HolderStatus {
+        state,
+        pid: Some(1),
+        started_at: Some(1),
+        last_output_at: None,
+        exit: None,
+        failure: None,
+        title: None,
+        cwd: Some(cwd),
+        size: SIZE,
+        persistence_failure: None,
+        integration: None,
+    }
+}
+
+/// What an old holder reports first, and a folder it may report later, as its shell's last output does after it ended.
+struct OldSession {
     state: SessionState,
     cwd: String,
+    later: Option<tokio::sync::oneshot::Receiver<String>>,
+}
+
+/// A holder from TRC 0.8.0, which speaks holder protocol 4: it reports its session as `session` says, and says over
+/// `restarts` each time the core passes a restart on, which such a holder makes in its shell's folder unchecked.
+async fn serve_old_holder(
+    mut listener: trcd::ipc::Listener,
+    session: OldSession,
     restarts: tokio::sync::mpsc::UnboundedSender<()>,
 ) {
+    let OldSession { state, cwd, mut later } = session;
     let Ok(stream) = listener.accept().await else {
         return;
     };
@@ -612,24 +635,25 @@ async fn serve_old_holder(
         proto: Some(4),
     }));
     sender.send(control(&HolderEvent::Status {
-        status: HolderStatus {
-            state,
-            pid: Some(1),
-            started_at: Some(1),
-            last_output_at: None,
-            exit: None,
-            failure: None,
-            title: None,
-            cwd: Some(cwd),
-            size: SIZE,
-            persistence_failure: None,
-            integration: None,
-        },
+        status: old_status(state, cwd),
     }));
-    while let Ok(Some(frame)) = reader.next().await {
-        let command = serde_json::from_slice::<HolderCommand>(&frame.payload);
-        if frame.kind == FrameKind::Control && matches!(command, Ok(HolderCommand::Restart)) {
-            let _ = restarts.send(());
+    loop {
+        tokio::select! {
+            changed = async { later.as_mut()?.await.ok() }, if later.is_some() => {
+                later = None;
+                if let Some(cwd) = changed {
+                    sender.send(control(&HolderEvent::Status { status: old_status(state, cwd) }));
+                }
+            }
+            frame = reader.next() => {
+                let Ok(Some(frame)) = frame else {
+                    return;
+                };
+                let command = serde_json::from_slice::<HolderCommand>(&frame.payload);
+                if frame.kind == FrameKind::Control && matches!(command, Ok(HolderCommand::Restart)) {
+                    let _ = restarts.send(());
+                }
+            }
         }
     }
 }
@@ -638,13 +662,21 @@ async fn serve_old_holder(
 fn plant_old_holder(
     installed: &Installed,
     id: &str,
-    state: SessionState,
-    cwd: &str,
+    session: OldSession,
     restarts: tokio::sync::mpsc::UnboundedSender<()>,
 ) -> tokio::task::JoinHandle<()> {
     let pipe = installed.run().holder_socket(&SessionId(id.into()));
     let listener = trcd::ipc::Listener::bind(&pipe).unwrap();
-    tokio::spawn(serve_old_holder(listener, state, cwd.into(), restarts))
+    tokio::spawn(serve_old_holder(listener, session, restarts))
+}
+
+/// An old session in `state` whose shell reported `cwd`.
+fn old(state: SessionState, cwd: &str) -> OldSession {
+    OldSession {
+        state,
+        cwd: cwd.into(),
+        later: None,
+    }
 }
 
 /// Sends a restart and returns the reason the core refused it with, as unsupported.
@@ -664,29 +696,34 @@ async fn refused_restart(client: &mut AppClient, request_id: u32, session: &str)
 }
 
 /// A session whose holder came from TRC 0.8.0, before holder protocol 5, restarts its shell in the folder its output
-/// last named without checking it, so the core restarts it only once its processes ended, while no output can name
-/// another, and only in a folder on a drive letter (SEC-06, review rounds 5 and 6).
+/// last named without checking it, so the core restarts it only once its processes ended, only in a folder on a drive
+/// letter, and only when that folder did not change while the core checked it, as the shell's last output may name
+/// another after it ended (SEC-06, review rounds 5 to 7).
 #[tokio::test]
 async fn restarts_an_older_holder_only_once_it_ended_and_only_on_a_drive_letter() {
     let installed = Installed::new();
     let (restarted, mut restarts) = tokio::sync::mpsc::unbounded_channel();
     let home = profile_folder();
     let ended = SessionState::Exited;
+    let (change, later) = tokio::sync::oneshot::channel();
+    let changing = OldSession {
+        later: Some(later),
+        ..old(ended, &home)
+    };
     let _share = plant_old_holder(
         &installed,
         "00000000000000f4",
-        ended,
-        r"\\files\team",
+        old(ended, r"\\files\team"),
         restarted.clone(),
     );
     let _live = plant_old_holder(
         &installed,
         "00000000000000f5",
-        SessionState::Running,
-        &home,
+        old(SessionState::Running, &home),
         restarted.clone(),
     );
-    let _drive = plant_old_holder(&installed, "00000000000000f6", ended, &home, restarted);
+    let _drive = plant_old_holder(&installed, "00000000000000f6", old(ended, &home), restarted.clone());
+    let _changing = plant_old_holder(&installed, "00000000000000f7", changing, restarted);
     let _core = installed.start_core();
     let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
     let share = refused_restart(&mut client, 7, "00000000000000f4").await;
@@ -702,6 +739,29 @@ async fn restarts_an_older_holder_only_once_it_ended_and_only_on_a_drive_letter(
         .take(|m| matches!(m, ServerMessage::Done { request_id: 9 }))
         .await;
     tokio::time::timeout(WAIT, restarts.recv()).await.unwrap().unwrap();
+    client.send(&ClientMessage::Restart {
+        request_id: 10,
+        session: SessionId("00000000000000f7".into()),
+    });
+    change.send(r"\\files\team".into()).unwrap();
+    let refused = client
+        .take(|m| {
+            matches!(
+                m,
+                ServerMessage::Error {
+                    request_id: Some(10),
+                    ..
+                }
+            )
+        })
+        .await;
+    let ServerMessage::Error { message, .. } = refused else {
+        unreachable!()
+    };
+    assert!(
+        message.contains(r"\\files\team") && message.contains("could not be checked"),
+        "{message}"
+    );
     assert!(
         restarts.try_recv().is_err(),
         "only the ended session on a drive letter restarted"

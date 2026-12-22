@@ -1,8 +1,5 @@
 //! App requests: the handshake, the catalog, the session lifecycle and attachment (US-1.7, US-1.9, US-1.10).
 
-use std::time::Duration;
-
-use tokio::sync::oneshot;
 use trc_protocol::frame::{Frame, FrameKind};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, DaemonDetails, ErrorCode, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
@@ -10,21 +7,17 @@ use trc_protocol::{
 };
 
 use super::size::size_problem;
-use super::{ClientId, Core, CoreEvent};
+use super::{ClientId, Core, CoreEvent, restart_guard};
 use crate::core::profiles::detect_profiles;
 use crate::core::registry::SessionRecord;
 use crate::core::restore::restart_marker;
 use crate::holder::protocol::{CHECKING_HOLDER_PROTOCOL, HolderCommand, HolderRestore, HolderSpec};
-use crate::reported_folder::{Reach, restart_refusal_for, unchecked_restart_refusal};
+use crate::reported_folder::unchecked_restart_refusal;
 use crate::session_id::new_session_id;
 use crate::time::now_millis;
 
 /// The holder protocol that saves sessions to disk.
 const SAVING_HOLDER_PROTOCOL: u32 = 3;
-/// How long the core waits for the check of an older holder's folder before it refuses the restart as unchecked.
-const RESTART_CHECK_TIMEOUT: Duration = Duration::from_secs(5);
-/// Why the core refuses to restart a running session whose holder predates holder protocol 5 (SEC-06).
-const LIVE_RESTART_REFUSAL: &str = "This session started before TRC 0.8.1, which restarts a running session in whatever folder its output last named without checking it; stop the session first, or duplicate it.";
 
 /// The scrollback a session gets when the app does not choose one (NFR-10).
 const DEFAULT_SCROLLBACK_LINES: u32 = 10_000;
@@ -296,10 +289,8 @@ impl Core {
     }
 
     /// Restarts a session. A holder from before holder protocol 5, TRC 0.8.0's, starts the shell again in the folder
-    /// its shell last reported without checking it, which terminal output can forge (SEC-06). So on Windows the core
-    /// restarts such a session only once its processes ended, as output could still name another folder while the
-    /// holder stops them, and only after it checked that folder, on a thread of its own as a slow drive may hold the
-    /// check up; the answer then comes later.
+    /// its shell last reported without checking it, which terminal output can forge (SEC-06), so on Windows the core
+    /// restarts such a session only as `restart_guard` allows, and answers later.
     fn restart_request(&mut self, client: ClientId, request_id: u32, session: SessionId) -> Option<ServerMessage> {
         let unchecking = cfg!(windows)
             && self
@@ -310,27 +301,24 @@ impl Core {
             return Some(self.restart(request_id, &session));
         };
         if is_live(record.info.state) {
-            return Some(refused_restart(request_id, &session, LIVE_RESTART_REFUSAL));
+            return Some(refused_restart(request_id, &session, restart_guard::LIVE_REFUSAL));
         }
-        let Some(folder) = record.info.cwd.clone() else {
-            return Some(self.restart(request_id, &session));
-        };
-        let (checked, check) = oneshot::channel();
-        let shown = folder.clone();
-        // The runtime never waits for this thread, so a check a dead drive holds up for good holds up nothing else.
-        std::thread::spawn(move || {
-            let _ = checked.send(unchecked_restart_refusal(&folder));
-        });
+        let folder = record.info.cwd.clone();
         let events = self.events_tx.clone();
         tokio::spawn(async move {
-            let refusal = match tokio::time::timeout(RESTART_CHECK_TIMEOUT, check).await {
-                Ok(Ok(refusal)) => refusal,
-                Ok(Err(_)) | Err(_) => restart_refusal_for(&shown, Reach::Unchecked),
-            };
+            let check = unchecked_restart_refusal;
+            let refusal = restart_guard::settled_check(
+                folder.clone(),
+                check,
+                restart_guard::CHECK_TIMEOUT,
+                restart_guard::SETTLE,
+            )
+            .await;
             let checked = CoreEvent::RestartChecked {
                 client,
                 request_id,
                 session,
+                folder,
                 refusal,
             };
             let _ = events.send(checked).await;
@@ -338,23 +326,24 @@ impl Core {
         None
     }
 
-    /// Answers a restart whose folder the core checked: refused as one this session's holder cannot make safely, or
-    /// made as any other.
+    /// Answers a restart of an older holder's session once its folder was checked: refused as that holder cannot make
+    /// it safely now, or made as any other.
     pub(super) fn restart_checked(
         &mut self,
         client: ClientId,
         request_id: u32,
         session: &SessionId,
+        folder: Option<&str>,
         refusal: Option<String>,
     ) {
-        let live = self
+        let now = self
             .registry
             .get(session)
-            .is_some_and(|record| is_live(record.info.state));
-        let reply = match refusal {
-            Some(reason) => refused_restart(request_id, session, &reason),
-            None if live => refused_restart(request_id, session, LIVE_RESTART_REFUSAL),
-            None => self.restart(request_id, session),
+            .map(|record| (is_live(record.info.state), record.info.cwd.clone()));
+        let now = now.as_ref().map(|(live, cwd)| (*live, cwd.as_deref()));
+        let reply = match restart_guard::verdict(now, folder, refusal) {
+            Ok(()) => self.restart(request_id, session),
+            Err(reason) => refused_restart(request_id, session, &reason),
         };
         self.reply(client, &reply);
     }
@@ -368,7 +357,9 @@ impl Core {
             return unknown(request_id);
         };
         if !self.holders.contains_key(session) {
-            let (spec, name) = (record.spec.clone(), record.info.custom_name.clone());
+            let (mut spec, name) = (record.spec.clone(), record.info.custom_name.clone());
+            // Its folder may be one a session reported, or one a 0.8.0 holder never checked: the new holder checks it.
+            spec.cwd_reported |= spec.cwd.is_some();
             self.ended_holders.forget(session);
             self.launch(session.clone(), spec, name, Some(restarted()));
             return ServerMessage::Done { request_id };
@@ -478,7 +469,6 @@ fn restarted() -> HolderRestore {
     }
 }
 
-/// An error reply.
 /// A restart refused because the session's holder would not check its folder (SEC-06).
 fn refused_restart(request_id: u32, session: &SessionId, reason: &str) -> ServerMessage {
     tracing::info!(session = %session.0, "restart refused: an older holder would not check its folder");
@@ -493,6 +483,7 @@ fn is_live(state: SessionState) -> bool {
     )
 }
 
+/// An error reply.
 pub(super) fn error(request_id: Option<u32>, code: ErrorCode, message: &str) -> ServerMessage {
     ServerMessage::Error {
         request_id,

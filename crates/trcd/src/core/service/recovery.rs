@@ -145,6 +145,9 @@ impl Core {
         let now = now_millis();
         let plan = recovery(&meta, self.context.boot_id.as_deref());
         let SessionMeta { mut info, mut spec, .. } = meta;
+        // Its folder may be one a session reported, or one a 0.8.0 holder never checked: a new holder checks it before
+        // a shell starts there, now or at a later restart (SEC-06).
+        spec.cwd_reported |= spec.cwd.is_some();
         spec.data_dir = Some(self.context.store.session_dir(&info.id).to_string_lossy().into_owned());
         let restore = match plan {
             Recovery::Restore { after_host_restart } => restoring(&mut info, &mut spec, after_host_restart, now),
