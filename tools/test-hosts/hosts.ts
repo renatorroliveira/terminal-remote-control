@@ -33,6 +33,9 @@ export const SMOKE_ALIASES: readonly string[] = [
     'trc-behind',
 ];
 
+/** `NT AUTHORITY\SYSTEM`: Windows itself. */
+const SYSTEM_SID = 'S-1-5-18';
+
 /** How many users the scale host has, `u01` to `u25`. */
 const SCALE_USERS = 25;
 const SCALE_PORT = 2227;
@@ -79,7 +82,8 @@ export function renderSshConfig(template: string, run: string): string {
 
 /**
  * Makes `folder` readable only by the user: mode 0700 on macOS and Linux; on Windows an ACL that grants only the
- * user's SID, inherited by everything inside, as Windows OpenSSH refuses a private key others can read.
+ * user's SID and the system's, inherited by everything inside, as Windows OpenSSH refuses a private key others can
+ * read but allows the system, and Windows 11 build 26300 refuses to rename a folder in one that leaves it out (D-68).
  */
 export function makePrivate(folder: string, platform: NodeJS.Platform = process.platform): void {
     if (platform !== 'win32') {
@@ -87,7 +91,8 @@ export function makePrivate(folder: string, platform: NodeJS.Platform = process.
         return;
     }
     const icacls = `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\icacls.exe`;
-    execFileSync(icacls, [folder, '/inheritance:r', '/grant:r', `*${currentUserSid()}:(OI)(CI)F`, '/Q'], {
+    const grants = [`*${currentUserSid()}:(OI)(CI)F`, `*${SYSTEM_SID}:(OI)(CI)F`];
+    execFileSync(icacls, [folder, '/inheritance:r', '/grant:r', ...grants, '/Q'], {
         stdio: 'ignore',
         windowsHide: true,
     });
