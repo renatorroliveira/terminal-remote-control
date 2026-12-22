@@ -49,7 +49,7 @@ const MOST_FRAMES = 0.8;
 /** Frames in 500 ms no drawing window falls below, whatever the display reports. */
 const MIN_FRAMES = 10;
 
-test('opens unseen and click-through in the background, and still draws every frame (D-27)', async () => {
+test('opens unseen and click-through in the background, and still draws, every frame but on Linux (D-27)', async () => {
     const app = await launchApp([], { TRC_TEST_BACKGROUND: '1' });
     const window = await app.firstWindow();
     await window.waitForLoadState();

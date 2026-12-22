@@ -346,26 +346,32 @@ test.describe('a live terminal on a Linux host: input methods (A11Y-09.4, A11Y-0
     });
 });
 
+/** The shells the test picks: one from the + menu, then a default whose prompt and version it reads; Macs have no fish. */
+const SHELLS = E2E_HOST.startsWith('trc-mac-')
+    ? { picked: 'bash', standard: 'bash', prompt: /\$ *$/m, version: '$BASH_VERSION' }
+    : { picked: 'zsh', standard: 'fish', prompt: /> *$/m, version: '$FISH_VERSION' };
+
 test.describe('a live terminal on a Linux host: choosing a shell (US-7.3)', () => {
     const install = liveHost();
 
     test('starts a session in the shell the + menu offers, and later ones in the default the user sets', async () => {
         const { app, window } = await launchWithTestHosts(install.root);
         await openTerminal(window, E2E_HOST);
-        await newSessionOn(window, E2E_HOST, 'zsh');
-        await expect(window.getByRole('treeitem', { name: /zsh.*, Running$/ })).toHaveCount(1, { timeout: 30_000 });
+        await newSessionOn(window, E2E_HOST, SHELLS.picked);
+        const picked = window.getByRole('treeitem', { name: new RegExp(`${SHELLS.picked}.*, Running$`) });
+        await expect(picked).toHaveCount(1, { timeout: 30_000 });
         await window.getByRole('button', { name: 'Settings', exact: true }).click();
         await window.getByLabel('Search settings').first().fill('default shell');
         const setting = window.getByRole('group', { name: 'Default shell' });
         await setting.getByRole('button', { name: new RegExp(E2E_HOST) }).click();
-        await window.getByRole('option', { name: 'fish', exact: true }).click();
+        await window.getByRole('option', { name: SHELLS.standard, exact: true }).click();
         await newSessionOn(window, E2E_HOST);
         await expect(window.getByRole('treeitem', { name: /, Running$/ })).toHaveCount(3, { timeout: 30_000 });
         const terminal = window.getByRole('textbox', { name: new RegExp(`, ${E2E_HOST}$`) });
         await terminal.focus();
-        await expect.poll(() => screenText(terminal), { timeout: 30_000 }).toMatch(/> *$/m);
-        await window.keyboard.type('echo fish-$FISH_VERSION\n');
-        await expect.poll(() => screenText(terminal), { timeout: 15_000 }).toMatch(/^fish-\d/m);
+        await expect.poll(() => screenText(terminal), { timeout: 30_000 }).toMatch(SHELLS.prompt);
+        await window.keyboard.type(`echo version-${SHELLS.version}\n`);
+        await expect.poll(() => screenText(terminal), { timeout: 15_000 }).toMatch(/^version-\d/m);
         await app.close();
     });
 });

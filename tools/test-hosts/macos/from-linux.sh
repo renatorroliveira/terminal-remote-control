@@ -39,29 +39,7 @@ Host trc-mac-gui
     UserKnownHostsFile $run/known_hosts
     ConnectTimeout 5
 CONFIG
-on_mac() {
-    ssh -F "$run/ssh_config" -o BatchMode=yes trc-mac-gui "$@"
-}
-on_mac sw_vers
-
-# How fast this VM reaches its Mac, which every wait in the specs includes: three logins, then 20 MiB each way.
-seconds() {
-    started=$(date +%s%N)
-    "$@"
-    echo "$(((($(date +%s%N) - started)) / 1000000)) ms: $*" | cut -c1-120
-}
-seconds on_mac true
-seconds on_mac true
-seconds on_mac true
-head -c 20971520 /dev/zero >/tmp/zeros
-seconds on_mac 'cat >/dev/null' </tmp/zeros
-seconds on_mac 'head -c 20971520 /dev/zero' >/tmp/received
-tail -n 1 /tmp/received | tr -d '\0'
-# What the installer did on a Mac up to 0.8.1, as a Mac's head refuses to read nothing.
-on_mac 'head -c 0 </dev/null; echo "head -c 0: status $?"; head -c 1 </dev/null; echo "head -c 1: status $?"' 2>&1
-seconds on_mac 'dd bs=1 count=4000000 of=/dev/null 2>/dev/null' </tmp/zeros
-cat "$work/apps/desktop/resources/daemon/manifest.json"
-uptime
+ssh -F "$run/ssh_config" -o BatchMode=yes trc-mac-gui sw_vers
 
 cd "$work"
 pnpm install --frozen-lockfile

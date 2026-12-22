@@ -35,6 +35,8 @@ jobs:
                   chmod 700 ~/.ssh
                   chmod 600 ~/.ssh/authorized_keys
                   sudo hostname trc-mac
+                  # A Mac account's shell is zsh; the runner's is Apple's bash 3.2, which has no bracketed paste.
+                  sudo dscl . -create "/Users/$USER" UserShell /bin/zsh
                   sudo dseditgroup -o edit -a "$USER" -t user com.apple.access_ssh || true
                   sudo launchctl enable system/com.openssh.sshd
                   sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
