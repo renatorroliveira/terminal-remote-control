@@ -17,6 +17,7 @@ import { isInstallRoot } from '../../shared/hosts';
 import type { Shell } from '../app/shell';
 import { BUTTON, PRIMARY_BUTTON } from '../ui/buttons';
 import styles from '../ui/dialog.module.css';
+import { keepReadOnly } from '../ui/read-only-text';
 import { forgetMessages, hostKeyDialogMessages, installRootMessages } from './host-messages';
 import { sidebarMessages } from './messages';
 import type { WorkspaceController } from './workspace-controller';
@@ -74,9 +75,9 @@ function HostKeyDialog({ workspace }: Pick<HostDialogsProps, 'workspace'>) {
                                 type: key.type,
                             })}
                         </p>
-                        <TextField isReadOnly value={key.fingerprint} className={styles['field'] ?? ''}>
+                        <TextField value={key.fingerprint} className={styles['field'] ?? ''}>
                             <Label>{intl.formatMessage(hostKeyDialogMessages.fingerprint)}</Label>
-                            <Input autoFocus className={styles['input'] ?? ''} />
+                            <Input ref={keepReadOnly} autoFocus className={styles['input'] ?? ''} />
                         </TextField>
                         <div className={styles['actions']}>
                             <Button className={BUTTON} onPress={reject}>

@@ -1,3 +1,4 @@
+import { keepReadOnly } from '../ui/read-only-text';
 import type { BufferText } from './buffer-text';
 import styles from './terminal-view.module.css';
 
@@ -12,6 +13,8 @@ export interface ReviewFieldOptions {
     readonly onClose: () => void;
     /** Output arrived while review mode was open: once, until the user goes to the end (A11Y-03.5). */
     readonly onNewOutput: () => void;
+    /** The user selected this text (P-130); not called for what find or a command selects. */
+    readonly onSelected?: (text: string) => void;
 }
 
 /** A place in review mode's text: a logical line, counted from the buffer's first, and a column in it. */
@@ -108,17 +111,29 @@ export class ReviewField {
     #listen(): void {
         const onKey = (event: KeyboardEvent): void => this.#key(event);
         const onMove = (): void => this.#caretMoved();
+        const onSelect = (): void => this.#selected();
         const events = ['select', 'selectionchange', 'keyup', 'mouseup'] as const;
         this.element.addEventListener('keydown', onKey);
+        this.element.addEventListener('keyup', onSelect);
+        window.addEventListener('mouseup', onSelect);
         for (const type of events) {
             this.element.addEventListener(type, onMove);
         }
         this.#cleanups.push(() => {
             this.element.removeEventListener('keydown', onKey);
+            this.element.removeEventListener('keyup', onSelect);
+            window.removeEventListener('mouseup', onSelect);
             for (const type of events) {
                 this.element.removeEventListener(type, onMove);
             }
         });
+    }
+
+    #selected(): void {
+        const { selectionStart, selectionEnd, value } = this.element;
+        if (document.activeElement === this.element && selectionStart < selectionEnd) {
+            this.#options.onSelected?.(value.slice(selectionStart, selectionEnd));
+        }
     }
 
     #key(event: KeyboardEvent): void {
@@ -201,7 +216,7 @@ function pageStart(line: number, total: number): number {
 
 function createField(): HTMLTextAreaElement {
     const field = document.createElement('textarea');
-    field.readOnly = true;
+    keepReadOnly(field);
     field.dataset['review'] = '';
     field.spellcheck = false;
     field.className = styles['review'] ?? '';

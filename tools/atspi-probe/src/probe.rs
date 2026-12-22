@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::accessible::{Accessible, Bus, Call, EDITABLE, Extents, FOCUSED};
+use crate::accessible::{Accessible, Bus, Call, EDITABLE, Extents, FOCUSED, READ_ONLY};
 
 /// How many characters of an element's text a report carries.
 const TEXT_LIMIT: i32 = 2_000;
@@ -135,6 +135,7 @@ fn describe(bus: &Bus, element: &Accessible) -> Value {
         "role": bus.role(element).ok(),
         "name": bus.name(element).ok(),
         "editable": bus.has_state(element, EDITABLE).unwrap_or(false),
+        "readOnly": bus.has_state(element, READ_ONLY).unwrap_or(false),
         "bounds": bus.extents(element).ok().map(rectangle),
         "text": bus.offers(element, "Text").then(|| describe_text(bus, element)),
     })

@@ -64,6 +64,7 @@ without restoring them.
 | P-136 | **To confirm with the owner.** On Linux the app draws its own title strip: a Menu button that holds every menu, the app's name, and the desktop's window buttons laid over its end. There is no menu bar. Chromium counts text bounds from the page's corner where AT-SPI2 clients expect the window's, so below a menu bar or a client-side title bar the magnifier and Orca's pointer reading are off by its height (S10). F10 opens the menu outside the terminal; a lone Alt does nothing. |
 | P-137 | **To confirm with the owner.** On Linux, while the terminal has focus, the cursor's row is the text surface's own text and the other rows stay blocks. GNOME Magnifier follows the caret only in the focused element. With every row inline Orca itself reads all output after Return, beside the announcer and whatever the user muted (S10).                                                                                                                                                 |
 | P-138 | The connection host, not the main process, runs the programs that report the Linux desktop's settings. A child of the main process inherits Chromium's open files and sockets, the debugging port of a test build among them (SEC-01.3).                                                                                                                                                                                                                                                       |
+| P-139 | Read-only text fields, review mode first, are editable to Chromium and read-only to assistive technology, and refuse every edit. Electron 45's Chromium 156 ignores the arrow keys in a field with `readonly`, on every platform: without a mouse or a screen reader's own commands, review mode could not be read in any release up to 0.8.1. Chromium 158 fixes it (`ReadOnlyTextControlSelection`); drop this once Electron has it.                                                         |
 
 ## 3. Design
 
@@ -208,7 +209,7 @@ release.
 | ST-96  | In progress                                                        |        |
 | ST-97  | Done                                                               |        |
 | ST-98  | Done; its checks are `pnpm test:ax:linux` and `pnpm test:ax:gnome` |        |
-| ST-99  | Not started                                                        |        |
+| ST-99  | Done                                                               |        |
 | ST-100 | Done; checked by `pnpm test:ax:gnome`                              |        |
 | ST-101 | Done                                                               |        |
 | ST-102 | Done; the AppImage part is checked with the real package in ST-106 |        |

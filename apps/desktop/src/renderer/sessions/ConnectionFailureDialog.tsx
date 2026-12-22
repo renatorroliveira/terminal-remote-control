@@ -2,6 +2,7 @@ import { Button, Dialog, Heading, Label, Modal, ModalOverlay, TextArea, TextFiel
 import { useIntl } from 'react-intl';
 import { useStore } from 'zustand';
 import { PRIMARY_BUTTON } from '../ui/buttons';
+import { keepReadOnly } from '../ui/read-only-text';
 import styles from './ConnectionFailureDialog.module.css';
 import { failureMessage } from './failure-messages';
 import { failureDialogMessages } from './messages';
@@ -54,9 +55,9 @@ function FailureContent({ host, onClose }: { readonly host: HostEntry; readonly 
                 {remedy}
             </p>
             {failure.details !== '' && (
-                <TextField isReadOnly value={failure.details} className={styles['details'] ?? ''}>
+                <TextField value={failure.details} className={styles['details'] ?? ''}>
                     <Label>{intl.formatMessage(failureDialogMessages.details)}</Label>
-                    <TextArea className={styles['detailsText'] ?? ''} rows={4} />
+                    <TextArea ref={keepReadOnly} className={styles['detailsText'] ?? ''} rows={4} />
                 </TextField>
             )}
             <div className={styles['actions']}>

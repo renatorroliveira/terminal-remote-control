@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl';
 import { useStore } from 'zustand';
 import { BUTTON, PRIMARY_BUTTON } from '../ui/buttons';
 import styles from '../ui/dialog.module.css';
+import { keepReadOnly } from '../ui/read-only-text';
 import { pasteMessages } from './paste-messages';
 import type { Shell } from './shell';
 
@@ -33,9 +34,14 @@ export function PasteDialog({ shell }: PasteDialogProps) {
                         <p id="trc-paste-text" className={styles['text']}>
                             {intl.formatMessage(pasteMessages.body)}
                         </p>
-                        <TextField isReadOnly value={paste.text} className={styles['field'] ?? ''}>
+                        <TextField value={paste.text} className={styles['field'] ?? ''}>
                             <Label>{intl.formatMessage(pasteMessages.preview)}</Label>
-                            <TextArea autoFocus rows={PREVIEW_ROWS} className={styles['input'] ?? ''} />
+                            <TextArea
+                                ref={keepReadOnly}
+                                autoFocus
+                                rows={PREVIEW_ROWS}
+                                className={styles['input'] ?? ''}
+                            />
                         </TextField>
                         <div className={styles['actions']}>
                             <Button className={BUTTON} onPress={() => shell.cancelPaste()}>

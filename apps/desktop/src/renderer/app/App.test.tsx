@@ -402,7 +402,7 @@ describe('App: host key dialog (US-1.2.1)', () => {
         const dialog = screen.getByRole('alertdialog', { name: 'Trust the host key of devbox-1?' });
         const fingerprint = dialog.getByRole('textbox', { name: 'SHA-256 fingerprint' });
         await expect.element(fingerprint).toHaveValue('SHA256:abc');
-        await expect.element(fingerprint).toHaveAttribute('readonly');
+        await expect.element(fingerprint).toHaveAttribute('aria-readonly', 'true');
         await expect.element(fingerprint).toHaveFocus();
         await noViolations();
         await dialog.getByRole('button', { name: 'Trust' }).click();

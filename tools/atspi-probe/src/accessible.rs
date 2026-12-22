@@ -17,6 +17,8 @@ use zbus::{Connection, DynamicType, MatchRule, MessageStream, OwnedObjectPath, P
 pub const WINDOW_COORDINATES: u32 = 1;
 /// `ATSPI_STATE_FOCUSED`.
 pub const FOCUSED: u32 = 12;
+/// `ATSPI_STATE_READ_ONLY`.
+pub const READ_ONLY: u32 = 43;
 /// `ATSPI_STATE_EDITABLE`.
 pub const EDITABLE: u32 = 7;
 /// `ATSPI_TEXT_GRANULARITY_LINE`.

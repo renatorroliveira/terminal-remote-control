@@ -48,7 +48,7 @@ describe('ReviewField: the whole buffer as a read-only text field (A11Y-03)', ()
         const { field } = setUp(20, 12);
         field.open('Review build, devbox-1');
         expect(field.element.tagName).toBe('TEXTAREA');
-        expect(field.element.readOnly).toBe(true);
+        expect(field.element.getAttribute('aria-readonly')).toBe('true');
         expect(field.element.getAttribute('aria-label')).toBe('Review build, devbox-1');
         expect(document.activeElement).toBe(field.element);
         expect(caretLine(field)).toBe('line 12');

@@ -16,6 +16,7 @@ import type { LinkCheck } from '../../shared/links';
 import type { TerminalLink } from '../terminal/hyperlinks';
 import { BUTTON, PRIMARY_BUTTON } from '../ui/buttons';
 import styles from '../ui/dialog.module.css';
+import { keepReadOnly } from '../ui/read-only-text';
 import { confirmLinkMessages, linkListMessages } from './link-messages';
 import type { Shell } from './shell';
 
@@ -66,9 +67,9 @@ function ConfirmLink({ shell, text, check, onClose }: ConfirmLinkProps) {
             <p id="trc-link-text" className={styles['text']}>
                 {explanation}
             </p>
-            <TextField isReadOnly value={check.target} className={styles['field'] ?? ''}>
+            <TextField value={check.target} className={styles['field'] ?? ''}>
                 <Label>{intl.formatMessage(confirmLinkMessages.address)}</Label>
-                <Input autoFocus className={styles['input'] ?? ''} />
+                <Input ref={keepReadOnly} autoFocus className={styles['input'] ?? ''} />
             </TextField>
             {check.origin !== undefined && (
                 <p className={styles['hint']}>

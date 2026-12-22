@@ -255,6 +255,25 @@ test.describe('a live terminal on a Linux host: paste (US-1.12.2)', () => {
     });
 });
 
+/** Moves and selects with the arrow keys, which read-only fields ignore in Electron 45's Chromium, and types in vain. */
+async function readWithArrowKeys(window: Page, review: Locator): Promise<void> {
+    const value = await review.inputValue();
+    const firstLine = value.indexOf('\n') + 1;
+    const range = (): Promise<readonly number[]> =>
+        review.evaluate((field: HTMLTextAreaElement) => [field.selectionStart, field.selectionEnd]);
+    await review.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(0, 0));
+    await window.keyboard.press('ArrowDown');
+    await window.keyboard.press('Shift+ArrowRight');
+    expect(await range()).toEqual([firstLine, firstLine + 1]);
+    await window.keyboard.type('x');
+    await window.keyboard.press('Backspace');
+    const devTools = await window.context().newCDPSession(window);
+    await devTools.send('Input.imeSetComposition', { text: 'かな', selectionStart: 2, selectionEnd: 2 });
+    await devTools.send('Input.insertText', { text: 'かな' });
+    await expect(review).toHaveValue(value);
+    expect(await range()).toEqual([firstLine, firstLine + 1]);
+}
+
 test.describe('a live terminal on a Linux host: review mode and find (A11Y-03, US-1.13)', () => {
     const install = liveHost();
 
@@ -272,6 +291,7 @@ test.describe('a live terminal on a Linux host: review mode and find (A11Y-03, U
         const review = window.getByRole('textbox', { name: /^Review / });
         await expect(review).toBeFocused();
         await expect(review).toHaveValue(new RegExp(printed.join('\n')));
+        await readWithArrowKeys(window, review);
         await window.keyboard.press('Escape');
         await expect(terminal).toBeFocused();
         await window.keyboard.press(shortcutKeys('terminal.find'));

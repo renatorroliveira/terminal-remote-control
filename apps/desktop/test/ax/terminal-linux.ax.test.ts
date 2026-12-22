@@ -29,6 +29,7 @@ interface FocusedReport {
     readonly role?: string;
     readonly name?: string;
     readonly editable?: boolean;
+    readonly readOnly?: boolean;
     readonly bounds?: Rect;
     readonly text?: {
         readonly value: string;
@@ -164,7 +165,7 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
     it('is the focused, named entry holding the terminal text as lines (A11Y-01, A11Y-06.1)', async () => {
         const report = await focused();
         expect(report.role, JSON.stringify(report)).toBe('entry');
-        expect(report.editable).toBe(true);
+        expect([report.editable, report.readOnly]).toEqual([true, false]);
         expect(report.name?.endsWith(', trc-ubuntu'), report.name).toBe(true);
         expect(report.text?.value.split('\n').slice(0, 2)).toEqual(['hi', expect.stringMatching(/[$#] $/)]);
         expect(report.text?.caretLine.trimEnd()).toMatch(/[$#]$/);
@@ -260,6 +261,7 @@ async function checkReviewMode(launched: TestHostApp, focused: () => Promise<Foc
     await expect.poll(() => review.evaluate((field) => field === document.activeElement)).toBe(true);
     const report = await focused();
     expect(report.name, JSON.stringify(report)).toMatch(/^Review /);
+    expect(report.readOnly).toBe(true);
     expect(report.text?.value.split('\n')[0]).toBe('hi');
     const caret = await caretAfter(launched, () => window.keyboard.press('Control+Home'));
     expect([caret.focused, caret.caret], JSON.stringify(caret)).toEqual([true, 0]);

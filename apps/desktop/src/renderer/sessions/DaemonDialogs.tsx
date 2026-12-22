@@ -5,6 +5,7 @@ import { isOlderVersion } from '../../shared/versions';
 import type { Shell } from '../app/shell';
 import { BUTTON, PRIMARY_BUTTON } from '../ui/buttons';
 import styles from '../ui/dialog.module.css';
+import { keepReadOnly } from '../ui/read-only-text';
 import { useNow } from '../ui/use-now';
 import own from './DaemonDialogs.module.css';
 import { detailsMessages, removeMessages } from './daemon-messages';
@@ -162,9 +163,9 @@ function DaemonFacts({ host, workspace }: { readonly host: HostEntry; readonly w
 /** A location the user can select and copy, as a read-only field (US-3.3.1). */
 function LocationField(props: { readonly label: string; readonly value: string; readonly autoFocus?: boolean }) {
     return (
-        <TextField isReadOnly value={props.value} className={styles['field'] ?? ''}>
+        <TextField value={props.value} className={styles['field'] ?? ''}>
             <Label>{props.label}</Label>
-            <Input autoFocus={props.autoFocus === true} className={styles['input'] ?? ''} />
+            <Input ref={keepReadOnly} autoFocus={props.autoFocus === true} className={styles['input'] ?? ''} />
         </TextField>
     );
 }
