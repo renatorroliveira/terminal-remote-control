@@ -1,0 +1,47 @@
+name: Linux packages
+description: >-
+    Builds the AppImage, the deb and the rpm of this runner's architecture and checks each as its users get it (P-118):
+    its contents; the installed deb with Ubuntu's restriction of user namespaces on, which its AppArmor profile answers
+    (P-124); the AppImage refusing to run under that restriction, and running without it; and the rpm installed, upgraded
+    and removed on Fedora and openSUSE.
+inputs:
+    arch:
+        description: This runner's architecture, x64 or arm64.
+        required: true
+    linux-daemons-only:
+        description: "'1' when the bundle lacks the macOS daemon, which only macOS builds."
+        default: ''
+runs:
+    using: composite
+    steps:
+        - shell: bash
+          run: |
+              sudo apt-get update
+              sudo apt-get install -y rpm cpio xvfb dbus dbus-x11 at-spi2-core libarchive-tools lsof
+        - shell: bash
+          run: pnpm dist --${{ inputs.arch }}
+        - shell: bash
+          env:
+              TRC_VERIFY_LINUX_DAEMONS_ONLY: ${{ inputs.linux-daemons-only }}
+          run: |
+              sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+              for package in apps/desktop/dist/TRC-*-linux-*.{deb,rpm,AppImage}; do
+                  pnpm verify:artifact "$package"
+              done
+              sudo apt-get install -y ./apps/desktop/dist/TRC-*-linux-*.deb
+              pnpm verify:artifact /usr/bin/trc-desktop
+              sudo apt-get remove -y trc-desktop
+              for left in '/opt/Terminal Remote Control' /usr/bin/trc-desktop /etc/apparmor.d/trc-desktop; do
+                  if [ -e "$left" ] || [ -L "$left" ]; then echo "::error::removing the deb left $left"; exit 1; fi
+              done
+              sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+              pnpm verify:artifact apps/desktop/dist/TRC-*-linux-*.AppImage
+        - shell: bash
+          env:
+              FEDORA: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
+              OPENSUSE: opensuse/leap@sha256:4aabe81160354b70500ec91944ae99f8cbc6686a1846b58691e10995baeda9f8
+          run: |
+              for image in "$FEDORA" "$OPENSUSE"; do
+                  docker run --rm -v "$PWD:/repo:ro" "$image" /repo/tools/verify-artifact/rpm-install.sh \
+                      "/repo/$(ls apps/desktop/dist/TRC-*-linux-*.rpm)"
+              done

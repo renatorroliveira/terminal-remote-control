@@ -11,15 +11,21 @@ const WINDOWS_PACKAGES: readonly ((arch: string) => string)[] = [
     (arch) => `win-${arch}-setup.exe`,
     (arch) => `win-${arch}.zip`,
 ];
+/** The Linux package names, each with its own format's word for the architecture (P-118). */
+const LINUX_PACKAGES: readonly ((arch: string) => string)[] = [
+    (arch) => `linux-${arch === 'x64' ? 'x86_64' : 'arm64'}.AppImage`,
+    (arch) => `linux-${arch === 'x64' ? 'amd64' : 'arm64'}.deb`,
+    (arch) => `linux-${arch === 'x64' ? 'x86_64' : 'aarch64'}.rpm`,
+];
 
 /**
- * The packages a release ships, in order: the macOS dmg and zip, then the Windows installer and zip, each for arm64
- * and x64 (P-19, P-87). Fails when `files` lacks one, so a release never goes out incomplete.
+ * The packages a release ships, in order: the macOS dmg and zip, the Windows installer and zip, then the Linux AppImage,
+ * deb and rpm, each for arm64 and x64 (P-19, P-87, P-118). Fails when `files` lacks one, so a release never goes out incomplete.
  */
 export function releaseAssets(files: readonly string[], version: string): readonly string[] {
     const named = (packages: readonly ((arch: string) => string)[]): readonly string[] =>
         ARCHITECTURES.flatMap((arch) => packages.map((name) => `TRC-${version}-${name(arch)}`));
-    const expected = [...named(MAC_PACKAGES), ...named(WINDOWS_PACKAGES)];
+    const expected = [...named(MAC_PACKAGES), ...named(WINDOWS_PACKAGES), ...named(LINUX_PACKAGES)];
     const missing = expected.filter((name) => !files.includes(name));
     if (missing.length > 0) {
         throw new Error(`missing release packages: ${missing.join(', ')}`);

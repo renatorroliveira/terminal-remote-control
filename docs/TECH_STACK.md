@@ -509,6 +509,16 @@ either way.
       Chromium's sandbox needs on Ubuntu 24.04 and later; an AppImage cannot,
       so the app refuses to start there. Signing and updates come in E8 (US-8.3,
       US-8.5).
+        - The AppImage uses electron-builder's static-runtime toolset (1.0.3), and
+          the deb and rpm its bundled fpm; both download checked against
+          electron-builder's own SHA-256. The rpm also needs `rpmbuild`.
+        - The rpm names libraries, not packages, as its dependencies, so one file
+          installs on Fedora and openSUSE.
+        - Neither package holds a set-user-ID file. electron-builder's install
+          script makes Chromium's helper set-user-ID root only where the kernel
+          has no user namespaces.
+        - The ebuild installs the released deb, and the release attaches it as a
+          small Portage repository with its Manifest (P-134).
 - **Daemon binaries.**
     - They ship under `Contents/Resources/daemon/<os>-<arch>/` via
       `extraResources`, with a SHA-256 manifest inside the signed bundle
@@ -1557,6 +1567,7 @@ Notes:
 | `macos-15` / `macos-26` (arm64)                                | E4   | Daemon universal2 build and tests                                                                                                                       |
 | `windows-2025`, `windows-11-arm`                               | E6   | App gate, build, `trcd.exe`, NSIS installer and zip per architecture, `verify:artifact` (D-65); the Windows daemon tests from 0.8.0; Authenticode in E8 |
 | `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`, `windows-2025` | E7   | The accessibility suites on This computer (`accessibility.yml`, P-144)                                                                                  |
+| `ubuntu-24.04`, `ubuntu-24.04-arm`                             | E7   | The AppImage, deb and rpm of each architecture, installed and run with Ubuntu's namespace restriction on, and the rpm on Fedora and openSUSE (P-118)    |
 
 Caches: the pnpm store, Electron and electron-builder downloads, Playwright's
 Chromium, and Cargo.
