@@ -3,12 +3,18 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type ElectronApplication, _electron as electron } from '@playwright/test';
 
+/**
+ * Whether test windows open unseen (D-27). In a private desktop nobody sees them anyway, so there they open as a user's
+ * do: Chromium draws a transparent window on X11 only once a second.
+ */
+const UNSEEN = process.env['TRC_PRIVATE_DESKTOP'] === undefined ? '1' : '0';
+
 /** The app's directory, which Electron loads. */
 export const APP_DIRECTORY = resolve(import.meta.dirname, '../../..');
 
-/** The environment every test launch gets: the test build opens unseen and never takes focus (D-27). */
+/** The environment every test launch gets: the test build never shows on the developer's desktop or takes focus (D-27). */
 export function testEnvironment(extra: Readonly<Record<string, string>> = {}): Record<string, string> {
-    return { ...(process.env as Record<string, string>), TRC_TEST_BACKGROUND: '1', ...extra };
+    return { ...(process.env as Record<string, string>), TRC_TEST_BACKGROUND: UNSEEN, ...extra };
 }
 
 /**

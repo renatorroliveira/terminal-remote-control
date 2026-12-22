@@ -74,7 +74,8 @@ the Rust crates (`crates/*`) and tooling (`tools/*`).
   unseen (`TRC_TEST_BACKGROUND=1`, D-27): transparent, click-through, in the
   bottom-right corner, never focused. `pnpm test:ax:mac` and `pnpm test:ax:win` must
   take focus, so warn the owner before running them; on Linux the e2e and accessibility suites run in a private X
-  desktop (`tools/private-desktop`), as Wayland lets no window open unseen; on Windows the foreground lock
+  desktop (`tools/private-desktop`), where they open opaque, as Wayland lets no window open unseen and X11 draws a
+  transparent one once a second; on Windows the foreground lock
   refuses it to a test launch, so `uia-probe foreground <pid>` hands it over.
 - App state lives in the TRC home, `~/.trc` (`config.json`, `hosts.json`, `sessions.json`), or
   `TRC_HOME` when set; hosts install the daemon under `~/.trc` unless the
