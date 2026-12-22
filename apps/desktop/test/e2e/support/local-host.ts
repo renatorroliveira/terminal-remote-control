@@ -10,27 +10,25 @@ import { rowTexts } from './test-host';
 
 const repository = resolve(import.meta.dirname, '../../../../..');
 const windows = process.platform === 'win32';
-/**
- * The daemon This computer installs: the universal macOS one, or on Windows the `trcd.exe` of this architecture
- * (US-6.2); the local tests skip without it.
- */
-export const LOCAL_DAEMON = windows
-    ? join(
-          repository,
-          'apps/desktop/resources/daemon',
-          `windows-${process.arch === 'arm64' ? 'arm64' : 'x64'}`,
-          'trcd.exe',
-      )
-    : join(repository, 'apps/desktop/resources/daemon/darwin-universal/trcd');
+const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+/** The bundled daemon of each desktop OS: the universal macOS one, elsewhere this architecture's (US-6.2, US-7.2). */
+const DAEMONS: Partial<Record<NodeJS.Platform, string>> = {
+    darwin: 'darwin-universal/trcd',
+    linux: `linux-${arch}/trcd`,
+    win32: `windows-${arch}/trcd.exe`,
+};
+/** The daemon This computer installs; the local tests skip without it. */
+export const LOCAL_DAEMON = join(
+    repository,
+    'apps/desktop/resources/daemon',
+    DAEMONS[process.platform] ?? 'no-daemon-for-this-os',
+);
 const uid = process.getuid?.() ?? 0;
-/** The folders scratch TRC homes are made in: `/tmp` on macOS, whose path stays short for sockets, else the OS's. */
+/** The folders scratch TRC homes are made in: `/tmp` on macOS and Linux, short enough for sockets, else the OS's. */
 const SCRATCH_PARENT = windows ? realpathSync.native(tmpdir()) : '/tmp';
 
-/** Why the local tests cannot run here, or `undefined`: This computer exists on macOS and Windows (US-4.1, US-6.2). */
+/** Why the local tests cannot run here, or `undefined` (US-4.1, US-6.2, US-7.2). */
 export function localMissing(): string | undefined {
-    if (process.platform !== 'darwin' && !windows) {
-        return 'needs macOS or Windows';
-    }
     return existsSync(LOCAL_DAEMON) ? undefined : 'needs pnpm build:daemon';
 }
 
@@ -65,8 +63,8 @@ const open = new Set<ElectronApplication>();
 /**
  * Removes the scratch daemon, deletes the scratch folders and refuses any TRC home that {@link scratchLocal} did not
  * make, so it never touches a real one (P-58). It first closes every app a local test left open, which would
- * otherwise connect again and start the daemon anew. On macOS it boots out its temporary LaunchAgent and ends its
- * processes; on Windows the bundled `trcd.exe bootstrap` removes it as Remove daemon does, its Run value included
+ * otherwise connect again and start the daemon anew. On macOS it boots out its temporary LaunchAgent; there and on Linux, where a scratch home gets no
+ * service, it ends its processes; on Windows the bundled `trcd.exe bootstrap` removes it as Remove daemon does, its Run value included
  * (US-6.2).
  */
 export async function removeLocalDaemon(trcHome: string): Promise<void> {
@@ -96,8 +94,10 @@ export async function removeLocalDaemon(trcHome: string): Promise<void> {
             throw new Error(`removing the scratch daemon failed: ${removed.stdout}${removed.stderr}`);
         }
     } else {
-        const label = `dev.trc.trcd-${createHash('sha256').update(root).digest('hex').slice(0, 8)}`;
-        spawnSync('launchctl', ['bootout', `gui/${uid}/${label}`]);
+        if (process.platform === 'darwin') {
+            const label = `dev.trc.trcd-${createHash('sha256').update(root).digest('hex').slice(0, 8)}`;
+            spawnSync('launchctl', ['bootout', `gui/${uid}/${label}`]);
+        }
         spawnSync('pkill', ['-KILL', '-f', `${root}/versions/`]);
     }
     rmSync(dirname(root), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
@@ -140,7 +140,7 @@ export function alive(pid: number): boolean {
     }
 }
 
-/** A command line for This computer's default shell: sh's on macOS, PowerShell's on Windows. */
+/** A command line for This computer's default shell: sh's on macOS and Linux, PowerShell's on Windows. */
 export function localCommand(commands: { readonly sh: string; readonly powershell: string }): string {
     return windows ? commands.powershell : commands.sh;
 }

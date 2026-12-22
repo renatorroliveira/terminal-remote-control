@@ -2,7 +2,8 @@
  * Runs a command in a desktop of its own on Linux: its own X display (Xvfb), session bus, runtime folder and settings,
  * all gone when the command ends. Wayland lets no app open unseen, so GUI tests run here instead of on the
  * developer's desktop (D-27), whose settings and accessibility bus they then cannot reach either: a session bus alone
- * is not enough, as dconf follows `XDG_CONFIG_HOME` and the accessibility bus's socket `XDG_RUNTIME_DIR`.
+ * is not enough, as dconf follows `XDG_CONFIG_HOME` and the accessibility bus's socket `XDG_RUNTIME_DIR`. On other
+ * systems, where test windows open unseen, it runs the command as it is, so one script serves every OS.
  * Run as `node tools/private-desktop/private-desktop.ts <command> [arguments…]`.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
@@ -94,6 +95,14 @@ async function displayOf(server: ChildProcess): Promise<string> {
     return `:${chunk.toString().trim()}`;
 }
 
+/** Runs `command` on the desktop it was started from and returns its exit status. */
+async function runHere(command: readonly string[]): Promise<number> {
+    const [program = '', ...args] = command;
+    const child = spawn(program, args, { stdio: 'inherit', windowsHide: true });
+    const [status] = (await once(child, 'exit')) as [number | null];
+    return status ?? 1;
+}
+
 /** Ends what the private desktop started, services its bus activated included, which outlive the bus. */
 function endProcessesOf(marker: string): void {
     for (const pid of readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
@@ -132,10 +141,12 @@ function onPath(program: string): boolean {
 
 if (import.meta.main) {
     const command = process.argv.slice(2);
-    const missing = missingPrograms();
-    if (process.platform !== 'linux' || command.length === 0) {
-        process.stderr.write('usage, on Linux: private-desktop.ts <command> [arguments…]\n');
+    const missing = process.platform === 'linux' ? missingPrograms() : [];
+    if (command.length === 0) {
+        process.stderr.write('usage: private-desktop.ts <command> [arguments…]\n');
         process.exitCode = 64;
+    } else if (process.platform !== 'linux') {
+        process.exitCode = await runHere(command);
     } else if (missing.length > 0) {
         process.stderr.write(`install ${missing.join(' and ')} to run GUI tests in a private desktop\n`);
         process.exitCode = 1;

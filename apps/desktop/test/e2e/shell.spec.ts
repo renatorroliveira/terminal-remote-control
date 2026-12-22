@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
+import { keymapPlatformOf } from '../../src/shared/keymap';
 import { shortcutKeys } from '../test-platform';
 import { axeViolations } from './support/axe';
 import { APP_DIRECTORY, launchApp, scratchProfile, testEnvironment } from './support/launch';
@@ -131,14 +132,24 @@ test('offers the SSH config hosts in Add host, read from the seam config ahead o
     await app.close();
 });
 
-/** The help dialog's quick-start button on this platform and the guide heading it opens at (A11Y-10.4). */
-const QUICK_START =
-    process.platform === 'darwin'
-        ? { button: 'VoiceOver quick start', heading: { level: 2, name: 'Quick start with VoiceOver' } }
-        : {
-              button: 'Screen reader quick start',
-              heading: { level: 3, name: 'Quick start with NVDA, JAWS or Narrator' },
-          };
+/** Accessibility help on each platform: its shortcut, its quick-start button and the guide heading that opens. */
+const HELP = {
+    mac: {
+        keys: 'Option+F1',
+        button: 'VoiceOver quick start',
+        heading: { level: 2, name: 'Quick start with VoiceOver' },
+    },
+    windows: {
+        keys: 'Alt+F1',
+        button: 'Screen reader quick start',
+        heading: { level: 3, name: 'Quick start with NVDA, JAWS or Narrator' },
+    },
+    linux: {
+        keys: 'Ctrl+Shift+F1',
+        button: 'Orca quick start',
+        heading: { level: 3, name: 'Quick start with Orca' },
+    },
+}[keymapPlatformOf(process.platform)];
 
 test('Accessibility help lists the shortcuts, and opens the user guide in its own accessible window (A11Y-10.1, A11Y-10.4)', async () => {
     const app = await launchApp();
@@ -148,14 +159,13 @@ test('Accessibility help lists the shortcuts, and opens the user guide in its ow
     await window.keyboard.press(shortcutKeys('help.accessibility'));
     const help = window.getByRole('dialog', { name: 'Accessibility help' });
     await expect(help.getByRole('table', { name: 'Everywhere' })).toBeVisible();
-    const helpKeys = process.platform === 'darwin' ? 'Option+F1' : 'Alt+F1';
-    await expect(help.getByRole('row', { name: `Accessibility help ${helpKeys}`, exact: true })).toBeVisible();
+    await expect(help.getByRole('row', { name: `Accessibility help ${HELP.keys}`, exact: true })).toBeVisible();
     expect(await axeViolations(window)).toEqual([]);
     const opened = app.waitForEvent('window');
-    await help.getByRole('button', { name: QUICK_START.button }).click();
+    await help.getByRole('button', { name: HELP.button }).click();
     const guide = await opened;
     await expect(guide).toHaveTitle('Terminal Remote Control user guide');
-    await expect(guide.getByRole('heading', QUICK_START.heading)).toBeInViewport();
+    await expect(guide.getByRole('heading', HELP.heading)).toBeInViewport();
     await expect(guide.getByRole('main')).toBeVisible();
     expect(await axeViolations(guide)).toEqual([]);
     await expect(help).toHaveCount(0);

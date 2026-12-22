@@ -14,8 +14,8 @@ test('the window opens on the app scheme with an accessible main region', async 
     await app.close();
 });
 
-test("hides Windows' empty content view, where NVDA's and JAWS' hit tests stopped (A11Y-06.5)", async () => {
-    test.skip(process.platform !== 'win32', 'the view is hidden on Windows only');
+test('hides the empty content view on Windows and Linux, where screen readers’ hit tests stopped (A11Y-06.5)', async () => {
+    test.skip(process.platform === 'darwin', 'the view is hidden on Windows and Linux only');
     const app = await launchApp();
     await app.firstWindow();
     const visible = await app.evaluate(({ BrowserWindow }) =>
@@ -46,7 +46,10 @@ test('opens unseen and click-through in the background, and still draws every fr
     await expect.poll(() => app.evaluate(backgroundState)).toEqual(shown);
     expect(await window.evaluate(() => document.visibilityState)).toBe('visible');
     const refreshRate = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().displayFrequency);
-    expect(refreshRate).toBeGreaterThan(0);
+    if (process.platform !== 'linux') {
+        // The private X display that Linux test runs draw on has no refresh rate.
+        expect(refreshRate).toBeGreaterThan(0);
+    }
     const floor = Math.max(MIN_FRAMES, refreshRate * 0.5 * MOST_FRAMES);
     expect(await window.evaluate(framesIn500Ms)).toBeGreaterThanOrEqual(floor);
     await app.close();

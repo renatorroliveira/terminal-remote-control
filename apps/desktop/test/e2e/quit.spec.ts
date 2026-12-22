@@ -93,7 +93,7 @@ test.describe('quitting (US-2.1)', () => {
     test('Quit and Stop All Sessions asks first, then stops every session and quits (US-2.1.4)', async () => {
         const launched = await launchWithTestHosts(install.root);
         const pid = await shellPid(launched);
-        const stopAll = process.platform === 'darwin' ? 'Quit and Stop All Sessions…' : 'Exit and Stop All Sessions…';
+        const stopAll = process.platform === 'win32' ? 'Exit and Stop All Sessions…' : 'Quit and Stop All Sessions…';
         await chooseMenuItem(launched, stopAll);
         const confirm = launched.window.getByRole('alertdialog', { name: 'Stop all sessions and quit?' });
         await expect(confirm).toContainText('1 session on 1 host will stop');
