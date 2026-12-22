@@ -24,8 +24,11 @@ export const LOCAL_DAEMON = join(
     DAEMONS[process.platform] ?? 'no-daemon-for-this-os',
 );
 const uid = process.getuid?.() ?? 0;
-/** The folders scratch TRC homes are made in: `/tmp` on macOS and Linux, short enough for sockets, else the OS's. */
-const SCRATCH_PARENT = windows ? realpathSync.native(tmpdir()) : '/tmp';
+/**
+ * The folder scratch TRC homes are made in, with every link resolved, as macOS's `/tmp` is one: `/tmp` on macOS and
+ * Linux, short enough for sockets, else the OS's.
+ */
+const SCRATCH_PARENT = realpathSync.native(windows ? tmpdir() : '/tmp');
 
 /** Why the local tests cannot run here, or `undefined` (US-4.1, US-6.2, US-7.2). */
 export function localMissing(): string | undefined {

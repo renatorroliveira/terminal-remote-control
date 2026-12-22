@@ -53,7 +53,10 @@ interface CursorLine {
 /** What the surface held as an input method started composing in it. */
 interface Composition {
     readonly line: CursorLine;
+    /** All its text. */
     readonly text: string;
+    /** Where the line starts in that. */
+    readonly start: number;
     /** What composing over the selected text means, where that needs no look at what became of the line. */
     readonly settled: SurfaceEdit | undefined;
     /** Whether the rows only then came to show what the terminal has. */
@@ -120,9 +123,11 @@ export class LineEdits {
             redraw();
         }
         const text = this.#rows.text();
+        const line = this.#cursorLine();
         this.#composition = {
-            line: this.#cursorLine(),
+            line,
             text,
+            start: this.#startOf(line),
             settled: over?.kind === 'edit' ? undefined : over,
             redrawn: text !== shown,
         };
@@ -132,26 +137,54 @@ export class LineEdits {
     endComposition(text: string): SurfaceEdit {
         const composition = this.#composition;
         this.#composition = undefined;
-        if (composition === undefined) {
-            return PLAIN;
-        }
-        if (composition.settled !== undefined) {
+        if (composition?.settled !== undefined) {
             // Giving up a composition leaves the text it was over alone, whoever selected that.
             return text === '' ? PLAIN : composition.settled;
         }
-        const { line, redrawn } = composition;
-        const now = [...line.starts.keys()].map((row) => this.#rows.element(row)?.textContent ?? '').join('');
-        const [head, tail] = [line.text.slice(0, line.cursor), line.text.slice(line.cursor)];
-        if (now === line.text) {
-            return outsideTheLine(composition.text, this.#rows.text(), text);
+        return composition === undefined ? PLAIN : this.#composed(composition, text);
+    }
+
+    #composed(composition: Composition, text: string): SurfaceEdit {
+        const before = composition.text;
+        const after = this.#rows.text();
+        if (after === before) {
+            // It was given up, or confirmed a word as it was; were its text nowhere, it is new.
+            return before.includes(text) ? NOTHING : PLAIN;
         }
-        if (now === `${head}${text}${tail}`) {
-            return PLAIN;
+        const now = this.#lineNow(composition);
+        if (now === composition.line.text) {
+            // Chromium composes in the row above when the cursor's is empty; else it changed a word elsewhere.
+            return adds(before, after, text) ? PLAIN : ELSEWHERE;
         }
-        // An input method that means other text than the cursor's names it by its place, which a redraw changes.
-        return redrawn || !now.endsWith(tail)
-            ? ELSEWHERE
-            : { kind: 'edit', edit: headEdit(head, now.slice(0, now.length - tail.length)) };
+        return now === undefined ? ELSEWHERE : changeOfLine(composition, now, text);
+    }
+
+    /**
+     * What became of the line a composition started on, or undefined when that cannot be told. Once Chromium deletes at
+     * the start of a row, as in giving a composition up there, it joins that row to the one above and drops its element.
+     */
+    #lineNow({ line, start, text: before }: Composition): string | undefined {
+        const rows = [...line.starts.keys()].flatMap((row) => this.#rows.element(row) ?? []);
+        if (rows.every((row) => row.isConnected)) {
+            return rows.map((row) => row.textContent).join('');
+        }
+        const after = this.#rows.text();
+        const [above, below] = [before.slice(0, start), before.slice(start + line.text.length)];
+        const around = after.startsWith(above) && after.endsWith(below) && after.length >= above.length + below.length;
+        return around ? after.slice(above.length, after.length - below.length) : undefined;
+    }
+
+    /** How much of the surface's text is before the line. */
+    #startOf(line: CursorLine): number {
+        const [first] = [...line.starts.keys()].flatMap((row) => this.#rows.element(row) ?? []);
+        const surface = first?.parentElement;
+        if (first === undefined || surface === null || surface === undefined) {
+            return 0;
+        }
+        const above = document.createRange();
+        above.setStart(surface, 0);
+        above.setEndBefore(first);
+        return above.toString().length;
     }
 
     #change(text: string): SurfaceEdit {
@@ -223,28 +256,35 @@ function hasRange(): boolean {
     return getSelection()?.isCollapsed === false;
 }
 
-/**
- * What a composition of `text` that left the cursor's line alone did, from the surface's text before and after it.
- * Chromium composes in the row above when the cursor's is empty, which only adds the text; an input method may also have
- * replaced a word elsewhere, or confirmed one as it was.
- */
-function outsideTheLine(before: string, after: string, text: string): SurfaceEdit {
-    if (after === before) {
-        return before.includes(text) ? NOTHING : PLAIN;
+/** What a composition of `text` did that turned its line into `now`. */
+function changeOfLine({ line, redrawn }: Composition, now: string, text: string): SurfaceEdit {
+    const [head, tail] = [line.text.slice(0, line.cursor), line.text.slice(line.cursor)];
+    if (addsAt(line.text, now, text, line.cursor)) {
+        return PLAIN;
     }
-    return adds(before, after, text) ? PLAIN : ELSEWHERE;
+    // An input method that means other text than the cursor's names it by its place, which a redraw changes.
+    return redrawn || !now.endsWith(tail)
+        ? ELSEWHERE
+        : { kind: 'edit', edit: headEdit(head, now.slice(0, now.length - tail.length)) };
 }
 
-/** Whether `after` is `before` with `text` put in somewhere. */
+/** Whether `after` is `before` with `text` put in somewhere, and nothing taken out. */
 function adds(before: string, after: string, text: string): boolean {
-    let at = text === '' ? -1 : after.indexOf(text);
-    while (at >= 0) {
-        if (`${after.slice(0, at)}${after.slice(at + text.length)}` === before) {
-            return true;
-        }
-        at = after.indexOf(text, at + 1);
-    }
-    return false;
+    return [...Array(before.length + 1).keys()].some((at) => addsAt(before, after, text, at));
+}
+
+/**
+ * Whether `after` is `before` with `text` put in at `at`, and nothing taken out. Chromium may leave more there of what
+ * was composed than was committed.
+ */
+function addsAt(before: string, after: string, text: string, at: number): boolean {
+    const end = after.length - (before.length - at);
+    return (
+        end >= at &&
+        after.slice(at, end).includes(text) &&
+        after.startsWith(before.slice(0, at)) &&
+        after.endsWith(before.slice(at))
+    );
 }
 
 /** The edit at the end of `previous` that turns it into `next`. */

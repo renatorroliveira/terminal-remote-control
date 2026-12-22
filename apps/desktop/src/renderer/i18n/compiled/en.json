@@ -5551,7 +5551,7 @@
   "terminal.selectionRefused": [
     {
       "type": 0,
-      "value": "Edit not sent — the selected text is not at the cursor. Clear the selection to type"
+      "value": "Edit not sent — clear the selection to type"
     }
   ],
   "terminal.sizeSetElsewhere": [

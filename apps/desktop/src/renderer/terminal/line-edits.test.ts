@@ -100,6 +100,23 @@ function commit(text: string): Promise<unknown> {
     return devTools().send('Input.insertText', { text });
 }
 
+/** Where the cursor may stand as text is composed, each with the output that puts it there. */
+const CURSORS: readonly (readonly [where: string, output: string])[] = [
+    ['after a prompt', '$ '],
+    ['on an empty row, as in cat or read', 'x\r\n'],
+    ['on an empty screen', ''],
+    ['in the middle of a line', '$ abcdef\u001b[1;5H'],
+    ['at the start of a line', 'abcdef\u001b[H'],
+    ['at the start of a wrapped row', 'w'.repeat(400)],
+    ['on an empty line of a full-screen program', 'a\r\nb\u001b[?1049h\u001b[3;1H'],
+    ['after a wide character', '$ 日本'],
+    ['at the start of a row with one above, as in vim', 'abc\r\ndef\r'],
+    ['at the start of a line’s second row', `${'w'.repeat(200)}\u001b[2;1H`],
+    ['on a row of spaces', 'x\r\n\u001b[2;4H'],
+    ['on an empty row between others', 'a\r\n\r\nb\u001b[2;1H'],
+    ['on the last row of the screen, empty', '\n'.repeat(60)],
+];
+
 describe.each([
     ['a block', false],
     ['its own text', true],
@@ -162,6 +179,31 @@ describe.each([
         expect(view.surface.textContent).toContain('$ say helo');
     });
 
+    it.each(['ni', ''])(
+        'sends only what was committed, “%s”, whatever else Chromium leaves in the row',
+        async (text) => {
+            const { view, sent, refused } = await terminalShowing('$ ls | w\u001b[1;5H', inline);
+            view.surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+            const row = view.surface.querySelector('[data-row="0"]')?.firstChild as Text;
+            row.insertData(4, `n${text}`);
+            view.surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
+            expect({ sent, refused: refused() }).toEqual({ sent: text === '' ? [] : [text], refused: 0 });
+        },
+    );
+
+    it('deletes no more than the word an input method erases at the start of a row', async () => {
+        const { view, sent } = await terminalShowing('abc\r\nhelo x', inline);
+        view.surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+        // Chromium joins the row to the one above once it deletes at the row's start.
+        const [above, row] = view.surface.childNodes;
+        above?.appendChild(document.createElement('span')).append(' x');
+        row?.remove();
+        view.surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
+        await frames();
+        expect(sent).toEqual([`${DEL.repeat(6)} x`]);
+        expect(view.surface.textContent).toBe('abchelo x');
+    });
+
     it('replaces the whole of the only line when assistive technology selected it', async () => {
         const { view, sent } = await terminalShowing('git comit', inline);
         await select(view, 0, 0, 9);
@@ -209,16 +251,7 @@ describe.each([
         expect(sent).toEqual(['x']);
     });
 
-    it.each([
-        ['after a prompt', '$ '],
-        ['on an empty row, as in cat or read', 'x\r\n'],
-        ['on an empty screen', ''],
-        ['in the middle of a line', '$ abcdef\u001b[1;5H'],
-        ['at the start of a line', 'abcdef\u001b[H'],
-        ['at the start of a wrapped row', 'w'.repeat(400)],
-        ['on an empty line of a full-screen program', 'a\r\nb\u001b[?1049h\u001b[3;1H'],
-        ['after a wide character', '$ 日本'],
-    ])('sends composed text once %s', async (_where, output) => {
+    it.each(CURSORS)('sends composed text once %s', async (_where, output) => {
         const { sent } = await terminalShowing(output, inline);
         await compose('ni');
         await frames();
@@ -227,6 +260,30 @@ describe.each([
         await compose('´');
         await commit('é');
         expect(sent).toEqual(['にほ', 'é']);
+    });
+
+    it.each(CURSORS)('sends nothing of a composition given up %s, then what is typed next', async (_where, output) => {
+        const { view, sent, refused } = await terminalShowing(output, inline);
+        const shown = view.surface.textContent;
+        for (const composed of ['ni', 'に']) {
+            await compose(composed);
+            await frames();
+            await compose('');
+            await frames();
+            expect(view.surface.textContent).toBe(shown);
+        }
+        await commit('é');
+        expect({ sent, refused: refused() }).toEqual({ sent: ['é'], refused: 0 });
+    });
+
+    it('sends nothing of a composition given up while the view is scrolled up', async () => {
+        const { view, sent, refused } = await terminalShowing('line\r\n'.repeat(100), inline);
+        view.terminal.scrollLines(-50);
+        await frames();
+        await compose('ni');
+        await compose('');
+        await frames();
+        expect({ sent, refused: refused() }).toEqual({ sent: [], refused: 0 });
     });
 
     it('sends composed text once, and shows it, while the view is scrolled up (A11Y-09.4)', async () => {

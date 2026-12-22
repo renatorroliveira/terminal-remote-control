@@ -110,8 +110,8 @@ export class AtsSurface {
                 this.#userSelection = currentSelection();
             }
         };
-        // Edit > Select All starts a selection at the surface itself, and makes it right after this event; the pointer starts
-        // one at text, and assistive technology and input methods select text with no such event.
+        // Edit > Select All starts a selection at the surface itself, and makes it right after this event; assistive
+        // technology starts one at the text it selects, and an input method selects with no such event.
         const onSelectStart = (event: Event): void => {
             if (event.target === this.#element) {
                 setTimeout(() => {

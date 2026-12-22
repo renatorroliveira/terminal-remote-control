@@ -58,7 +58,7 @@ export interface TerminalLabel {
     readonly inputElsewhere: string;
     /** What it says when an input method changed text the cursor is not at (A11Y-09.6). */
     readonly editRefused: string;
-    /** The notice for an edit of selected text that is not at the cursor (A11Y-09.3, A11Y-09.6). */
+    /** The notice for an edit of selected text that no key can make (A11Y-09.3, A11Y-09.6). */
     readonly selectionRefused: string;
     /** What the description adds while another client set a shared session's size (US-2.6.2). */
     readonly sizeSetElsewhere: string;

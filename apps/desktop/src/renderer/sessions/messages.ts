@@ -199,9 +199,9 @@ export const terminalMessages = defineMessages({
     },
     selectionRefused: {
         id: 'terminal.selectionRefused',
-        defaultMessage: 'Edit not sent — the selected text is not at the cursor. Clear the selection to type',
+        defaultMessage: 'Edit not sent — clear the selection to type',
         description:
-            'Shown when dictation or an input method would replace selected terminal text away from the cursor; nothing was sent.',
+            'Shown when dictation or an input method would replace selected terminal text that is away from the cursor or has changed; nothing was sent.',
     },
 });
 

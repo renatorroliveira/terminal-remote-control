@@ -38,6 +38,7 @@ interface PointReport {
     readonly AXRole?: string;
     readonly AXTitle?: string;
     readonly AXDescription?: string;
+    readonly AXValue?: string;
     readonly line?: string;
     readonly ancestors?: readonly string[];
     readonly error?: string;
@@ -66,6 +67,14 @@ async function onScreen({ app }: AxApp, rect: Rect): Promise<Rect> {
 async function under(launched: AxApp, rect: Rect): Promise<PointReport> {
     const { x, y } = middle(await onScreen(launched, rect));
     return runProbe(PROBE, ['at', String(launched.app.process().pid), String(x), String(y)]);
+}
+
+/**
+ * The line under the point, which each row is by itself: where the app answers no text marker for a position, as with
+ * Electron 45, the text of the element there.
+ */
+function textUnderPointer({ line, AXRole, AXValue }: PointReport): string | undefined {
+    return (line ?? (AXRole === 'AXStaticText' ? AXValue : undefined))?.trim();
 }
 
 const skip = skipReason(
@@ -112,7 +121,7 @@ describe.skipIf(skip !== undefined)('the terminal in the macOS accessibility tre
     it('reads the line under the pointer, as VoiceOver’s mouse tracking does (A11Y-06.5, A11Y-13.2)', async () => {
         const report = await under(launched, await cellInPage(launched, 0, 0));
         expect([report.AXRole, ...(report.ancestors ?? [])], JSON.stringify(report)).toContain('AXTextArea');
-        expect(report.line?.trim(), JSON.stringify(report)).toBe('hi');
+        expect(textUnderPointer(report), JSON.stringify(report)).toBe('hi');
     });
 
     it('finds the session under the pointer (A11Y-06.5)', async () => {
@@ -137,7 +146,7 @@ describe.skipIf(skip !== undefined)('the terminal in the macOS accessibility tre
         expect(report.AXBoundsForTextMarkerRange?.height ?? 0, JSON.stringify(report)).toBeGreaterThan(0);
         const field = await boxOf(review);
         const first = await under(launched, { x: field.x + 2, y: field.y + 2, width: 6, height: 14 });
-        expect(first.line?.trim(), JSON.stringify(first)).toBe('hi');
+        expect(textUnderPointer(first), JSON.stringify(first)).toBe('hi');
         await launched.window.keyboard.press('Escape');
     });
 });
