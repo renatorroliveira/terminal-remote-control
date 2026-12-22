@@ -491,7 +491,7 @@ export const failureReasonMessages = defineMessages<ActionFailureCode>({
 export const uncheckedRestartMessage = defineMessage({
     id: 'failure.reason.uncheckedRestart',
     defaultMessage:
-        'The session started before TRC 0.8.1, so TRC restarts it only once it has stopped, and only in a folder it can tell is on this computer’s drive letters. Stop it first, or duplicate it.',
+        'The session started before TRC 0.8.1, so TRC restarts it only once it has stopped, and only in a folder it can tell is on this computer’s drive letters. If it still runs, stop it first; otherwise duplicate it.',
     description:
         'Why restarting a session started before an upgrade was refused: it still runs, or its folder may be on a network share. "Duplicate" names the session action.',
 });

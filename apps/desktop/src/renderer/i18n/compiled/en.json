@@ -2100,7 +2100,7 @@
   "failure.reason.uncheckedRestart": [
     {
       "type": 0,
-      "value": "The session started before TRC 0.8.1, so TRC restarts it only once it has stopped, and only in a folder it can tell is on this computer’s drive letters. Stop it first, or duplicate it."
+      "value": "The session started before TRC 0.8.1, so TRC restarts it only once it has stopped, and only in a folder it can tell is on this computer’s drive letters. If it still runs, stop it first; otherwise duplicate it."
     }
   ],
   "failure.reason.unknown": [
