@@ -9,8 +9,8 @@
 <body>
 <main>
 <h1 id="terminal-remote-control-user-guide">Terminal Remote Control user guide</h1>
-<p>Terminal Remote Control (TRC) runs terminal sessions on your Mac or Windows PC and on your Linux and macOS hosts, and shows them in one accessible window, on macOS or Windows. The sessions belong to a small daemon, <code>trcd</code>, that the app installs for your user on each computer, so a session keeps running when you quit the app or lose the network.</p>
-<p>This guide covers version 0.8, which brings sessions on the Windows PC itself. It gives the macOS keys; <a href="#on-windows">On Windows</a> has the Windows app's requirements, install, keys and This computer. <a href="#whats-not-there-yet">What's not there yet</a> lists what later releases add.</p>
+<p>Terminal Remote Control (TRC) runs terminal sessions on your own Mac, Windows or Linux computer and on your Linux and macOS hosts, and shows them in one accessible window, on macOS, Windows or Linux. The sessions belong to a small daemon, <code>trcd</code>, that the app installs for your user on each computer, so a session keeps running when you quit the app or lose the network.</p>
+<p>This guide covers version 0.9, which brings the Linux app. It gives the macOS keys; <a href="#on-windows">On Windows</a> and <a href="#on-linux">On Linux</a> have the requirements, install, keys and This computer of those apps. <a href="#whats-not-there-yet">What's not there yet</a> lists what later releases add.</p>
 <h2 id="contents">Contents</h2>
 <ul>
 <li><a href="#requirements">Requirements</a></li>
@@ -32,7 +32,7 @@
 <li><a href="#whats-not-there-yet">What's not there yet</a></li>
 </ul>
 <h2 id="requirements">Requirements</h2>
-<p>For Windows, see <a href="#requirements-and-install-on-windows">Requirements and install on Windows</a>. On your Mac:</p>
+<p>For the other apps, see <a href="#requirements-and-install-on-windows">Requirements and install on Windows</a> and <a href="#requirements-and-install-on-linux">Requirements and install on Linux</a>. On your Mac:</p>
 <ul>
 <li>macOS 15 or later, on Apple silicon or Intel.</li>
 <li>OpenSSH 8.5 or later. The one that ships with macOS works.</li>
@@ -46,7 +46,7 @@
 </ul>
 <p>TRC uses your own SSH setup: <code>~/.ssh/config</code> (aliases, <code>ProxyCommand</code>, <code>ProxyJump</code>, ports, users), your agent and your <code>known_hosts</code>. It never changes your SSH configuration or your keys. The one file it writes is your known hosts file, the first <code>UserKnownHostsFile</code> your SSH config names (<code>~/.ssh/known_hosts</code> unless you set another), and only when you trust a new host key. If your config sends known hosts to <code>/dev/null</code>, as some generated configs do, TRC's own connections use <code>~/.ssh/known_hosts</code> instead, so a key you trust is kept and checked; <code>ssh</code> in Terminal still follows your config.</p>
 <h2 id="install">Install</h2>
-<p>For Windows, see <a href="#requirements-and-install-on-windows">Requirements and install on Windows</a>.</p>
+<p>For the other apps, see <a href="#requirements-and-install-on-windows">Requirements and install on Windows</a> and <a href="#requirements-and-install-on-linux">Requirements and install on Linux</a>.</p>
 <ol>
 <li>Download the release for your Mac from the <a href="https://github.com/renatorroliveira/terminal-remote-control/releases">Releases page</a>: <code>TRC-&lt;version&gt;-mac-arm64.dmg</code> for Apple silicon, or <code>TRC-&lt;version&gt;-mac-x64.dmg</code> for Intel. <code>SHA256SUMS.txt</code> lists every file's checksum; with it in the same folder, <code>shasum -a 256 --ignore-missing -c SHA256SUMS.txt</code> checks that your download is complete and intact. It comes from the same Releases page, so it cannot show who made the files.</li>
 <li>Open the dmg and drag Terminal Remote Control to Applications.</li>
@@ -66,7 +66,7 @@
 <li>Option-F1 lists the shortcuts for where you are. Help, then Terminal Remote Control Help, opens this guide in its own window.</li>
 </ol>
 <h2 id="this-computer">This computer</h2>
-<p>On a Mac, This computer, first in the sidebar, is the Mac itself: its sessions run on the Mac, with no SSH, and work like any host's, from New session (your login shell) to restore and sharing. On Windows, see <a href="#this-computer-on-windows">This computer on Windows</a>.</p>
+<p>On a Mac, This computer, first in the sidebar, is the Mac itself: its sessions run on the Mac, with no SSH, and work like any host's, from New session (your login shell) to restore and sharing. See also <a href="#this-computer-on-windows">This computer on Windows</a> and <a href="#this-computer-on-linux">This computer on Linux</a>.</p>
 <ul>
 <li><strong>Setup.</strong> At first launch, and whenever its daemon is missing, TRC installs the daemon in the TRC home, <code>~/.trc</code>, and registers it as a LaunchAgent, <code>~/Library/LaunchAgents/dev.trc.trcd-&lt;8 hexadecimal digits&gt;.plist</code>, which starts it at login and again if it crashes. No step asks for an administrator password. Each step shows and is announced, as for any host. macOS may then say that a background item was added, and lists <code>trcd</code> in System Settings, General, Login Items &amp; Extensions; leave it allowed there. When the daemon runs without its LaunchAgent, so it would neither start at login nor restart after a crash, TRC says so and lists it in Notifications; choose Restart daemon in This computer's details to register it again.</li>
 <li><strong>What survives.</strong> Local sessions keep running when you quit the app, when it crashes or is forced to quit, and when the daemon is killed or updated. Logging out of macOS ends no session either: the daemon starts again at your next login and takes them back. After the Mac restarts, your sessions come back when you log in, below their saved scrollback, as on any host <a href="#after-a-restart">after a restart</a>.</li>
@@ -284,7 +284,7 @@
 <thead><tr><th scope="col">File</th><th scope="col">Holds</th></tr></thead>
 <tbody>
 <tr><td><code>config.json</code></td><td>Your <a href="#settings">settings</a>, the screen-reader mode, the sidebar's width (<code>sidebarWidth</code>, 300 to 800) and whether it is hidden (<code>sidebarCollapsed</code>), and whether the first-quit message was shown (<code>quitNoticeShown</code>)</td></tr>
-<tr><td><code>hosts.json</code></td><td>The known hosts, and per host <code>allowClipboardWrites</code> (off unless <code>true</code>) and <code>daemonRemoved</code> (set after Remove daemon, so TRC doesn't connect the host by itself)</td></tr>
+<tr><td><code>hosts.json</code></td><td>The known hosts, and per host its default shell (<code>defaultShell</code>), <code>allowClipboardWrites</code> (off unless <code>true</code>) and <code>daemonRemoved</code> (set after Remove daemon, so TRC doesn't connect the host by itself)</td></tr>
 <tr><td><code>sessions.json</code></td><td>Each host's sessions as TRC last listed them (name, title, shell, order and state, and the restore each was last opened after), so they show at once at the next launch. No title is kept for a session that saves nothing to disk. TRC rewrites it; the host's own list always wins</td></tr>
 <tr><td><code>accept_urls.json</code></td><td>The link prefixes you trust, as a JSON list such as <code>[&quot;https://github.com/myteam/&quot;]</code>. A prefix matches up to a <code>/</code>, <code>?</code> or <code>#</code>, so <code>https://github.com</code> never matches <code>https://github.com.evil.example</code></td></tr>
 </tbody>
@@ -417,7 +417,38 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 </tbody>
 </table>
 <h2 id="on-linux">On Linux</h2>
-<p>TRC runs on GNOME and KDE Plasma as it does on Windows, shortcuts included. This part covers what differs.</p>
+<p>Version 0.9 brought the app to Linux, on x64 and arm64, with sessions on the computer itself. It works as on Windows, shortcuts included. This part covers what differs.</p>
+<h3 id="requirements-and-install-on-linux">Requirements and install on Linux</h3>
+<ul>
+<li>GNOME or KDE Plasma on Wayland, or GNOME on X11 on Ubuntu 24.04. The packages were installed and tried on Ubuntu 22.04 and 24.04, Debian 13, Fedora 43, openSUSE Tumbleweed and Leap 16, and Gentoo.</li>
+<li>Your distribution's OpenSSH client, 8.5 or later, and an SSH agent with your key in it, as GNOME and KDE start one.</li>
+<li>Unprivileged user namespaces, which keep the app's windows in a sandbox. They are on in every distribution above; Ubuntu 24.04 and later allow them only to programs their packages name, so choose the deb there.</li>
+</ul>
+<p>Download the file for your computer from the <a href="https://github.com/renatorroliveira/terminal-remote-control/releases">Releases page</a>. <code>SHA256SUMS.txt</code> lists every file's checksum: with it in the same folder, <code>sha256sum --ignore-missing -c SHA256SUMS.txt</code> checks your download. 0.x releases are alpha builds and aren't signed.</p>
+<ul>
+<li><strong>Ubuntu and Debian:</strong> <code>sudo apt install ./TRC-&lt;version&gt;-linux-amd64.deb</code>, or <code>-arm64.deb</code> on arm64.</li>
+<li><strong>Fedora:</strong> <code>sudo dnf install --nogpgcheck ./TRC-&lt;version&gt;-linux-x86_64.rpm</code>, or <code>-aarch64.rpm</code> on arm64.</li>
+<li><strong>openSUSE:</strong> <code>sudo zypper install --allow-unsigned-rpm ./TRC-&lt;version&gt;-linux-x86_64.rpm</code>.</li>
+<li><p><strong>Gentoo:</strong> unpack <code>TRC-&lt;version&gt;-gentoo.tar.gz</code>, which holds a small Portage repository, into <code>/var/db/repos</code>, and name it in <code>/etc/portage/repos.conf/trc.conf</code>:</p>
+<pre><code class="language-ini">[trc]
+location = /var/db/repos/trc-gentoo
+auto-sync = no</code></pre>
+<p>Then accept the testing keyword and install it:</p>
+<pre><code class="language-sh">echo 'app-misc/trc-desktop-bin' | sudo tee /etc/portage/package.accept_keywords/trc
+sudo emerge --ask app-misc/trc-desktop-bin</code></pre></li>
+</ul>
+<ul>
+<li><strong>Any other, or without root:</strong> make the AppImage runnable and start it: <code>chmod +x TRC-&lt;version&gt;-linux-x86_64.AppImage</code>, then <code>./TRC-&lt;version&gt;-linux-x86_64.AppImage</code>. It needs FUSE 3 (<code>fusermount3</code>), which most desktops have, and adds nothing to your app menu.</li>
+</ul>
+<p>The packages add Terminal Remote Control to the app menu and the command <code>trc-desktop</code>. To update, install the newer file the same way. To remove the app, remove the package <code>trc-desktop</code> (<code>app-misc/trc-desktop-bin</code> on Gentoo) or delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each host's details and in This computer's, removes them first.</p>
+<h3 id="this-computer-on-linux">This computer on Linux</h3>
+<p>This computer, first in the sidebar, is the computer itself: its sessions run on it with no SSH, in your login shell unless you choose another, and work like any host's, from restore to sharing and command navigation. They have your desktop's environment, so graphical programs, your SSH agent and the session bus work in them.</p>
+<ul>
+<li><strong>Setup.</strong> At first launch, and whenever its daemon is missing, TRC installs it in the TRC home, <code>~/.trc</code>, and registers it with your user's service manager, so it starts when you log in and again if it crashes: with systemd as <code>~/.config/systemd/user/trcd-&lt;8 hexadecimal digits&gt;.service</code>, with OpenRC as <code>~/.config/rc/init.d/trcd-&lt;8 hexadecimal digits&gt;</code> in your default runlevel. Nothing asks for root. Without either, the daemon runs on its own, and TRC says that nothing starts it at login.</li>
+<li><strong>What survives.</strong> Sessions keep running when you quit the app, when it crashes, and when the daemon is updated or crashes. Under systemd, logging out ends their programs unless your user has lingering on (<code>loginctl enable-linger</code>); your sessions come back when you log in and TRC connects, below their saved scrollback, each in a new shell, as on any host <a href="#after-a-restart">after a restart</a>. This computer's state then reads &quot;programs end when you log out&quot;.</li>
+</ul>
+<p>This computer can't be forgotten, and its install location can't be moved. Remove daemon, in its details, ends its sessions, removes its service and deletes what it wrote; Connect installs it again.</p>
+<h3 id="the-window-on-linux">The window on Linux</h3>
 <p>The menus are behind one Menu button, at the top left of the window. Click it, or press F10 when focus is outside the terminal. In the terminal, F10 goes to the program: press Ctrl+F6 first. Drag the window by the strip beside the button.</p>
 <h3 id="quick-start-with-orca">Quick start with Orca</h3>
 <ol>
@@ -434,8 +465,36 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <p>What you select in the terminal or in review mode goes to the desktop's PRIMARY selection as well: a middle click in any app pastes it, and a middle click in the terminal pastes what you selected elsewhere. Several lines are confirmed first, as in any paste. When a program such as htop or vim uses the mouse, clicks go to it: hold Shift to select with a drag, or to paste with a middle click.</p>
 <h3 id="linux-keys">Linux keys</h3>
 <p>The shortcuts are those of <a href="#windows-keys">Windows</a>, but for two that GNOME and KDE take: accessibility help is Ctrl+Shift+F1 and review mode Ctrl+Shift+F2. TRC refuses a shortcut the desktop needs, and says why.</p>
+<h3 id="contrast-text-size-and-animation-on-linux">Contrast, text size and animation on Linux</h3>
+<p>With the System theme, TRC follows the desktop's light or dark style, and with every theme its High Contrast and Reduced Animation settings, as you change them. GNOME's Large Text makes the whole window larger.</p>
+<h3 id="files-and-folders-on-linux">Files and folders on Linux</h3>
+<p>The TRC home is <code>~/.trc</code>, with the same files as on a Mac, or the folder <code>TRC_HOME</code> names. TRC's logs and Chromium's data are in <code>~/.config/Terminal Remote Control</code>. This computer's daemon keeps its binaries, sockets, logs, sessions and shell integration scripts in the TRC home, as on a host, and its service file in the folder named above.</p>
+<p>Without the app, this removes the daemon and its sessions. With systemd:</p>
+<pre><code class="language-sh">for unit in ~/.config/systemd/user/trcd-*.service; do
+    systemctl --user disable --now &quot;$(basename &quot;$unit&quot;)&quot;
+    rm &quot;$unit&quot;
+done</code></pre>
+<p>With OpenRC:</p>
+<pre><code class="language-sh">for service in ~/.config/rc/init.d/trcd-*; do
+    name=$(basename &quot;$service&quot;)
+    rc-service --user &quot;$name&quot; stop
+    rc-update --user delete &quot;$name&quot; default
+    rm &quot;$service&quot;
+done</code></pre>
+<p>Then end what is left and delete its folders, as in <a href="#removing-trc-by-hand">Removing TRC by hand</a>.</p>
+<h3 id="troubleshooting-on-linux">Troubleshooting on Linux</h3>
+<table>
+<thead><tr><th scope="col">What happens</th><th scope="col">What to do</th></tr></thead>
+<tbody>
+<tr><td>&quot;Terminal Remote Control cannot run safely here&quot;</td><td>The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm. If you did, an administrator turned user namespaces off for everyone.</td></tr>
+<tr><td>The AppImage says &quot;No suitable fusermount binary found&quot;</td><td>Install FUSE 3 (<code>fuse3</code>), or the package for your distribution instead.</td></tr>
+<tr><td>TRC says nothing starts This computer's daemon at login</td><td>Your user has no systemd or OpenRC session. Sessions keep running until you restart the computer, and come back when TRC next connects.</td></tr>
+<tr><td>Orca says nothing in TRC</td><td>Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login.</td></tr>
+<tr><td>A session's programs ended when you logged out</td><td>systemd ends them unless your user has lingering on: <code>loginctl enable-linger</code>.</td></tr>
+</tbody>
+</table>
 <h2 id="whats-not-there-yet">What's not there yet</h2>
-<p>Later releases add the Linux app, and shell integration for the shells of WSL distributions on This computer on Windows. <a href="https://github.com/renatorroliveira/terminal-remote-control/blob/main/docs/PRD.md">The PRD</a> has the full plan.</p>
+<p>Later releases add signed packages and automatic updates, and shell integration for the shells of WSL distributions on This computer on Windows. <a href="https://github.com/renatorroliveira/terminal-remote-control/blob/main/docs/PRD.md">The PRD</a> has the full plan.</p>
 </main>
 </body>
 </html>

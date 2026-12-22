@@ -1,11 +1,11 @@
 # Terminal Remote Control user guide
 
-Terminal Remote Control (TRC) runs terminal sessions on your Mac or Windows PC and on your Linux and macOS hosts, and
-shows them in one accessible window, on macOS or Windows. The sessions belong to a small daemon, `trcd`, that the app installs for your user
+Terminal Remote Control (TRC) runs terminal sessions on your own Mac, Windows or Linux computer and on your Linux and
+macOS hosts, and shows them in one accessible window, on macOS, Windows or Linux. The sessions belong to a small daemon, `trcd`, that the app installs for your user
 on each computer, so a session keeps running when you quit the app or lose the network.
 
-This guide covers version 0.8, which brings sessions on the Windows PC itself. It gives the macOS keys;
-[On Windows](#on-windows) has the Windows app's requirements, install, keys and This computer. [What's not there yet](#whats-not-there-yet) lists what later
+This guide covers version 0.9, which brings the Linux app. It gives the macOS keys; [On Windows](#on-windows) and
+[On Linux](#on-linux) have the requirements, install, keys and This computer of those apps. [What's not there yet](#whats-not-there-yet) lists what later
 releases add.
 
 ## Contents
@@ -30,7 +30,8 @@ releases add.
 
 ## Requirements
 
-For Windows, see [Requirements and install on Windows](#requirements-and-install-on-windows). On your Mac:
+For the other apps, see [Requirements and install on Windows](#requirements-and-install-on-windows) and
+[Requirements and install on Linux](#requirements-and-install-on-linux). On your Mac:
 
 - macOS 15 or later, on Apple silicon or Intel.
 - OpenSSH 8.5 or later. The one that ships with macOS works.
@@ -54,7 +55,8 @@ your config.
 
 ## Install
 
-For Windows, see [Requirements and install on Windows](#requirements-and-install-on-windows).
+For the other apps, see [Requirements and install on Windows](#requirements-and-install-on-windows) and
+[Requirements and install on Linux](#requirements-and-install-on-linux).
 
 1. Download the release for your Mac from the
    [Releases page](https://github.com/renatorroliveira/terminal-remote-control/releases): `TRC-<version>-mac-arm64.dmg`
@@ -94,8 +96,8 @@ VO below means the VoiceOver keys: Control-Option, or Caps Lock if you set Voice
 ## This computer
 
 On a Mac, This computer, first in the sidebar, is the Mac itself: its sessions run on the Mac, with no SSH, and work
-like any host's, from New session (your login shell) to restore and sharing. On Windows, see
-[This computer on Windows](#this-computer-on-windows).
+like any host's, from New session (your login shell) to restore and sharing. See also
+[This computer on Windows](#this-computer-on-windows) and [This computer on Linux](#this-computer-on-linux).
 
 - **Setup.** At first launch, and whenever its daemon is missing, TRC installs the daemon in the TRC home, `~/.trc`,
   and registers it as a LaunchAgent, `~/Library/LaunchAgents/dev.trc.trcd-<8 hexadecimal digits>.plist`, which
@@ -575,7 +577,7 @@ On your Mac, TRC keeps its settings in the TRC home, `~/.trc`:
 | File               | Holds                                                                                                                                                                                                                                                                                |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `config.json`      | Your [settings](#settings), the screen-reader mode, the sidebar's width (`sidebarWidth`, 300 to 800) and whether it is hidden (`sidebarCollapsed`), and whether the first-quit message was shown (`quitNoticeShown`)                                                                 |
-| `hosts.json`       | The known hosts, and per host `allowClipboardWrites` (off unless `true`) and `daemonRemoved` (set after Remove daemon, so TRC doesn't connect the host by itself)                                                                                                                    |
+| `hosts.json`       | The known hosts, and per host its default shell (`defaultShell`), `allowClipboardWrites` (off unless `true`) and `daemonRemoved` (set after Remove daemon, so TRC doesn't connect the host by itself)                                                                                |
 | `sessions.json`    | Each host's sessions as TRC last listed them (name, title, shell, order and state, and the restore each was last opened after), so they show at once at the next launch. No title is kept for a session that saves nothing to disk. TRC rewrites it; the host's own list always wins |
 | `accept_urls.json` | The link prefixes you trust, as a JSON list such as `["https://github.com/myteam/"]`. A prefix matches up to a `/`, `?` or `#`, so `https://github.com` never matches `https://github.com.evil.example`                                                                              |
 
@@ -809,7 +811,71 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 
 ## On Linux
 
-TRC runs on GNOME and KDE Plasma as it does on Windows, shortcuts included. This part covers what differs.
+Version 0.9 brought the app to Linux, on x64 and arm64, with sessions on the computer itself. It works as on Windows,
+shortcuts included. This part covers what differs.
+
+### Requirements and install on Linux
+
+- GNOME or KDE Plasma on Wayland, or GNOME on X11 on Ubuntu 24.04. The packages were installed and tried on Ubuntu
+  22.04 and 24.04, Debian 13, Fedora 43, openSUSE Tumbleweed and Leap 16, and Gentoo.
+- Your distribution's OpenSSH client, 8.5 or later, and an SSH agent with your key in it, as GNOME and KDE start one.
+- Unprivileged user namespaces, which keep the app's windows in a sandbox. They are on in every distribution above;
+  Ubuntu 24.04 and later allow them only to programs their packages name, so choose the deb there.
+
+Download the file for your computer from the
+[Releases page](https://github.com/renatorroliveira/terminal-remote-control/releases). `SHA256SUMS.txt` lists every
+file's checksum: with it in the same folder, `sha256sum --ignore-missing -c SHA256SUMS.txt` checks your download. 0.x
+releases are alpha builds and aren't signed.
+
+- **Ubuntu and Debian:** `sudo apt install ./TRC-<version>-linux-amd64.deb`, or `-arm64.deb` on arm64.
+- **Fedora:** `sudo dnf install --nogpgcheck ./TRC-<version>-linux-x86_64.rpm`, or `-aarch64.rpm` on arm64.
+- **openSUSE:** `sudo zypper install --allow-unsigned-rpm ./TRC-<version>-linux-x86_64.rpm`.
+- **Gentoo:** unpack `TRC-<version>-gentoo.tar.gz`, which holds a small Portage repository, into `/var/db/repos`, and
+  name it in `/etc/portage/repos.conf/trc.conf`:
+
+    ```ini
+    [trc]
+    location = /var/db/repos/trc-gentoo
+    auto-sync = no
+    ```
+
+    Then accept the testing keyword and install it:
+
+    ```sh
+    echo 'app-misc/trc-desktop-bin' | sudo tee /etc/portage/package.accept_keywords/trc
+    sudo emerge --ask app-misc/trc-desktop-bin
+    ```
+
+- **Any other, or without root:** make the AppImage runnable and start it:
+  `chmod +x TRC-<version>-linux-x86_64.AppImage`, then `./TRC-<version>-linux-x86_64.AppImage`. It needs FUSE 3
+  (`fusermount3`), which most desktops have, and adds nothing to your app menu.
+
+The packages add Terminal Remote Control to the app menu and the command `trc-desktop`. To update, install the newer
+file the same way. To remove the app, remove the package `trc-desktop` (`app-misc/trc-desktop-bin` on Gentoo) or
+delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each
+host's details and in This computer's, removes them first.
+
+### This computer on Linux
+
+This computer, first in the sidebar, is the computer itself: its sessions run on it with no SSH, in your login shell
+unless you choose another, and work like any host's, from restore to sharing and command navigation. They have your
+desktop's environment, so graphical programs, your SSH agent and the session bus work in them.
+
+- **Setup.** At first launch, and whenever its daemon is missing, TRC installs it in the TRC home, `~/.trc`, and
+  registers it with your user's service manager, so it starts when you log in and again if it crashes: with systemd as
+  `~/.config/systemd/user/trcd-<8 hexadecimal digits>.service`, with OpenRC as
+  `~/.config/rc/init.d/trcd-<8 hexadecimal digits>` in your default runlevel. Nothing asks for root. Without either,
+  the daemon runs on its own, and TRC says that nothing starts it at login.
+- **What survives.** Sessions keep running when you quit the app, when it crashes, and when the daemon is updated or
+  crashes. Under systemd, logging out ends their programs unless your user has lingering on
+  (`loginctl enable-linger`); your sessions come back when you log in and TRC connects, below their saved scrollback,
+  each in a new shell, as on any host [after a restart](#after-a-restart). This computer's state then reads
+  "programs end when you log out".
+
+This computer can't be forgotten, and its install location can't be moved. Remove daemon, in its details, ends its
+sessions, removes its service and deletes what it wrote; Connect installs it again.
+
+### The window on Linux
 
 The menus are behind one Menu button, at the top left of the window. Click it, or press F10 when focus is outside the
 terminal. In the terminal, F10 goes to the program: press Ctrl+F6 first. Drag the window by the strip beside the
@@ -847,8 +913,50 @@ or to paste with a middle click.
 The shortcuts are those of [Windows](#windows-keys), but for two that GNOME and KDE take: accessibility help is
 Ctrl+Shift+F1 and review mode Ctrl+Shift+F2. TRC refuses a shortcut the desktop needs, and says why.
 
+### Contrast, text size and animation on Linux
+
+With the System theme, TRC follows the desktop's light or dark style, and with every theme its High Contrast and
+Reduced Animation settings, as you change them. GNOME's Large Text makes the whole window larger.
+
+### Files and folders on Linux
+
+The TRC home is `~/.trc`, with the same files as on a Mac, or the folder `TRC_HOME` names. TRC's logs and Chromium's
+data are in `~/.config/Terminal Remote Control`. This computer's daemon keeps its binaries, sockets, logs, sessions and
+shell integration scripts in the TRC home, as on a host, and its service file in the folder named above.
+
+Without the app, this removes the daemon and its sessions. With systemd:
+
+```sh
+for unit in ~/.config/systemd/user/trcd-*.service; do
+    systemctl --user disable --now "$(basename "$unit")"
+    rm "$unit"
+done
+```
+
+With OpenRC:
+
+```sh
+for service in ~/.config/rc/init.d/trcd-*; do
+    name=$(basename "$service")
+    rc-service --user "$name" stop
+    rc-update --user delete "$name" default
+    rm "$service"
+done
+```
+
+Then end what is left and delete its folders, as in [Removing TRC by hand](#removing-trc-by-hand).
+
+### Troubleshooting on Linux
+
+| What happens                                            | What to do                                                                                                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Terminal Remote Control cannot run safely here"        | The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm. If you did, an administrator turned user namespaces off for everyone. |
+| The AppImage says "No suitable fusermount binary found" | Install FUSE 3 (`fuse3`), or the package for your distribution instead.                                                                                                               |
+| TRC says nothing starts This computer's daemon at login | Your user has no systemd or OpenRC session. Sessions keep running until you restart the computer, and come back when TRC next connects.                                               |
+| Orca says nothing in TRC                                | Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login.                   |
+| A session's programs ended when you logged out          | systemd ends them unless your user has lingering on: `loginctl enable-linger`.                                                                                                        |
+
 ## What's not there yet
 
-Later releases add the Linux app, and shell integration for the shells of WSL distributions on This computer on
-Windows. [The PRD](docs/PRD.md) has the
-full plan.
+Later releases add signed packages and automatic updates, and shell integration for the shells of WSL distributions on
+This computer on Windows. [The PRD](docs/PRD.md) has the full plan.

@@ -226,6 +226,6 @@ release.
 | ST-106 | Done; Ubuntu's restriction and arm64 are checked in CI             |        |
 | ST-107 | Done; first run pending                                            |        |
 | ST-108 | Not started                                                        |        |
-| ST-109 | Not started                                                        |        |
+| ST-109 | Done                                                               |        |
 | ST-110 | Not started                                                        |        |
 | ST-111 | Not started                                                        |        |
