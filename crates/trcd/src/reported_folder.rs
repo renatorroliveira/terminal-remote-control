@@ -43,6 +43,42 @@ pub fn start_folder(reported: &str, home: &str, windows: bool) -> (String, Optio
     }
 }
 
+/// The line that says a shell starts in the home folder, as its folder is gone (US-3.1.7).
+pub fn missing_folder_note(folder: &str) -> String {
+    format!("The folder {folder} no longer exists, so the shell starts in your home folder.")
+}
+
+/// Why a shell cannot start in `folder`, a folder a session reported, as the line to show, or `None` when it can. On
+/// Windows only a folder that reaches only this computer's drives is looked at, and any other is refused unseen:
+/// terminal output may have named it, and looking at a folder on a share connects to its server, which no escape
+/// sequence may make happen without a user action (SEC-06).
+pub fn folder_refusal(folder: &str, windows: bool, exists: impl FnOnce(&str) -> bool) -> Option<String> {
+    if let Some(note) = windows.then(|| unreached_note(folder)).flatten() {
+        Some(note)
+    } else if exists(folder) {
+        None
+    } else {
+        Some(missing_folder_note(folder))
+    }
+}
+
+/// Why a session whose holder speaks a holder protocol before 5 may not restart, as the reason to give, or `None` when
+/// it may: such a holder, from TRC 0.8.0, starts the shell again in the folder its shell last reported without
+/// checking it, so on Windows a folder that leads off this computer's drive letters, or cannot be checked, refuses the
+/// restart (SEC-06). It looks at the folder's path and links, so it runs off the core's event loop.
+pub fn unchecked_restart_refusal(folder: &str) -> Option<String> {
+    restart_refusal_for(folder, reach(folder))
+}
+
+/// The reason a restart in `folder`, which reaches `reach`, is refused, none when that is only the drive letters.
+fn restart_refusal_for(folder: &str, reach: Reach) -> Option<String> {
+    (reach != Reach::Drives).then(|| {
+        format!(
+            "This session started before TRC 0.8.1, which would start its shell again in {folder} without checking it, and that folder leads off this computer's drive letters or could not be checked; duplicate the session instead."
+        )
+    })
+}
+
 /// The line for a folder that reaches `reach`, none when that is only the drive letters.
 fn note_for(folder: &str, reach: Reach) -> Option<String> {
     match reach {
@@ -76,6 +112,10 @@ pub fn reach_with(folder: &str, link_of: &dyn Fn(&Path) -> io::Result<Option<Pat
     let mut path = PathBuf::from(folder);
     for _ in 0..=MAX_LINKS {
         let text = path.to_string_lossy();
+        if text.starts_with(r"\\?\Volume{") {
+            // A folder mounted from a volume, local or not: its path cannot say which.
+            return Reach::Unchecked;
+        }
         if !is_drive_path(&text) {
             return Reach::Elsewhere;
         }
@@ -173,6 +213,42 @@ mod tests {
             assert!(!is_drive_path(other), "{other}");
             assert_eq!(reach(other), Reach::Elsewhere, "{other}");
         }
+        let mounted = r"\\?\Volume{0b9d2e5a-1c2d-4e5f-8a9b-0c1d2e3f4a5b}\x";
+        assert_eq!(
+            reach(mounted),
+            Reach::Unchecked,
+            "a volume's own path cannot say whether it is local"
+        );
+    }
+
+    #[test]
+    fn refuses_a_folder_off_the_drives_on_windows_without_looking_at_it_sec_06() {
+        for share in [
+            r"\\files\team",
+            r"\\.\GLOBALROOT\Device\Mup\files\team",
+            r"\\.\\UNC\files\team",
+        ] {
+            let note = folder_refusal(share, true, |folder| panic!("looked at {folder}"));
+            assert_eq!(note, unreached_note(share));
+        }
+        assert_eq!(folder_refusal("//files/team", false, |_| true), None);
+        assert_eq!(folder_refusal(r"C:\Accounts\me", true, |_| true), None);
+        let gone = folder_refusal(r"C:\gone", true, |_| false);
+        assert_eq!(gone, Some(missing_folder_note(r"C:\gone")));
+        assert!(missing_folder_note("/gone").contains("/gone"));
+    }
+
+    /// A holder from TRC 0.8.0 restarts in the folder its shell reported unchecked, so the core refuses that restart
+    /// when the folder leads off the drive letters or cannot be checked (review round 5).
+    #[test]
+    fn refuses_an_unchecked_restart_off_the_drives_sec_06() {
+        assert_eq!(restart_refusal_for(r"C:\x", Reach::Drives), None);
+        for reach in [Reach::Elsewhere, Reach::Unchecked] {
+            let reason = restart_refusal_for(r"\\files\team", reach).unwrap();
+            assert!(reason.contains(r"in \\files\team without checking it"), "{reason}");
+            assert!(reason.contains("duplicate the session instead"), "{reason}");
+        }
+        assert!(unchecked_restart_refusal(r"\\files\team").is_some());
     }
 
     #[test]
@@ -230,6 +306,15 @@ mod tests {
         );
         let unreadable = |_: &Path| -> io::Result<Option<PathBuf>> { Err(io::ErrorKind::PermissionDenied.into()) };
         assert_eq!(reach_with(r"C:\repo\x", &unreadable), Reach::Unchecked);
+    }
+
+    /// A folder mounted from a volume is a link to `\\?\Volume{…}\`, local or not, which its path cannot say (review
+    /// round 5).
+    #[cfg(windows)]
+    #[test]
+    fn cannot_check_a_folder_mounted_from_a_volume() {
+        let table: &'static [(&str, &str)] = &[(r"C:\mnt\data", r"\\?\Volume{0b9d2e5a-1c2d-4e5f-8a9b-0c1d2e3f4a5b}\")];
+        assert_eq!(reach_with(r"C:\mnt\data\x", &links(table)), Reach::Unchecked);
     }
 
     /// In a `\\?\` path Windows follows a link before the `..` after it, so `\\?\C:\repo\share\..\x` reaches the share

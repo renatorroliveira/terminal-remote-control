@@ -12,10 +12,12 @@ use std::time::{Duration, Instant};
 
 use trc_protocol::frame::{self, Frame, FrameDecoder, FrameKind};
 use trc_protocol::{
-    AttachMode, ClientMessage, CreateSessionSpec, PROTOCOL_VERSION, ServerMessage, ServiceManager, SessionActivity,
-    SessionChange, SessionId, SessionInfo, SessionState, ShellKind, TerminalSize,
+    AttachMode, ClientMessage, CreateSessionSpec, ErrorCode, Integration, PROTOCOL_VERSION, ProfileOrigin,
+    ServerMessage, ServiceManager, SessionActivity, SessionChange, SessionId, SessionInfo, SessionState, ShellKind,
+    ShellProfile, TerminalSize,
 };
 use trcd::frame_io::{FrameReader, FrameSender};
+use trcd::holder::protocol::{HolderCommand, HolderEvent, HolderSpec, HolderStatus};
 use trcd::ipc::ReadHalf;
 use trcd::run_dir::RunDir;
 
@@ -561,6 +563,135 @@ async fn starts_a_new_session_in_the_home_folder_when_its_reported_folder_is_a_s
     client.until(|c| c.text(stream).contains("trc> ")).await;
     until_cd_prints(&mut client, stream, &windows).await;
     assert!(!client.text(stream).contains("drive letters"));
+}
+
+/// A holder from TRC 0.8.0, which speaks holder protocol 4: it reports `cwd` as its shell's folder and says over
+/// `restarts` each time the core passes a restart on, which such a holder makes in that folder unchecked.
+async fn serve_old_holder(
+    mut listener: trcd::ipc::Listener,
+    cwd: String,
+    restarts: tokio::sync::mpsc::UnboundedSender<()>,
+) {
+    let Ok(stream) = listener.accept().await else {
+        return;
+    };
+    let (read, write) = stream.into_split();
+    let (sender, _writer) = FrameSender::spawn(write);
+    let mut reader = FrameReader::new(read);
+    let control =
+        |event: &HolderEvent| frame::encode(FrameKind::Control, 0, &serde_json::to_vec(event).unwrap()).unwrap();
+    let spec = HolderSpec {
+        profile: ShellProfile {
+            id: "login".into(),
+            name: "Windows PowerShell".into(),
+            origin: ProfileOrigin::Login,
+            kind: ShellKind::Powershell,
+            path: r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe".into(),
+            args: vec![],
+            login: true,
+            env: BTreeMap::new(),
+            cwd: None,
+            integration: Integration::Auto,
+        },
+        cwd: Some(cwd.clone()),
+        env: BTreeMap::new(),
+        size: SIZE,
+        scrollback_lines: 1_000,
+        home: profile_folder(),
+        user: "tester".into(),
+        options: Default::default(),
+        data_dir: None,
+        integration_dir: None,
+        cwd_reported: false,
+    };
+    sender.send(control(&HolderEvent::Hello {
+        spec: Some(Box::new(spec)),
+        name: None,
+        proto: Some(4),
+    }));
+    sender.send(control(&HolderEvent::Status {
+        status: HolderStatus {
+            state: SessionState::Running,
+            pid: Some(1),
+            started_at: Some(1),
+            last_output_at: None,
+            exit: None,
+            failure: None,
+            title: None,
+            cwd: Some(cwd),
+            size: SIZE,
+            persistence_failure: None,
+            integration: None,
+        },
+    }));
+    while let Ok(Some(frame)) = reader.next().await {
+        let command = serde_json::from_slice::<HolderCommand>(&frame.payload);
+        if frame.kind == FrameKind::Control && matches!(command, Ok(HolderCommand::Restart)) {
+            let _ = restarts.send(());
+        }
+    }
+}
+
+/// Serves an old holder for session `id` where the core adopts it at start, until the returned task is aborted.
+fn plant_old_holder(
+    installed: &Installed,
+    id: &str,
+    cwd: &str,
+    restarts: tokio::sync::mpsc::UnboundedSender<()>,
+) -> tokio::task::JoinHandle<()> {
+    let pipe = installed.run().holder_socket(&SessionId(id.into()));
+    let listener = trcd::ipc::Listener::bind(&pipe).unwrap();
+    tokio::spawn(serve_old_holder(listener, cwd.into(), restarts))
+}
+
+/// A session whose holder came from TRC 0.8.0, before holder protocol 5, restarts its shell in the folder output
+/// reported without checking it, so the core refuses its restart when that folder is a share, and passes it on when it
+/// is on a drive letter (SEC-06, review round 5).
+#[tokio::test]
+async fn refuses_to_restart_an_older_holder_in_a_share_its_output_named() {
+    let installed = Installed::new();
+    let (restarted, mut restarts) = tokio::sync::mpsc::unbounded_channel();
+    let _share = plant_old_holder(&installed, "00000000000000f4", r"\\files\team", restarted.clone());
+    let _drive = plant_old_holder(&installed, "00000000000000f5", &profile_folder(), restarted);
+    let _core = installed.start_core();
+    let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
+    let share = SessionId("00000000000000f4".into());
+    let drive = SessionId("00000000000000f5".into());
+    client.send(&ClientMessage::Restart {
+        request_id: 7,
+        session: share,
+    });
+    let refused = client
+        .take(|m| {
+            matches!(
+                m,
+                ServerMessage::Error {
+                    request_id: Some(7),
+                    ..
+                }
+            )
+        })
+        .await;
+    let ServerMessage::Error { code, message, .. } = refused else {
+        unreachable!()
+    };
+    assert_eq!(code, ErrorCode::Unsupported);
+    assert!(
+        message.contains(r"started before TRC 0.8.1, which would start its shell again in \\files\team"),
+        "{message}"
+    );
+    client.send(&ClientMessage::Restart {
+        request_id: 8,
+        session: drive,
+    });
+    client
+        .take(|m| matches!(m, ServerMessage::Done { request_id: 8 }))
+        .await;
+    tokio::time::timeout(WAIT, restarts.recv()).await.unwrap().unwrap();
+    assert!(
+        restarts.try_recv().is_err(),
+        "only the drive letter's session restarted"
+    );
 }
 
 /// Ends every holder of the install, and with each its console host and shell, as a sign-out or a restart ends the

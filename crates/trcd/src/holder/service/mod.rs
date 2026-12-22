@@ -31,7 +31,7 @@ use super::stop_plan::{DEFAULT_GRACE, StopSignal, stop_plan};
 use crate::accept_backoff::AcceptBackoff;
 use crate::frame_io::{FrameReader, FrameSender};
 use crate::ipc::{Listener, ReadHalf, Stream, is_same_user};
-use crate::reported_folder::start_folder;
+use crate::reported_folder::{folder_refusal, start_folder};
 use crate::shell_integration::start::{Shell, ShellStart, integrated, probe_bash_major};
 use crate::time::{format_utc, now_millis};
 
@@ -282,7 +282,7 @@ impl Holder {
 
     /// Starts the session; a restore first brings back its saved scrollback, then starts the shell or reports the
     /// session as it ended (US-3.1).
-    fn start(&mut self, spec: HolderSpec, restore: Option<HolderRestore>) {
+    fn start(&mut self, mut spec: HolderSpec, restore: Option<HolderRestore>) {
         if self.spec.is_some() {
             return;
         }
@@ -301,13 +301,19 @@ impl Holder {
             Ok(terminal) => self.terminal = Some(terminal),
             Err(error) => return self.fail(format!("terminal emulator: {error}")),
         }
-        let notes = spec.notes.clone();
+        let starts_shell = restore.as_ref().is_none_or(|restore| restore.start_shell);
+        let note = if starts_shell { checked_folder(&mut spec) } else { None };
+        if note.is_some() {
+            self.status.cwd.clone_from(&spec.cwd);
+            self.status_dirty = true;
+        }
         self.spec = Some(spec);
-        let Some(restore) = restore else {
-            self.write_lines(&notes);
+        let Some(mut restore) = restore else {
+            self.write_lines(&Vec::from_iter(note));
             self.start_saving(0);
             return self.spawn();
         };
+        restore.lines.extend(note);
         let kept = self.replay_saved(&restore.lines);
         self.start_saving(kept);
         if restore.start_shell {
@@ -613,6 +619,18 @@ impl Holder {
 }
 
 /// How the session's shell starts, with shell integration unless it is off (US-5.1, P-73), and whether it has it.
+/// Checks a folder a session reported, once, before the shell starts there: when it is gone or, on Windows, leads off
+/// this computer's drive letters, the shell starts in the home folder, and this returns the line that says why. It
+/// runs in the session's own process, so a slow drive holds up only this session (SEC-06).
+fn checked_folder(spec: &mut HolderSpec) -> Option<String> {
+    if !std::mem::take(&mut spec.cwd_reported) {
+        return None;
+    }
+    let note = folder_refusal(spec.cwd.as_deref()?, cfg!(windows), |folder| Path::new(folder).is_dir())?;
+    spec.cwd = Some(spec.home.clone());
+    Some(note)
+}
+
 fn spawn_spec(spec: &HolderSpec, size: TerminalSize) -> (SpawnSpec, ShellIntegration) {
     let account = Account {
         home: spec.home.clone(),

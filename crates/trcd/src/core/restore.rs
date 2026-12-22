@@ -4,7 +4,6 @@
 use trc_protocol::{EndCause, ExitStatus, SessionState};
 
 use super::store::SessionMeta;
-use crate::reported_folder::unreached_note;
 use crate::time::format_utc;
 
 /// What happens to a session whose holder is gone.
@@ -68,25 +67,6 @@ pub fn ended_marker(cause: EndCause, at: u64) -> String {
         EndCause::ProcessesEnded | EndCause::Unspecified => {
             format!("Session ended on {}: its processes ended.", format_utc(at))
         }
-    }
-}
-
-/// The line that says a restored shell starts in the home folder, as its folder is gone (US-3.1.7).
-pub fn missing_folder_note(folder: &str) -> String {
-    format!("The folder {folder} no longer exists, so the shell starts in your home folder.")
-}
-
-/// Why a restored shell cannot start in `folder`, as the line to show, or `None` when it can. On Windows only a
-/// folder that reaches only this computer's drives is looked at, and any other is refused unseen: the shell reported it,
-/// so terminal output may have named it, and looking at a folder on a share connects to its server, which no escape
-/// sequence may make happen without a user action (SEC-06, `reported_folder`).
-pub fn folder_refusal(folder: &str, windows: bool, exists: impl FnOnce(&str) -> bool) -> Option<String> {
-    if let Some(note) = windows.then(|| unreached_note(folder)).flatten() {
-        Some(note)
-    } else if exists(folder) {
-        None
-    } else {
-        Some(missing_folder_note(folder))
     }
 }
 
@@ -189,25 +169,6 @@ mod tests {
         assert_eq!(
             ended_marker(EndCause::HostRestart, 0),
             "Session ended by a restart of the host on 1970-01-01 00:00:00 UTC."
-        );
-        assert!(missing_folder_note("/gone").contains("/gone"));
-    }
-
-    #[test]
-    fn refuses_a_folder_off_the_drives_on_windows_without_looking_at_it_sec_06() {
-        for share in [
-            r"\\files\team",
-            r"\\.\GLOBALROOT\Device\Mup\files\team",
-            r"\\.\\UNC\files\team",
-        ] {
-            let note = folder_refusal(share, true, |folder| panic!("looked at {folder}")).unwrap();
-            assert_eq!(Some(note), unreached_note(share));
-        }
-        assert_eq!(folder_refusal("//files/team", false, |_| true), None);
-        assert_eq!(folder_refusal(r"C:\Accounts\me", true, |_| true), None);
-        assert_eq!(
-            folder_refusal(r"C:\gone", true, |_| false),
-            Some(missing_folder_note(r"C:\gone"))
         );
     }
 }

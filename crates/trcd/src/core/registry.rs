@@ -215,7 +215,7 @@ mod tests {
                 options: SessionOptions::default(),
                 data_dir: None,
                 integration_dir: None,
-                notes: Vec::new(),
+                cwd_reported: false,
             },
             closing: false,
         }

@@ -12,9 +12,12 @@ use trc_protocol::{
 
 /// The stream of holder protocol 1's one attachment, and of an attachment a protocol 1 core makes.
 pub const SESSION_STREAM: u32 = 1;
-/// The holder protocol this build speaks; it also serves protocol 1 to 3 cores. Protocol 3 adds saving to disk, and
-/// protocol 4 the bell, finished commands and the shell's integration (US-5.3, P-75).
-pub const HOLDER_PROTOCOL: u32 = 4;
+/// The holder protocol this build speaks; it also serves protocol 1 to 4 cores. Protocol 3 adds saving to disk,
+/// protocol 4 the bell, finished commands and the shell's integration (US-5.3, P-75), and protocol 5 checks a folder a
+/// session reported before a shell starts there, a restart's too (SEC-06).
+pub const HOLDER_PROTOCOL: u32 = 5;
+/// The first holder protocol whose holders check a reported folder before a restart starts the shell there.
+pub const CHECKING_HOLDER_PROTOCOL: u32 = 5;
 
 /// What a holder needs to start its session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,10 +49,11 @@ pub struct HolderSpec {
     /// core could not write it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub integration_dir: Option<String>,
-    /// Lines written above the shell's first output, such as why it starts in the home folder rather than the folder
-    /// asked for (SEC-06); none from older cores.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub notes: Vec<String>,
+    /// Whether `cwd` is a folder a session reported, which terminal output can forge: the holder then checks it, in
+    /// its own process so a slow drive holds up only this session, before the shell starts there, and starts it in the
+    /// home folder below a line that says why when it is gone or, on Windows, leads off the drive letters (SEC-06).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cwd_reported: bool,
 }
 
 /// How a holder brings back a session whose processes ended (US-3.1): its saved scrollback, lines below it, and then

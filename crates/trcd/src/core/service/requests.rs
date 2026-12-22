@@ -7,12 +7,12 @@ use trc_protocol::{
 };
 
 use super::size::size_problem;
-use super::{ClientId, Core};
+use super::{ClientId, Core, CoreEvent};
 use crate::core::profiles::detect_profiles;
 use crate::core::registry::SessionRecord;
 use crate::core::restore::restart_marker;
-use crate::holder::protocol::{HolderCommand, HolderRestore, HolderSpec};
-use crate::reported_folder::start_folder;
+use crate::holder::protocol::{CHECKING_HOLDER_PROTOCOL, HolderCommand, HolderRestore, HolderSpec};
+use crate::reported_folder::unchecked_restart_refusal;
 use crate::session_id::new_session_id;
 use crate::time::now_millis;
 
@@ -110,6 +110,7 @@ impl Core {
             ClientMessage::Refresh { request_id, session } => Some(self.refresh(client, request_id, &session)),
             ClientMessage::RestartDaemon { request_id } => Some(self.restart_daemon(request_id)),
             ClientMessage::RemoveDaemon { request_id, grace_ms } => self.remove_daemon(client, request_id, grace_ms),
+            ClientMessage::Restart { request_id, session } => self.restart_request(client, request_id, session),
             other => Some(self.on_simple_request(other)),
         }
     }
@@ -142,7 +143,6 @@ impl Core {
                 session,
                 grace_ms,
             } => self.command_session(request_id, &session, &HolderCommand::Stop { grace_ms }),
-            ClientMessage::Restart { request_id, session } => self.restart(request_id, &session),
             ClientMessage::Close { request_id, session } => self.close(request_id, &session),
             ClientMessage::Resize {
                 request_id,
@@ -162,7 +162,9 @@ impl Core {
             ClientMessage::ClearScrollback { request_id, session } => {
                 self.saving_command(request_id, &session, &HolderCommand::ClearScrollback)
             }
-            ClientMessage::RestartDaemon { request_id } | ClientMessage::RemoveDaemon { request_id, .. } => {
+            ClientMessage::RestartDaemon { request_id }
+            | ClientMessage::RemoveDaemon { request_id, .. }
+            | ClientMessage::Restart { request_id, .. } => {
                 error(Some(request_id), ErrorCode::Internal, "routed elsewhere")
             }
         }
@@ -204,17 +206,13 @@ impl Core {
         let Some(profile) = profile.cloned() else {
             return error(Some(request_id), ErrorCode::BadRequest, "unknown shell profile");
         };
-        let home = &self.context.account.home;
-        // A folder a session reported, which terminal output can forge, starts the shell there only when it stays on
-        // the drive letters on Windows (SEC-06); one the user chose is theirs.
-        let (cwd, notes) = match spec.cwd {
-            Some(cwd) if spec.cwd_reported == Some(true) => {
-                let (folder, note) = start_folder(&cwd, home, cfg!(windows));
-                (folder, note.into_iter().collect())
-            }
-            Some(cwd) => (cwd, Vec::new()),
-            None => (profile.cwd.clone().unwrap_or_else(|| home.clone()), Vec::new()),
-        };
+        // A folder a session reported, which terminal output can forge, the holder checks before the shell starts there
+        // (SEC-06); one the user chose is theirs.
+        let cwd_reported = spec.cwd.is_some() && spec.cwd_reported == Some(true);
+        let cwd = spec
+            .cwd
+            .or_else(|| profile.cwd.clone())
+            .unwrap_or_else(|| self.context.account.home.clone());
         if !std::path::Path::new(&cwd).is_absolute() {
             return error(
                 Some(request_id),
@@ -239,14 +237,13 @@ impl Core {
             options: spec.options.unwrap_or_default(),
             data_dir: self.session_data_dir(&id),
             integration_dir: None,
-            notes: Vec::new(),
+            cwd_reported,
         };
         let info = self
             .registry
             .insert(SessionRecord::new(id.clone(), holder_spec.clone(), spec.name.clone()));
         tracing::info!(session = %id.0, "session created");
-        // The notes go to the holder only, so a later restore of the saved session does not repeat them.
-        self.launch(id.clone(), HolderSpec { notes, ..holder_spec }, spec.name, None);
+        self.launch(id.clone(), holder_spec, spec.name, None);
         self.persist(&id);
         self.broadcast(&ServerMessage::SessionEvent {
             change: SessionChange::Created { session: info.clone() },
@@ -289,6 +286,51 @@ impl Core {
         }
         self.holder_command(session, command);
         ServerMessage::Done { request_id }
+    }
+
+    /// Restarts a session. A holder from before holder protocol 5, TRC 0.8.0's, starts the shell again in the folder
+    /// its shell last reported without checking it, which terminal output can forge, so on Windows the core checks that
+    /// folder first, on a blocking thread as a slow drive may hold it up, and answers later (SEC-06).
+    fn restart_request(&mut self, client: ClientId, request_id: u32, session: SessionId) -> Option<ServerMessage> {
+        let unchecking = self
+            .holders
+            .get(&session)
+            .is_some_and(|link| link.proto < CHECKING_HOLDER_PROTOCOL);
+        let folder = self.registry.get(&session).and_then(|record| record.info.cwd.clone());
+        let (true, true, Some(folder)) = (cfg!(windows), unchecking, folder) else {
+            return Some(self.restart(request_id, &session));
+        };
+        let events = self.events_tx.clone();
+        tokio::task::spawn_blocking(move || {
+            let refusal = unchecked_restart_refusal(&folder);
+            let checked = CoreEvent::RestartChecked {
+                client,
+                request_id,
+                session,
+                refusal,
+            };
+            let _ = events.blocking_send(checked);
+        });
+        None
+    }
+
+    /// Answers a restart whose folder the core checked: refused as one this session's holder cannot make safely, or
+    /// made as any other.
+    pub(super) fn restart_checked(
+        &mut self,
+        client: ClientId,
+        request_id: u32,
+        session: &SessionId,
+        refusal: Option<String>,
+    ) {
+        let reply = match refusal {
+            Some(reason) => {
+                tracing::info!(session = %session.0, "restart refused: an older holder would not check its folder");
+                error(Some(request_id), ErrorCode::Unsupported, &reason)
+            }
+            None => self.restart(request_id, session),
+        };
+        self.reply(client, &reply);
     }
 
     /// Restarts a session's shell; one without a holder gets a new one that first shows its saved scrollback.

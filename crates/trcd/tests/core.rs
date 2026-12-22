@@ -219,6 +219,37 @@ async fn runs_a_session_and_relays_input_and_output() {
     stop(core);
 }
 
+/// Duplicate asks for the folder a session reported, which its holder checks before the shell starts there: one that is
+/// gone starts the shell in the home folder below one line that says so (US-1.10.5, SEC-06, review round 5).
+#[tokio::test]
+async fn starts_a_duplicate_whose_reported_folder_is_gone_in_the_home_folder() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted(&installed.core_socket()).await;
+    let gone = installed.home.join("trc-gone").to_string_lossy().into_owned();
+    let spec = CreateSessionSpec {
+        cwd: Some(gone.clone()),
+        cwd_reported: Some(true),
+        ..create_spec(None)
+    };
+    client.send(&ClientMessage::Create { request_id: 1, spec });
+    let ServerMessage::Created { session, .. } = client
+        .take(|m| matches!(m, ServerMessage::Created { request_id: 1, .. }))
+        .await
+    else {
+        unreachable!()
+    };
+    let stream = attach(&mut client, 2, &session.id).await;
+    client.until(|c| prompted(&c.text(stream))).await;
+    client.input(stream, "pwd\r");
+    let home = installed.home.to_string_lossy().into_owned();
+    client.until(|c| c.text(stream).contains(&format!("{home}\r\n"))).await;
+    let note = format!("The folder {gone} no longer exists");
+    let text = client.text(stream);
+    assert_eq!(text.matches(&note).count(), 1, "{text}");
+    stop(core);
+}
+
 #[tokio::test]
 async fn renames_reorders_and_lists_sessions() {
     let installed = Installed::new();

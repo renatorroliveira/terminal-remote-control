@@ -168,7 +168,7 @@ fn umask_spec() -> HolderSpec {
         options: Default::default(),
         data_dir: None,
         integration_dir: None,
-        notes: Vec::new(),
+        cwd_reported: false,
     }
 }
 

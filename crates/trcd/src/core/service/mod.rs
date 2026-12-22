@@ -161,6 +161,14 @@ enum CoreEvent {
     HolderAdopted(Box<Adopted>),
     /// A holder that was silent when the core started never introduced itself.
     HolderLost(SessionId),
+    /// The folder a restart of a session with an older holder would start the shell in has been checked, off the event
+    /// loop: `refusal` says why the restart is refused, or is `None` when it may go ahead.
+    RestartChecked {
+        client: ClientId,
+        request_id: u32,
+        session: SessionId,
+        refusal: Option<String>,
+    },
 }
 
 impl Core {
@@ -274,6 +282,12 @@ impl Core {
             CoreEvent::HolderClosed(session) => self.on_holder_closed(&session),
             CoreEvent::HolderAdopted(found) => self.on_late_adoption(*found),
             CoreEvent::HolderLost(session) => self.recover_lost(&session),
+            CoreEvent::RestartChecked {
+                client,
+                request_id,
+                session,
+                refusal,
+            } => self.restart_checked(client, request_id, &session, refusal),
         }
     }
 

@@ -3,13 +3,12 @@
 //! below its saved scrollback, or as it ended (P-40, P-41).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use trc_protocol::{EndCause, RestoreInfo, ServerMessage, SessionChange, SessionId, SessionInfo, SessionState};
 
 use super::Core;
 use crate::core::registry::SessionRecord;
-use crate::core::restore::{Recovery, ended_exit, ended_marker, folder_refusal, recovery, restore_marker};
+use crate::core::restore::{Recovery, ended_exit, ended_marker, recovery, restore_marker};
 use crate::core::store::SessionMeta;
 use crate::holder::protocol::{HolderCommand, HolderRestore, HolderSpec};
 use crate::time::now_millis;
@@ -148,13 +147,7 @@ impl Core {
         let SessionMeta { mut info, mut spec, .. } = meta;
         spec.data_dir = Some(self.context.store.session_dir(&info.id).to_string_lossy().into_owned());
         let restore = match plan {
-            Recovery::Restore { after_host_restart } => restoring(
-                &mut info,
-                &mut spec,
-                &self.context.account.home,
-                after_host_restart,
-                now,
-            ),
+            Recovery::Restore { after_host_restart } => restoring(&mut info, &mut spec, after_host_restart, now),
             Recovery::Keep { ended } => kept(&mut info, ended, now),
         };
         Recovered {
@@ -174,24 +167,14 @@ struct Recovered {
     restore: HolderRestore,
 }
 
-/// Sets a session up to start its shell again in its last folder, or the home folder when that one is gone or, on
-/// Windows, not on a drive letter (SEC-06).
-fn restoring(
-    info: &mut SessionInfo,
-    spec: &mut HolderSpec,
-    home: &str,
-    after_host_restart: bool,
-    now: u64,
-) -> HolderRestore {
-    let mut lines = vec![restore_marker(after_host_restart, now)];
+/// Sets a session up to start its shell again in its last folder, which its new holder checks first and gives up for
+/// the home folder, with a line that says why, when it is gone or, on Windows, leads off the drive letters (SEC-06):
+/// looking at it here would hold up the core, and every session with it, on a slow drive.
+fn restoring(info: &mut SessionInfo, spec: &mut HolderSpec, after_host_restart: bool, now: u64) -> HolderRestore {
+    let lines = vec![restore_marker(after_host_restart, now)];
     if let Some(folder) = info.cwd.clone().or_else(|| spec.cwd.clone()) {
-        match folder_refusal(&folder, cfg!(windows), |folder| Path::new(folder).is_dir()) {
-            None => spec.cwd = Some(folder),
-            Some(note) => {
-                lines.push(note);
-                spec.cwd = Some(home.to_owned());
-            }
-        }
+        spec.cwd = Some(folder);
+        spec.cwd_reported = true;
     }
     info.state = SessionState::Starting;
     info.cwd.clone_from(&spec.cwd);
