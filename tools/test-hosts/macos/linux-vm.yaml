@@ -1,0 +1,14 @@
+# The Ubuntu VM from which mac-host.yml reaches its Mac (P-148).
+vmType: vz
+images:
+    - location: https://cloud-images.ubuntu.com/releases/noble/release-20261017/ubuntu-24.04-server-cloudimg-amd64.img
+      arch: x86_64
+      digest: sha256:04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94
+cpus: 3
+memory: 8GiB
+disk: 30GiB
+mounts:
+    - location: '@REPOSITORY@'
+containerd:
+    system: false
+    user: false

@@ -1,0 +1,58 @@
+name: mac host
+
+# A macOS host in the Linux app (US-4.5, US-7.1.1, P-148), which no other check reaches, as macOS runs only on Macs: an
+# Intel runner is the host, whose login session runs the daemon as a LaunchAgent, and the app runs its end-to-end specs
+# in an Ubuntu VM on it and connects back over ssh. Run it by hand; it takes a Mac runner for most of an hour.
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+env:
+    LIMA: 2.3.0
+    LIMA_SHA256: d58bc7d6b8158d638720d8c8fdb17eb58527dfead6a29a5b60f48a35ee4a65a6
+
+jobs:
+    linux-app:
+        name: the Linux app on a macOS host
+        runs-on: macos-15-intel
+        timeout-minutes: 90
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24
+            - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+              with:
+                  toolchain: 1.99.1
+                  targets: aarch64-apple-darwin,x86_64-apple-darwin
+            - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              with:
+                  version: 0.17.1
+            - run: tools/fetch-libghostty.sh
+              env:
+                  TRC_LIBGHOSTTY_HASH_ONLY: 1
+            - run: node tools/build-daemon/build-daemon.ts --only darwin-universal
+            # The runner takes ssh logins with this job's own key, from its own VM.
+            - run: |
+                  mkdir -m 700 -p mac-host ~/.ssh
+                  ssh-keygen -q -t ed25519 -N '' -f mac-host/id_ed25519
+                  cat mac-host/id_ed25519.pub >> ~/.ssh/authorized_keys
+                  chmod 600 ~/.ssh/authorized_keys
+                  sudo hostname trc-mac
+                  sudo launchctl enable system/com.openssh.sshd
+                  sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
+                  ssh -i mac-host/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=accept-new 127.0.0.1 launchctl print "gui/$(id -u)" > /dev/null
+            - run: |
+                  mkdir "$RUNNER_TEMP/lima"
+                  curl -fsSL -o "$RUNNER_TEMP/lima.tar.gz" "https://github.com/lima-vm/lima/releases/download/v$LIMA/lima-$LIMA-Darwin-x86_64.tar.gz"
+                  echo "$LIMA_SHA256  $RUNNER_TEMP/lima.tar.gz" | shasum -a 256 -c -
+                  tar -xzf "$RUNNER_TEMP/lima.tar.gz" -C "$RUNNER_TEMP/lima"
+                  echo "$RUNNER_TEMP/lima/bin" >> "$GITHUB_PATH"
+            - run: |
+                  sed "s|@REPOSITORY@|$GITHUB_WORKSPACE|" tools/test-hosts/macos/linux-vm.yaml > "$RUNNER_TEMP/trc-linux.yaml"
+                  limactl start --tty=false --timeout 15m "$RUNNER_TEMP/trc-linux.yaml"
+            - run: limactl shell trc-linux "$GITHUB_WORKSPACE/tools/test-hosts/macos/from-linux.sh" "$GITHUB_WORKSPACE" "$USER"
