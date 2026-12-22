@@ -1,5 +1,5 @@
 import type { Terminal } from '@xterm/xterm';
-import { cellLine, logicalEnd, logicalStart } from './buffer-lines';
+import { cellLine, logicalEnd, logicalLine, logicalStart } from './buffer-lines';
 import { columnToOffset } from './text-geometry';
 
 /** An edit of the line at the cursor: characters to delete on either side of it, then text to type (A11Y-09.6). */
@@ -61,6 +61,8 @@ export class LineEdits {
     #composition: { readonly line: CursorLine; readonly plain: boolean } | undefined;
     /** How much text before the cursor Chromium has deleted from the DOM since the rows last followed the terminal. */
     #deleted = 0;
+    /** The cursor's line as the terminal had it when the rows last followed it. */
+    #shown: string | undefined;
 
     /** Reads edits of `rows`. */
     constructor(rows: EditedRows) {
@@ -75,6 +77,7 @@ export class LineEdits {
     /** The rows show the terminal's text again. */
     synced(): void {
         this.#deleted = 0;
+        this.#shown = this.#terminalLine();
     }
 
     /**
@@ -98,7 +101,10 @@ export class LineEdits {
         return change;
     }
 
-    /** An input method starts composing, over the text it selected or found at the cursor, if any. */
+    /**
+     * An input method starts composing, over the text it selected or found at the cursor, if any. With nothing selected
+     * the rows must follow the terminal by now, the cursor's among them, for the text to be put at the cursor.
+     */
     startComposition(): void {
         this.#composition = { line: this.#cursorLine(), plain: this.insertion('').kind === 'plain' && hasRange() };
     }
@@ -111,13 +117,14 @@ export class LineEdits {
             return PLAIN;
         }
         const { line } = composition;
-        if (line.cursor === 0 && line.collapsed) {
-            // Nothing before the cursor could change, and Chromium composes in the row above when this one is empty.
+        const now = [...line.starts.keys()].map((row) => this.#rows.element(row)?.textContent ?? '').join('');
+        const head = line.text.slice(0, line.cursor);
+        if (line.collapsed && now === line.text && !head.endsWith(text)) {
+            // Chromium composed in another row, as it does in the row above when the cursor's is empty.
             return PLAIN;
         }
-        const now = [...line.starts.keys()].map((row) => this.#rows.element(row)?.textContent ?? '').join('');
         const tail = line.text.slice(line.cursor);
-        if (now === `${line.text.slice(0, line.cursor)}${text}${tail}`) {
+        if (now === `${head}${text}${tail}`) {
             return PLAIN;
         }
         if (!now.endsWith(tail)) {
@@ -125,7 +132,7 @@ export class LineEdits {
         }
         return {
             kind: 'edit',
-            edit: headEdit(line.text.slice(0, line.cursor), now.slice(0, now.length - tail.length)),
+            edit: headEdit(head, now.slice(0, now.length - tail.length)),
         };
     }
 
@@ -139,10 +146,16 @@ export class LineEdits {
             : { kind: 'edit', edit: { before: selected.beforeCount, after: selected.afterCount, text } };
     }
 
-    /** How much of the selection lies on each side of the cursor, or undefined when it does not touch it. */
+    /**
+     * How much of the selection lies on each side of the cursor, or undefined when it does not touch it, or lies in text
+     * the terminal has changed since the rows showed it.
+     */
     #selected() {
         const selection = getSelection();
         if (selection === null || selection.rangeCount === 0) {
+            return undefined;
+        }
+        if (this.#shown !== this.#terminalLine()) {
             return undefined;
         }
         const range = selection.getRangeAt(0);
@@ -163,6 +176,13 @@ export class LineEdits {
         const point = this.#rows.point(node, offset);
         const start = point === undefined ? undefined : line.starts.get(point.row);
         return point === undefined || start === undefined ? undefined : start + point.offset;
+    }
+
+    /** The logical line the cursor is on, as the terminal has it, and the cursor in it. */
+    #terminalLine(): string {
+        const buffer = this.#rows.terminal.buffer.active;
+        const cursorRow = buffer.baseY + buffer.cursorY;
+        return `${cursorRow}:${buffer.cursorX}:${logicalLine(buffer, logicalStart(buffer, cursorRow)).text}`;
     }
 
     /** The logical line the cursor is on, as the DOM shows it. */

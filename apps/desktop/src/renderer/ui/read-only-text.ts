@@ -13,6 +13,7 @@ const kept = new WeakSet<TextControl>();
  * Before Chromium 158, a field with `readonly` ignores those keys and shows no caret (https://crbug.com/40801366), so
  * only a mouse or a screen reader's own commands could read it (A11Y-03, WCAG 2.1.1). Here the field is editable to Chromium and read-only to
  * assistive technology, and every edit is refused; what cannot be, an input method's composition, is put back.
+ * Drop this once Electron has Chromium 158.
  */
 export function keepReadOnly(field: TextControl | null): void {
     if (field === null || kept.has(field)) {

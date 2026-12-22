@@ -45,7 +45,7 @@ export class ReviewField {
     #start = 0;
     #offsets: readonly number[] = [];
     #noticed = false;
-    /** The selection last reported, while it lasts. */
+    /** The selection last reported, or that Find made, while it lasts. */
     #reported: string | undefined;
 
     /** A review field for `host`, reading the buffer with `read`. */
@@ -97,6 +97,7 @@ export class ReviewField {
     /** Selects columns `start` to `end` of a line, loading its page, as find does (A11Y-03.6). */
     select(line: number, start: number, end: number): void {
         this.#select({ line, column: start }, { line, column: end });
+        this.#reported = this.#selection();
     }
 
     /**
@@ -150,14 +151,19 @@ export class ReviewField {
 
     /** Reports the selection unless it is the one reported last: PRIMARY may hold another app's since (P-130). */
     #report(): void {
-        const { selectionStart, selectionEnd, value } = this.element;
-        const [start, end] = [this.#position(selectionStart), this.#position(selectionEnd)];
-        const selection =
-            selectionStart < selectionEnd ? `${start.line}:${start.column}/${end.line}:${end.column}` : undefined;
+        const selection = this.#selection();
         if (selection !== undefined && selection !== this.#reported) {
+            const { selectionStart, selectionEnd, value } = this.element;
             this.#options.onSelected?.(value.slice(selectionStart, selectionEnd));
         }
         this.#reported = selection;
+    }
+
+    /** Where the selection starts and ends in the buffer's text, or undefined when it is empty. */
+    #selection(): string | undefined {
+        const { selectionStart, selectionEnd } = this.element;
+        const [start, end] = [this.#position(selectionStart), this.#position(selectionEnd)];
+        return selectionStart < selectionEnd ? `${start.line}:${start.column}/${end.line}:${end.column}` : undefined;
     }
 
     #key(event: KeyboardEvent): void {

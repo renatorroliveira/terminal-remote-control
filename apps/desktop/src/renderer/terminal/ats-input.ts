@@ -9,6 +9,8 @@ export interface InputSink {
     send(text: string): void;
     /** Shift+PageUp and Shift+PageDown scroll the view. */
     page(direction: 'up' | 'down'): void;
+    /** An input method is about to compose, at the cursor unless it selected text to compose over. */
+    composing(): void;
     /** The IME composition ended; rows may need rebuilding. */
     composed(): void;
     /** The user pasted or dropped text. */
@@ -98,7 +100,10 @@ export function attachInput(target: InputTarget, sink: InputSink): () => void {
         pressed = undefined;
         make(typed ? { kind: 'plain' } : changeOf(event.inputType, text ?? '', edits), text);
     };
-    const onCompositionStart = (): void => edits.startComposition();
+    const onCompositionStart = (): void => {
+        sink.composing();
+        edits.startComposition();
+    };
     const onCompositionEnd = (event: CompositionEvent): void => {
         make(edits.endComposition(event.data), event.data);
         sink.composed();

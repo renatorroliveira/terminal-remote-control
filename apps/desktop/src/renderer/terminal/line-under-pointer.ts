@@ -18,6 +18,7 @@ interface Row {
  * field's (`AXPlatformNodeWin::get_offsetAtPoint`, Chromium 156). So while the pointer rests on the field with no button
  * down, the row under it is laid over the field as such text, unseen. It goes at the first press, scroll or edit; the
  * press that hit it, which Chromium no longer gives to the field, places the caret and selects as one in the field does.
+ * Drop this once Chromium answers for text fields.
  */
 export class LineUnderPointer {
     readonly #field: HTMLTextAreaElement;

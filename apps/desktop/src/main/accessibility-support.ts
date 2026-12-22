@@ -55,7 +55,8 @@ const MAGNIFIER_FEATURES = ['nativeAPIs', 'webContents'] as const;
  * The accessibility features to turn on for GNOME Magnifier, or `undefined` to leave them. Chromium builds its
  * accessibility tree once a client asks about it, as Orca does, but the Magnifier only listens for caret and focus
  * events, which without a tree never come. These features do not count as a screen reader, so screen-reader mode stays
- * as it is; and once on they stay on, as another client may use them by then.
+ * as it is; and once on they stay on, as another client may use them by then. Drop this once Chromium builds its tree for a
+ * client that only listens.
  */
 export function magnifierFeatures(on: boolean, active: readonly string[]): readonly string[] | undefined {
     const missing = MAGNIFIER_FEATURES.some((feature) => !active.includes(feature));

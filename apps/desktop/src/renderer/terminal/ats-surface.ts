@@ -14,6 +14,9 @@ export interface CellSize {
 
 type DomPoint = readonly [Text, number];
 
+/** The secondary mouse button. */
+const SECONDARY = 2;
+
 /** How many selected lines the OS sees at most (A11Y-04.7, S3a). */
 export const SELECTION_CAP = 5_000;
 
@@ -34,7 +37,8 @@ export interface AtsSurfaceOptions {
  * are the focused surface's own. In a block of its own, as the other rows are, the caret would move in an element
  * without the focus, which GNOME Magnifier ignores, and have no bounds at the row's end (A11Y-13.3, S10). The other rows
  * stay blocks: Orca itself speaks what is inserted into the focused element after Return, so with every row inline it
- * would read all output beside the announcer, whatever the user muted (A11Y-02, R9).
+ * would read all output beside the announcer, whatever the user muted (A11Y-02, R9). Drop it once GNOME Magnifier follows
+ * a caret outside the focused element.
  */
 export class AtsSurface {
     readonly #terminal: Terminal;
@@ -99,6 +103,12 @@ export class AtsSurface {
                 scheduler.request();
             }
         };
+        // Where opening the context menu selects the word under the pointer, as on macOS, the user chose it too.
+        const onContextMenu = (event: MouseEvent): void => {
+            if (event.button === SECONDARY) {
+                this.#userSelection = currentSelection();
+            }
+        };
         const onDoubleClick = (): void => {
             const selection = document.getSelection();
             if (selection !== null) {
@@ -109,6 +119,7 @@ export class AtsSurface {
         document.addEventListener('selectionchange', onSelection);
         this.#element.addEventListener('pointerdown', onPointerDown);
         this.#element.addEventListener('dblclick', onDoubleClick);
+        this.#element.addEventListener('contextmenu', onContextMenu);
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
         return () => {
@@ -116,6 +127,7 @@ export class AtsSurface {
             document.removeEventListener('selectionchange', onSelection);
             this.#element.removeEventListener('pointerdown', onPointerDown);
             this.#element.removeEventListener('dblclick', onDoubleClick);
+            this.#element.removeEventListener('contextmenu', onContextMenu);
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerUp);
         };

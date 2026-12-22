@@ -165,6 +165,72 @@ describe.each([
         expect(sent).toEqual(['にほ', 'é']);
     });
 
+    it('sends composed text once, and shows it, while the view is scrolled up (A11Y-09.4)', async () => {
+        const { view, sent } = await terminalShowing(`${'line\r\n'.repeat(100)}$ git commit -m "`, inline);
+        view.terminal.scrollLines(-1);
+        await frames();
+        await compose('に');
+        expect(view.surface.textContent).toContain('$ git commit -m "に');
+        await commit('日本');
+        view.terminal.scrollLines(-50);
+        await frames();
+        await compose('´');
+        await commit('é');
+        expect(sent).toEqual(['日本', 'é']);
+    });
+
+    it.each([
+        ['moved along the line', '\u001b[1;9H', '$ abcdef'],
+        ['moved to its start', '\r', '$ abcdef'],
+        ['followed a new, shorter line', '\r\u001b[K$ ab', '$ ab'],
+        ['went to a new row', '\r\n$ ', '$ '],
+    ])('sends composed text once where the cursor %s and no frame has shown it yet', async (_what, output, line) => {
+        const { view, sent } = await terminalShowing('$ abcdef\u001b[1;5H', inline);
+        await new Promise<void>((parsed) => {
+            view.terminal.write(output, () => {
+                view.surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+                const caret = getSelection();
+                const text = caret?.anchorNode as Text;
+                expect(text.data.trimEnd()).toBe(line.trimEnd());
+                text.insertData(caret?.anchorOffset ?? 0, '日');
+                view.surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '日' }));
+                parsed();
+            });
+        });
+        expect(sent).toEqual(['日']);
+    });
+
+    it('refuses an edit of text that has changed since it was shown, rather than guess (A11Y-09.6)', async () => {
+        const { view, sent } = await terminalShowing('$ say helo', inline);
+        const text = view.surface.querySelector('[data-row="0"]')?.firstChild as Text;
+        await new Promise<void>((parsed) => {
+            view.terminal.write('\r\u001b[K$ rm -rf build', () => {
+                getSelection()?.setBaseAndExtent(text, 6, text, 10);
+                const data = { bubbles: true, cancelable: true, inputType: 'insertText', data: 'hello' };
+                view.surface.dispatchEvent(new InputEvent('beforeinput', data));
+                parsed();
+            });
+        });
+        expect(sent).toEqual([]);
+    });
+
+    it('sends nothing for a composition that leaves the word it was over as it was', async () => {
+        const { view, sent } = await terminalShowing('$ say hello', inline);
+        view.surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+        view.surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'hello' }));
+        expect(sent).toEqual([]);
+    });
+
+    it('takes a word the context menu selected, as macOS does, for the user’s', async () => {
+        const { view, sent } = await terminalShowing('$ git commit', inline);
+        const text = view.surface.querySelector('[data-row="0"]')?.firstChild as Text;
+        getSelection()?.setBaseAndExtent(text, 6, text, 12);
+        view.surface.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 }));
+        await frames();
+        await commit('dictated');
+        expect(sent).toEqual(['dictated']);
+    });
+
     it('sends every syllable when the next starts as the last is committed, as in Korean', async () => {
         const { view, sent } = await terminalShowing('$ ', inline);
         await compose('가');

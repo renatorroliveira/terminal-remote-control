@@ -853,6 +853,14 @@ export class TerminalView {
                 this.#scheduler.request();
             },
             page: (direction: 'up' | 'down'): void => this.terminal.scrollPages(direction === 'up' ? -1 : 1),
+            composing: (): void => {
+                // Composing is typing: it goes to the cursor, which the view scrolls to and the rows must show by now.
+                if (getSelection()?.isCollapsed !== false) {
+                    this.terminal.scrollToBottom();
+                    this.#ats.update();
+                    this.#ats.placeCaret();
+                }
+            },
             composed: (): void => {
                 this.#ats.resetRows();
                 // At once: the next composition may start before a frame, over rows that would still be empty.

@@ -139,6 +139,8 @@ describe('ReviewField: what the user selected (US-7.1.2, P-130)', () => {
         field.open('Review');
         field.element.blur();
         field.select(0, 0, 4);
+        field.element.focus();
+        release(field, 'keyup');
         expect(selected).toEqual([]);
         field.selectLines({ line: 0, column: 0 }, { line: 1, column: 4 });
         expect(selected).toEqual(['line 0\nline']);
