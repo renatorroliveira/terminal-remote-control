@@ -166,8 +166,10 @@ take_lock() {
     echo $$ >"$lock/pid"
 }
 
+# Asks head for 1 byte to see whether it takes -c: a Mac's refuses 0. It may read
+# past the binary, as the app sends nothing more until the daemon is installed.
 read_exact() {
-    if head -c 0 </dev/null >/dev/null 2>&1; then
+    if head -c 1 </dev/null >/dev/null 2>&1; then
         head -c "$1" >"$2"
     elif command -v dd >/dev/null 2>&1; then
         dd bs=1 count="$1" of="$2" 2>/dev/null

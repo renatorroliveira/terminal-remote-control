@@ -39,8 +39,44 @@ Host trc-mac-gui
     UserKnownHostsFile $run/known_hosts
     ConnectTimeout 5
 CONFIG
-ssh -F "$run/ssh_config" -o BatchMode=yes trc-mac-gui sw_vers
+on_mac() {
+    ssh -F "$run/ssh_config" -o BatchMode=yes trc-mac-gui "$@"
+}
+on_mac sw_vers
+
+# How fast this VM reaches its Mac, which every wait in the specs includes: three logins, then 20 MiB each way.
+seconds() {
+    started=$(date +%s%N)
+    "$@"
+    echo "$(((($(date +%s%N) - started)) / 1000000)) ms: $*" | cut -c1-120
+}
+seconds on_mac true
+seconds on_mac true
+seconds on_mac true
+head -c 20971520 /dev/zero >/tmp/zeros
+seconds on_mac 'cat >/dev/null' </tmp/zeros
+seconds on_mac 'head -c 20971520 /dev/zero' >/tmp/received
+tail -n 1 /tmp/received | tr -d '\0'
+# What the installer did on a Mac up to 0.8.1, as a Mac's head refuses to read nothing.
+on_mac 'head -c 0 </dev/null; echo "head -c 0: status $?"; head -c 1 </dev/null; echo "head -c 1: status $?"' 2>&1
+seconds on_mac 'dd bs=1 count=4000000 of=/dev/null 2>/dev/null' </tmp/zeros
+cat "$work/apps/desktop/resources/daemon/manifest.json"
+uptime
 
 cd "$work"
 pnpm install --frozen-lockfile
-TRC_E2E_HOST=trc-mac-gui pnpm test:e2e commands daemon quit restore shared terminal
+# Each step of the app's connections, from its own log, then what the first failed tests saw.
+report() {
+    uptime
+    find /tmp -path '*/trc-e2e-*/user-data/logs/connection-host.log' 2>/dev/null | head -n 3 | while read -r log; do
+        echo "== $log"
+        grep '"connection state"' "$log" | head -n 12
+    done
+    find apps/desktop/test-results -name error-context.md 2>/dev/null | head -n 4 | while read -r file; do
+        echo "== $file"
+        head -n 80 "$file"
+    done
+}
+trap report EXIT
+# The VM draws in software on a shared runner, so a test gets twice the suite's own limit.
+TRC_E2E_HOST=trc-mac-gui pnpm test:e2e commands daemon quit restore shared terminal --timeout 120000
