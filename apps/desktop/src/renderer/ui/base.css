@@ -59,4 +59,9 @@
         clip-path: inset(50%);
         white-space: nowrap;
     }
+
+    /* The live regions follow the shell, which is as tall as the window: at the top they never make the page scroll. */
+    .trc-visually-hidden[aria-live] {
+        inset-block-start: 0;
+    }
 }

@@ -25,6 +25,18 @@ test('hides the empty content view on Windows and Linux, where screen readers’
     await app.close();
 });
 
+test('the page itself never scrolls, so it shows no scrollbar beside the app’s own', async () => {
+    const app = await launchApp();
+    const window = await app.firstWindow();
+    await window.getByRole('main', { name: 'Terminal Remote Control' }).waitFor();
+    const beyond = await window.evaluate(() => {
+        const page = document.documentElement;
+        return [page.scrollHeight - page.clientHeight, page.scrollWidth - page.clientWidth];
+    });
+    expect(beyond).toEqual([0, 0]);
+    await app.close();
+});
+
 test('starts the connection host as a utility process (US-1.5)', async () => {
     const app = await launchApp();
     await app.firstWindow();
