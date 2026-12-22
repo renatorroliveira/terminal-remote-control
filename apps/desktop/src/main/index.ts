@@ -10,6 +10,7 @@ import { keymapFor } from '../shared/settings';
 import { windowsTrcd } from '../shared/windows-helper';
 import { aboutPanelOptions } from './about-panel';
 import { relayAccessibility } from './accessibility-relay';
+import { joinAccessibilityBus } from './accessibility-support';
 import { AppConfigFile, settingsOf } from './app-config';
 import { appIconPath } from './app-icon';
 import { contentTypeFor, resolveAppRequest } from './app-protocol';
@@ -49,6 +50,7 @@ import { isAppPage } from './trusted-sender';
 refuseRemoteDebugging(app.commandLine, { testBuild: __TRC_TEST_SEAM__ });
 disableNetworkSwitches(app.commandLine);
 tuneInputLatency(app.commandLine);
+const accessibilityBusJoined = joinAccessibilityBus(process.env, process.platform);
 
 const rendererRoot = join(import.meta.dirname, '../renderer');
 const resources = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources');
@@ -432,6 +434,7 @@ function createWindow(
         show: !background,
         webPreferences: secureWebPreferences(join(import.meta.dirname, '../preload/index.cjs')),
     });
+    accessibilityBusJoined();
     letPointerReachPage(window, process.platform);
     if (background) {
         window.once('ready-to-show', () => showInBackground(window));

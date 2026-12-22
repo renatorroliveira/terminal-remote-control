@@ -1,5 +1,6 @@
 import { app, type BrowserWindow } from 'electron';
 import { ACCESSIBILITY_CHANGED_CHANNEL } from '../shared/contract';
+import { watchAccessibilitySupport } from './accessibility-support';
 import type { ScreenReaderSetting } from './screen-reader-mode';
 
 /**
@@ -9,6 +10,11 @@ import type { ScreenReaderSetting } from './screen-reader-mode';
 export function relayAccessibility(window: BrowserWindow, setting: ScreenReaderSetting): void {
     const supportChanged = (): void => setting.supportChanged();
     app.on('accessibility-support-changed', supportChanged);
+    const stopWatching = watchAccessibilitySupport({
+        enabled: () => app.isAccessibilitySupportEnabled(),
+        changed: supportChanged,
+        platform: process.platform,
+    });
     const stop = setting.onChanged((state) => {
         if (!window.isDestroyed()) {
             window.webContents.send(ACCESSIBILITY_CHANGED_CHANNEL, state);
@@ -16,6 +22,7 @@ export function relayAccessibility(window: BrowserWindow, setting: ScreenReaderS
     });
     window.on('closed', () => {
         app.off('accessibility-support-changed', supportChanged);
+        stopWatching();
         stop();
     });
 }

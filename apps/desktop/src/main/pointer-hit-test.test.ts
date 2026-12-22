@@ -7,15 +7,15 @@ function windowWithContentView(): { window: ContentViewHolder; setVisible: Retur
 }
 
 describe('letPointerReachPage (A11Y-06.5)', () => {
-    it("hides Windows' empty content view, where NVDA's and JAWS' hit tests stopped", () => {
+    it.each(['win32', 'linux'] as const)('hides the empty content view, where hit tests stopped, on %s', (platform) => {
         const { window, setVisible } = windowWithContentView();
-        letPointerReachPage(window, 'win32');
+        letPointerReachPage(window, platform);
         expect(setVisible).toHaveBeenCalledExactlyOnceWith(false);
     });
 
-    it.each(['darwin', 'linux'] as const)('leaves the content view alone on %s', (platform) => {
+    it('leaves the content view alone on macOS', () => {
         const { window, setVisible } = windowWithContentView();
-        letPointerReachPage(window, platform);
+        letPointerReachPage(window, 'darwin');
         expect(setVisible).not.toHaveBeenCalled();
     });
 });
