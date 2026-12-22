@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RESULTS } from '../../apps/desktop/test/nfr/stats.ts';
@@ -11,6 +12,14 @@ describe('test-nfr: both NFR suites in one run on any shell (D-60)', () => {
         expect(vitest?.args[0]).toBe(resolve(root, 'node_modules/vitest/vitest.mjs'));
         expect(playwright?.cwd).toBe(resolve(root, 'apps/desktop'));
         expect(playwright?.args.slice(1)).toEqual(['test', '-c', 'playwright.nfr.config.ts']);
+    });
+
+    it('runs both in a private desktop, as on Linux no window opens unseen (D-27)', () => {
+        const manifest = readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8');
+        const { scripts } = JSON.parse(manifest) as { scripts: Record<string, string> };
+        const wrapped = 'node tools/private-desktop/private-desktop.ts node tools/test-nfr/test-nfr.ts';
+        expect(scripts['test:nfr']).toContain(wrapped);
+        expect(scripts['test:soak']).toContain('tools/private-desktop/private-desktop.ts node');
     });
 
     it('clears the file the measurements are recorded in', () => {
