@@ -54,8 +54,7 @@
     }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .track::after {
-        transition: left 120ms ease;
-    }
+/* The app relays this setting, as Chromium's own media query misses it on Linux (A11Y-08.3). */
+:root[data-reduced-motion='false'] .track::after {
+    transition: left 120ms ease;
 }

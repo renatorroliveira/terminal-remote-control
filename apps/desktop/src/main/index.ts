@@ -482,7 +482,7 @@ function createWindow(
         seam: testSeam,
         localRoot,
         onDesktop: (desktop) => {
-            display.setDesktopContrast(desktop.highContrast);
+            display.setDesktop(desktop);
             serveMagnifier(desktop.magnifier);
         },
     });

@@ -77,6 +77,7 @@ pub fn at(pid: u32, x: i32, y: i32) -> Call<Value> {
     Ok(json!({
         "role": bus.role(&element)?,
         "name": bus.name(&element)?,
+        "text": bus.character_count(&element).and_then(|end| bus.expanded_text(&element, 0, end.min(TEXT_LIMIT), false)).ok(),
         "line": line.ok().map(|line| line.trim_end_matches('\n').to_owned()),
         "through": passed,
     }))

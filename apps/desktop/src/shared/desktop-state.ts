@@ -1,7 +1,9 @@
-/** What the Linux desktop says that Chromium does not pass on (A11Y-06.3, A11Y-07.3, P-131). */
+/** What the Linux desktop says that Chromium does not pass on (A11Y-06.3, A11Y-07.3, A11Y-08, P-131). */
 export interface DesktopState {
     /** More contrast is asked for, as KDE's high-contrast color schemes do. */
     readonly highContrast: boolean;
+    /** Less motion is asked for, or the desktop's animations are off. */
+    readonly reducedMotion: boolean;
     /** GNOME Magnifier is on. */
     readonly magnifier: boolean;
 }
@@ -17,6 +19,10 @@ export function desktopStateIn(data: unknown): DesktopState | undefined {
     if (typeof data !== 'object' || data === null || (data as Partial<DesktopStateMessage>).type !== 'desktop') {
         return undefined;
     }
-    const { highContrast, magnifier } = (data as DesktopStateMessage).state;
-    return { highContrast: highContrast === true, magnifier: magnifier === true };
+    const { highContrast, reducedMotion, magnifier } = (data as DesktopStateMessage).state;
+    return {
+        highContrast: highContrast === true,
+        reducedMotion: reducedMotion === true,
+        magnifier: magnifier === true,
+    };
 }

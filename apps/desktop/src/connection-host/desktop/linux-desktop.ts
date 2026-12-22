@@ -4,13 +4,18 @@ import type { DesktopState } from '../../shared/desktop-state';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-/** One setting: the command that prints it, the command that prints each change, and how to read either's line. */
-export interface DesktopSetting {
+/** One setting in a line of output: what it turns on, where its value is, and the value that turns it on. */
+interface DesktopValue {
     readonly name: keyof DesktopState;
+    readonly pattern: RegExp;
+    readonly on: string;
+}
+
+/** Where settings come from: a command that prints them all, one that prints each change, and what to read in both. */
+export interface DesktopSource {
     readonly read: readonly string[];
     readonly follow: readonly string[];
-    /** Whether the line turns the setting on or off, or `undefined` for a line about something else. */
-    readonly parse: (line: string) => boolean | undefined;
+    readonly values: readonly DesktopValue[];
 }
 
 const PORTAL = [
@@ -20,7 +25,7 @@ const PORTAL = [
     '--object-path',
     '/org/freedesktop/portal/desktop',
 ];
-const APPEARANCE = ['org.freedesktop.appearance', 'contrast'];
+const NAMESPACES = "['org.freedesktop.appearance', 'org.gnome.desktop.interface', 'org.gnome.desktop.a11y.interface']";
 const MAGNIFIER = ['org.gnome.desktop.a11y.applications', 'screen-magnifier-enabled'];
 /**
  * Runs a command that never ends until its own standard input closes, so it cannot outlive an app that was killed. The
@@ -28,37 +33,36 @@ const MAGNIFIER = ['org.gnome.desktop.a11y.applications', 'screen-magnifier-enab
  */
 const UNTIL_INPUT_ENDS = '"$@" & read -r _; kill $!';
 
-/** The contrast every desktop's settings portal reports: 1 asks for more. Chromium reads it itself from version 161. */
-export const CONTRAST: DesktopSetting = {
-    name: 'highContrast',
-    read: ['gdbus', 'call', ...PORTAL, '--method', 'org.freedesktop.portal.Settings.Read', ...APPEARANCE],
+/**
+ * The settings portal of every desktop. Chromium takes the color scheme from it and GNOME's high contrast from GTK, but
+ * not the contrast KDE reports there, nor GNOME 50's reduced motion, and it says nothing when animations go off. A key
+ * comes before `:` in the whole answer and before `,` in a change.
+ */
+export const SETTINGS_PORTAL: DesktopSource = {
+    read: ['gdbus', 'call', ...PORTAL, '--method', 'org.freedesktop.portal.Settings.ReadAll', NAMESPACES],
     follow: ['gdbus', 'monitor', ...PORTAL],
-    parse: (line) => {
-        const value = /^(?:\(<|.*SettingChanged \('org\.freedesktop\.appearance', 'contrast', )<+uint32 (\d+)>/.exec(
-            line,
-        );
-        return value === null ? undefined : value[1] === '1';
-    },
+    values: [
+        { name: 'highContrast', pattern: /'contrast'[:,] <uint32 (\d+)>/, on: '1' },
+        { name: 'reducedMotion', pattern: /'reduced-motion'[:,] <uint32 (\d+)>/, on: '1' },
+        { name: 'reducedMotion', pattern: /'reduced-motion'[:,] <'([\w-]+)'>/, on: 'reduce' },
+        { name: 'reducedMotion', pattern: /'enable-animations'[:,] <(true|false)>/, on: 'false' },
+    ],
 };
 
-/** Whether GNOME Magnifier is on, from GNOME's own settings. */
-export const GNOME_MAGNIFIER: DesktopSetting = {
-    name: 'magnifier',
+/** GNOME's own settings, for its magnifier, which the portal leaves out. */
+export const GNOME_MAGNIFIER: DesktopSource = {
     read: ['gsettings', 'get', ...MAGNIFIER],
     follow: ['gsettings', 'monitor', ...MAGNIFIER],
-    parse: (line) => {
-        const value = /^(?:screen-magnifier-enabled: )?(true|false)$/.exec(line.trim());
-        return value === null ? undefined : value[1] === 'true';
-    },
+    values: [{ name: 'magnifier', pattern: /^(?:screen-magnifier-enabled: )?(true|false)$/, on: 'true' }],
 };
 
-/** The settings to follow on this desktop. */
-export function settingsOn(platform: NodeJS.Platform, env: Environment): readonly DesktopSetting[] {
+/** The sources to follow on this desktop. */
+export function sourcesOn(platform: NodeJS.Platform, env: Environment): readonly DesktopSource[] {
     if (platform !== 'linux') {
         return [];
     }
     const gnome = env['XDG_CURRENT_DESKTOP']?.split(':').includes('GNOME') === true;
-    return gnome ? [CONTRAST, GNOME_MAGNIFIER] : [CONTRAST];
+    return gnome ? [SETTINGS_PORTAL, GNOME_MAGNIFIER] : [SETTINGS_PORTAL];
 }
 
 /**
@@ -78,26 +82,57 @@ export const runLines: RunLines = (command, onLine, endless) => {
 };
 
 /**
- * Follows `settings`, live, from the connection host: a child of the main process would inherit Chromium's open files
+ * Follows `sources`, live, from the connection host: a child of the main process would inherit Chromium's open files
  * and sockets there, the debugging port of a test build among them (SEC-01.3). It starts listening for changes, then
- * reads each setting once, so none is missed between. Calls `changed` with the state whenever it differs; a desktop
- * without a setting leaves it off.
+ * reads each source once, so none is missed between. Calls `changed` with the state whenever it differs from all off; a
+ * setting is on while any value for it is, and one the desktop lacks stays off.
  */
 export function followDesktop(
-    settings: readonly DesktopSetting[],
+    sources: readonly DesktopSource[],
     changed: (state: DesktopState) => void,
     run: RunLines = runLines,
 ): void {
-    let state: DesktopState = { highContrast: false, magnifier: false };
-    for (const { name, read, follow, parse } of settings) {
+    const active = new Set<DesktopValue>();
+    let last = stateOf(active);
+    for (const { read, follow, values } of sources) {
         const onLine = (line: string): void => {
-            const on = parse(line);
-            if (on !== undefined && on !== state[name]) {
-                state = { ...state, [name]: on };
+            take(line.trim(), values, active);
+            const state = stateOf(active);
+            if (!sameState(state, last)) {
+                last = state;
                 changed(state);
             }
         };
         run(follow, onLine, true);
         run(read, onLine, false);
     }
+}
+
+/** Adds to `active` the values that `line` turns on, and removes those it turns off. */
+function take(line: string, values: readonly DesktopValue[], active: Set<DesktopValue>): void {
+    for (const value of values) {
+        const found = value.pattern.exec(line)?.[1];
+        if (found === value.on) {
+            active.add(value);
+        } else if (found !== undefined) {
+            active.delete(value);
+        }
+    }
+}
+
+function stateOf(active: ReadonlySet<DesktopValue>): DesktopState {
+    const names = new Set([...active].map((value) => value.name));
+    return {
+        highContrast: names.has('highContrast'),
+        reducedMotion: names.has('reducedMotion'),
+        magnifier: names.has('magnifier'),
+    };
+}
+
+function sameState(one: DesktopState, other: DesktopState): boolean {
+    return (
+        one.highContrast === other.highContrast &&
+        one.reducedMotion === other.reducedMotion &&
+        one.magnifier === other.magnifier
+    );
 }

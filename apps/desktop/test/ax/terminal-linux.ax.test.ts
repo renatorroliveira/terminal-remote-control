@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { Locator } from '@playwright/test';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     launchWithTestHosts,
     openTerminal,
@@ -13,6 +13,7 @@ import {
     testHostsMissing,
 } from '../e2e/support/test-host';
 import { shortcutKeys } from '../test-platform';
+import { invisibleBorder, ON_GNOME } from './support/gnome';
 
 const run = promisify(execFile);
 const PROBE = resolve(import.meta.dirname, '../../../../tools/atspi-probe/target/release/atspi-probe');
@@ -54,6 +55,8 @@ interface PointReport {
     readonly role?: string;
     readonly name?: string;
     readonly line?: string;
+    /** The whole text of the element, which Orca reads when the pointer enters it. */
+    readonly text?: string;
     readonly through?: readonly string[];
     readonly error?: string;
 }
@@ -142,6 +145,9 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
 
     beforeAll(async () => {
         launched = await launchWithTestHosts(root, { foreground: true });
+        if (ON_GNOME) {
+            await maximize(launched, true);
+        }
         const terminal = await openTerminal(launched.window, 'trc-ubuntu');
         await terminal.focus();
         await launched.window.keyboard.type('clear; echo hi');
@@ -181,6 +187,27 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         expect(prompt.line, JSON.stringify(prompt)).toMatch(/[$#] ?$/);
     });
 
+    it.skipIf(!ON_GNOME)(
+        'finds the row under the pointer in a window with an invisible border (A11Y-13.2)',
+        async () => {
+            await maximize(launched, false);
+            const [x, y] = await invisibleBorder();
+            expect(y).toBeGreaterThan(0);
+            for (const [row, text] of [
+                [0, /^hi$/],
+                [1, /[$#]$/],
+            ] as const) {
+                const cell = await cellInPage(launched, row, 0);
+                for (const part of [0.15, 0.85]) {
+                    const middle = { x: x + cell.x + cell.width / 2, y: y + cell.y + cell.height * part };
+                    const report = await under(launched, { ...middle, width: 0, height: 0 });
+                    expect(report.text?.trim(), JSON.stringify({ row, part, report })).toMatch(text);
+                }
+            }
+            await maximize(launched, true);
+        },
+    );
+
     it('finds the session and the Menu button under the pointer (A11Y-06.5)', async () => {
         const row = launched.window.locator('[role="treeitem"][data-session-key]').first();
         const session = await under(launched, await boxOf(row));
@@ -212,6 +239,18 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         expectOnCell(caret, await cellInPage(launched, rows - 1, length));
     });
 });
+
+/**
+ * Fills the screen with the window, or stops. On Wayland a window that does not fill it has an invisible border, which
+ * Chromium counts in the bounds of elements but not of text (S10).
+ */
+async function maximize({ app }: TestHostApp, on: boolean): Promise<void> {
+    await app.evaluate(({ BrowserWindow }, wanted) => {
+        const [window] = BrowserWindow.getAllWindows();
+        return wanted ? window?.maximize() : window?.unmaximize();
+    }, on);
+    await vi.waitFor(async () => expect((await invisibleBorder())[1] === 0).toBe(on), { timeout: 5_000 });
+}
 
 /** Opens review mode on the `hi` session, checks what AT-SPI2 reports for it, then closes it again. */
 async function checkReviewMode(launched: TestHostApp, focused: () => Promise<FocusedReport>): Promise<void> {

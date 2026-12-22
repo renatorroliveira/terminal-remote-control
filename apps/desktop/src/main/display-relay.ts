@@ -1,5 +1,6 @@
 import { type BrowserWindow, nativeTheme, systemPreferences } from 'electron';
 import { DISPLAY_CHANGED_CHANNEL } from '../shared/contract';
+import type { DesktopState } from '../shared/desktop-state';
 import type { DisplaySettings, ThemePreference } from '../shared/display';
 import { readDisplaySettings } from './display-settings';
 
@@ -7,8 +8,8 @@ import { readDisplaySettings } from './display-settings';
 export class DisplayRelay {
     readonly #windows = new Set<BrowserWindow>();
     #preference: ThemePreference;
-    /** Whether the desktop asks for more contrast in a way Chromium does not see (P-131). */
-    #highContrast = false;
+    /** What the Linux desktop asks for in a way Chromium does not see (P-131). */
+    #desktop: Pick<DesktopState, 'highContrast' | 'reducedMotion'> = { highContrast: false, reducedMotion: false };
 
     /** Starts with the stored theme preference and follows `nativeTheme`. */
     constructor(preference: ThemePreference) {
@@ -19,12 +20,16 @@ export class DisplayRelay {
     /** The display settings now. */
     current(): DisplaySettings {
         const settings = readDisplaySettings(nativeTheme, systemPreferences.getAnimationSettings(), this.#preference);
-        return { ...settings, highContrast: settings.highContrast || this.#highContrast };
+        return {
+            ...settings,
+            highContrast: settings.highContrast || this.#desktop.highContrast,
+            reducedMotion: settings.reducedMotion || this.#desktop.reducedMotion,
+        };
     }
 
-    /** Takes what the Linux desktop itself says about contrast. */
-    setDesktopContrast(high: boolean): void {
-        this.#highContrast = high;
+    /** Takes what the Linux desktop itself asks for. */
+    setDesktop(desktop: Pick<DesktopState, 'highContrast' | 'reducedMotion'>): void {
+        this.#desktop = desktop;
         this.#broadcast();
     }
 

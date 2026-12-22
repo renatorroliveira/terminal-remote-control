@@ -1,5 +1,3 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
     launchWithTestHosts,
@@ -9,37 +7,7 @@ import {
     type TestHostApp,
     testHostsMissing,
 } from '../e2e/support/test-host';
-
-const run = promisify(execFile);
-const SHELL = ['--session', '--dest', 'org.gnome.Shell', '--object-path', '/org/gnome/Shell'];
-
-/** Evaluates JavaScript in GNOME Shell, which the tests' own headless session allows. */
-async function inShell<Result>(code: string): Promise<Result> {
-    const { stdout } = await run('gdbus', [
-        'call',
-        ...SHELL,
-        '--method',
-        'org.gnome.Shell.Eval',
-        `(() => { ${code} })()`,
-    ]);
-    const answer = /^\((true|false), '(.*)'\)\s*$/s.exec(stdout);
-    if (answer?.[1] !== 'true') {
-        throw new Error(`GNOME Shell refused: ${stdout}`);
-    }
-    return JSON.parse(answer[2] ?? 'null') as Result;
-}
-
-/** Gives the session a keyboard and the app's window its focus; GNOME starts in its overview, which would keep it. */
-async function focusWindow(): Promise<void> {
-    await inShell(`const { Clutter } = imports.gi;
-        const seat = global.stage.context.get_backend().get_default_seat();
-        global.trcKeyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-        for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
-            global.trcKeyboard.notify_keyval(0, 0xffe1, state);
-        Main.overview.hide();
-        global.get_window_actors().at(-1).meta_window.activate(global.get_current_time());
-        return true;`);
-}
+import { focusWindow, inShell, ON_GNOME, setGnome } from './support/gnome';
 
 /** Where the Magnifier last put the caret, relative to the top-left corner of the window's visible frame. */
 function magnifierCaret(): Promise<readonly [number, number]> {
@@ -63,7 +31,7 @@ function cursorCell({
     });
 }
 
-const skip = process.env['TRC_TEST_GNOME'] === '1' ? testHostsMissing() : 'needs GNOME (pnpm test:ax:gnome)';
+const skip = ON_GNOME ? testHostsMissing() : 'needs GNOME (pnpm test:ax:gnome)';
 
 describe.skipIf(skip !== undefined)('GNOME Magnifier on Wayland (A11Y-06.3, A11Y-13.3, S10)', () => {
     let launched: TestHostApp;
@@ -71,9 +39,9 @@ describe.skipIf(skip !== undefined)('GNOME Magnifier on Wayland (A11Y-06.3, A11Y
 
     beforeAll(async () => {
         for (const key of ['caret-tracking', 'focus-tracking']) {
-            await run('gsettings', ['set', 'org.gnome.desktop.a11y.magnifier', key, 'centered']);
+            await setGnome('org.gnome.desktop.a11y.magnifier', key, 'centered');
         }
-        await run('gsettings', ['set', 'org.gnome.desktop.a11y.applications', 'screen-magnifier-enabled', 'true']);
+        await setGnome('org.gnome.desktop.a11y.applications', 'screen-magnifier-enabled', 'true');
         launched = await launchWithTestHosts(root, { foreground: true });
         const terminal = await openTerminal(launched.window, 'trc-ubuntu');
         await focusWindow();

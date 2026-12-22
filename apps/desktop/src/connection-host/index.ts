@@ -9,7 +9,7 @@ import type { HostEvent } from '../shared/connection';
 import type { DesktopStateMessage } from '../shared/desktop-state';
 import { HostConnection } from './connection/host-connection';
 import { NetworkWatch } from './connection/network-watch';
-import { followDesktop, settingsOn } from './desktop/linux-desktop';
+import { followDesktop, sourcesOn } from './desktop/linux-desktop';
 import { parseInit } from './init';
 import { ConnectionRouter } from './port/router';
 import { createRuntime } from './runtime';
@@ -37,7 +37,7 @@ process.parentPort.on('message', (event) => {
         );
         const created = router;
         new NetworkWatch(() => created.retryAll()).start();
-        followDesktop(settingsOn(process.platform, process.env), (state) =>
+        followDesktop(sourcesOn(process.platform, process.env), (state) =>
             process.parentPort.postMessage({ type: 'desktop', state } satisfies DesktopStateMessage),
         );
     }
