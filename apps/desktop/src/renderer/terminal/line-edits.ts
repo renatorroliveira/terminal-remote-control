@@ -19,6 +19,8 @@ export type SurfaceEdit =
     | { readonly kind: 'elsewhere' };
 
 const PLAIN: SurfaceEdit = { kind: 'plain' };
+const ELSEWHERE: SurfaceEdit = { kind: 'elsewhere' };
+const NOTHING: SurfaceEdit = { kind: 'edit', edit: { before: 0, after: 0, text: '' } };
 const DELETE_BEFORE = '\u007f';
 const DELETE_AFTER = '\u001b[3~';
 
@@ -32,6 +34,8 @@ export interface EditedRows {
     readonly terminal: Terminal;
     /** The element that shows a buffer row, when one does. */
     readonly element: (row: number) => HTMLElement | undefined;
+    /** All the text the surface shows. */
+    readonly text: () => string;
     /** The row and the text offset a point of the DOM is at. */
     readonly point: (node: Node, offset: number) => { readonly row: number; readonly offset: number } | undefined;
     /** Whether the user made the surface's selection in the terminal, with the pointer, Find or a command. */
@@ -44,8 +48,16 @@ interface CursorLine {
     readonly cursor: number;
     /** Where each of its rows starts in the text. */
     readonly starts: ReadonlyMap<number, number>;
-    /** Whether nothing was selected when it was read. */
-    readonly collapsed: boolean;
+}
+
+/** What the surface held as an input method started composing in it. */
+interface Composition {
+    readonly line: CursorLine;
+    readonly text: string;
+    /** What composing over the selected text means, where that needs no look at what became of the line. */
+    readonly settled: SurfaceEdit | undefined;
+    /** Whether the rows only then came to show what the terminal has. */
+    readonly redrawn: boolean;
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -57,8 +69,7 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
  */
 export class LineEdits {
     readonly #rows: EditedRows;
-    /** The line as it was, and whether the composition only covers text the user selected elsewhere. */
-    #composition: { readonly line: CursorLine; readonly plain: boolean } | undefined;
+    #composition: Composition | undefined;
     /** How much text before the cursor Chromium has deleted from the DOM since the rows last followed the terminal. */
     #deleted = 0;
     /** The cursor's line as the terminal had it when the rows last followed it. */
@@ -82,14 +93,11 @@ export class LineEdits {
 
     /**
      * What inserting `text` in the surface does to the line: it replaces text beside the cursor that an input method or
-     * assistive technology selected. What the user selected in the terminal stays, wherever it is, as in every terminal.
+     * assistive technology selected, and is refused over other text they did. What the user selected in the terminal
+     * stays, wherever it is, as in every terminal.
      */
     insertion(text: string): SurfaceEdit {
-        if (this.#rows.userSelected()) {
-            return PLAIN;
-        }
-        const change = this.#change(text);
-        return change.kind === 'elsewhere' && this.#rows.terminal.hasSelection() ? PLAIN : change;
+        return this.#rows.userSelected() ? PLAIN : this.#change(text);
     }
 
     /** What deleting the surface's selection does to the line; Chromium deletes it from the DOM whatever is done here. */
@@ -102,38 +110,47 @@ export class LineEdits {
     }
 
     /**
-     * An input method starts composing, over the text it selected or found at the cursor, if any. With nothing selected
-     * the rows must follow the terminal by now, the cursor's among them, for the text to be put at the cursor.
+     * An input method starts composing, over the text it selected or found at the cursor, if any. With nothing selected,
+     * `redraw` first brings the rows up to date, the cursor's among them, for the text to be put at the cursor.
      */
-    startComposition(): void {
-        this.#composition = { line: this.#cursorLine(), plain: this.insertion('').kind === 'plain' && hasRange() };
+    startComposition(redraw: () => void): void {
+        const shown = this.#rows.text();
+        const over = hasRange() ? this.insertion('') : undefined;
+        if (over === undefined) {
+            redraw();
+        }
+        const text = this.#rows.text();
+        this.#composition = {
+            line: this.#cursorLine(),
+            text,
+            settled: over?.kind === 'edit' ? undefined : over,
+            redrawn: text !== shown,
+        };
     }
 
     /** The composition ended with `text`: what it did to the line since it started. */
     endComposition(text: string): SurfaceEdit {
         const composition = this.#composition;
         this.#composition = undefined;
-        if (composition === undefined || composition.plain) {
+        if (composition === undefined || text === '') {
             return PLAIN;
         }
-        const { line } = composition;
+        if (composition.settled !== undefined) {
+            return composition.settled;
+        }
+        const { line, redrawn } = composition;
         const now = [...line.starts.keys()].map((row) => this.#rows.element(row)?.textContent ?? '').join('');
-        const head = line.text.slice(0, line.cursor);
-        if (line.collapsed && now === line.text && !head.endsWith(text)) {
-            // Chromium composed in another row, as it does in the row above when the cursor's is empty.
-            return PLAIN;
-        }
-        const tail = line.text.slice(line.cursor);
+        const [head, tail] = [line.text.slice(0, line.cursor), line.text.slice(line.cursor)];
         if (now === `${head}${text}${tail}`) {
             return PLAIN;
         }
-        if (!now.endsWith(tail)) {
-            return { kind: 'elsewhere' };
+        if (now === line.text) {
+            return outsideTheLine(composition.text, this.#rows.text(), text);
         }
-        return {
-            kind: 'edit',
-            edit: headEdit(head, now.slice(0, now.length - tail.length)),
-        };
+        // An input method that means other text than the cursor's names it by its place, which a redraw changes.
+        return redrawn || !now.endsWith(tail)
+            ? ELSEWHERE
+            : { kind: 'edit', edit: headEdit(head, now.slice(0, now.length - tail.length)) };
     }
 
     #change(text: string): SurfaceEdit {
@@ -142,7 +159,7 @@ export class LineEdits {
         }
         const selected = this.#selected();
         return selected === undefined
-            ? { kind: 'elsewhere' }
+            ? ELSEWHERE
             : { kind: 'edit', edit: { before: selected.beforeCount, after: selected.afterCount, text } };
     }
 
@@ -197,12 +214,36 @@ export class LineEdits {
             text += element(row)?.textContent ?? '';
         }
         const column = columnToOffset(cellLine(buffer, cursorRow), buffer.cursorX, terminal.cols);
-        return { text, cursor: (starts.get(cursorRow) ?? 0) + column - this.#deleted, starts, collapsed: !hasRange() };
+        return { text, cursor: (starts.get(cursorRow) ?? 0) + column - this.#deleted, starts };
     }
 }
 
 function hasRange(): boolean {
     return getSelection()?.isCollapsed === false;
+}
+
+/**
+ * What a composition of `text` that left the cursor's line alone did, from the surface's text before and after it.
+ * Chromium composes in the row above when the cursor's is empty, which only adds the text; an input method may also have
+ * replaced a word elsewhere, or confirmed one as it was.
+ */
+function outsideTheLine(before: string, after: string, text: string): SurfaceEdit {
+    if (after === before) {
+        return before.includes(text) ? NOTHING : PLAIN;
+    }
+    return adds(before, after, text) ? PLAIN : ELSEWHERE;
+}
+
+/** Whether `after` is `before` with `text` put in somewhere. */
+function adds(before: string, after: string, text: string): boolean {
+    let at = after.indexOf(text);
+    while (at >= 0) {
+        if (`${after.slice(0, at)}${after.slice(at + text.length)}` === before) {
+            return true;
+        }
+        at = after.indexOf(text, at + 1);
+    }
+    return false;
 }
 
 /** The edit at the end of `previous` that turns it into `next`. */

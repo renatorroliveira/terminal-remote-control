@@ -7,6 +7,7 @@ import { TerminalView } from './terminal-view';
 interface Typing {
     readonly view: TerminalView;
     readonly sent: string[];
+    readonly refused: () => number;
 }
 
 interface DevTools {
@@ -29,7 +30,11 @@ async function terminalShowing(output: string, cursorRowInline: boolean): Promis
     host.style.height = '400px';
     document.body.append(host);
     const sent: string[] = [];
+    let refused = 0;
     const view = new TerminalView({
+        onNotice: ({ kind }) => {
+            refused += kind === 'input-refused' ? 1 : 0;
+        },
         palette: THEMES.midnight.terminal,
         isMac: false,
         cursorRowInline,
@@ -47,7 +52,23 @@ async function terminalShowing(output: string, cursorRowInline: boolean): Promis
     await view.ready;
     await view.write(new TextEncoder().encode(output));
     await frames();
-    return { view, sent };
+    return { view, sent, refused: () => refused };
+}
+
+/** Selects columns `start` to `end` of a row as assistive technology does, which the terminal then follows. */
+async function select(view: TerminalView, row: number, start: number, end: number): Promise<void> {
+    const text = view.surface.querySelector(`[data-row="${row}"]`)?.firstChild as Text;
+    getSelection()?.setBaseAndExtent(text, start, text, end);
+    await frames();
+    expect(view.terminal.hasSelection()).toBe(true);
+}
+
+/** Has an input method turn text of a row it did not select into `text`, as Windows' text services do. */
+function reconvert(view: TerminalView, row: number, [start, end]: readonly [number, number], text: string): void {
+    view.surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    const node = view.surface.querySelector(`[data-row="${row}"]`)?.firstChild as Text;
+    node.replaceData(start, end - start, text);
+    view.surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
 }
 
 function frames(): Promise<void> {
@@ -126,10 +147,31 @@ describe.each([
         expect(sent).toEqual([' ', 'dictated', '日']);
     });
 
-    it('replaces what assistive technology or an input method selected, once the terminal follows it too', async () => {
-        const { view, sent } = await terminalShowing('$ say helo', inline);
+    it.each([
+        ['with output above', 'output\r\n$ git commit'],
+        ['on a cleared screen', '$ git commit'],
+    ])('leaves alone what Select All selected %s, which corrects no word', async (_where, output) => {
+        const { view, sent, refused } = await terminalShowing(output, inline);
+        const selectAll = async (): Promise<void> => {
+            document.execCommand('selectAll');
+            await frames();
+            expect(view.terminal.getSelection()).toContain('$ git commit');
+        };
+        await selectAll();
+        await commit('dictated');
+        await selectAll();
+        await compose('に');
+        await commit('日');
+        expect({ sent, refused: refused() }).toEqual({ sent: ['dictated', '日'], refused: 0 });
+    });
+
+    it.each([
+        ['at the end of a line', '$ say helo', 6],
+        ['alone on the screen', 'helo', 0],
+    ])('replaces what an input method selected %s, once the terminal follows it too', async (_where, output, start) => {
+        const { view, sent } = await terminalShowing(output, inline);
         const text = view.surface.querySelector('[data-row="0"]')?.firstChild as Text;
-        getSelection()?.setBaseAndExtent(text, 10, text, 6);
+        getSelection()?.setBaseAndExtent(text, start + 4, text, start);
         await frames();
         expect(view.terminal.getSelection()).toBe('helo');
         await commit('hello');
@@ -198,6 +240,52 @@ describe.each([
             });
         });
         expect(sent).toEqual(['日']);
+    });
+
+    it.each([
+        ['earlier on the line', '$ say helo world', 0, 6],
+        ['in the output above', 'helo there\r\n$ ', 0, 0],
+    ])('refuses to correct a word %s, whichever way it is put in (A11Y-09.6)', async (_where, output, row, start) => {
+        const { view, sent, refused } = await terminalShowing(output, inline);
+        await select(view, row, start, start + 4);
+        await commit('hello');
+        expect(refused()).toBe(1);
+        await select(view, row, start, start + 4);
+        await compose('hel');
+        await commit('hello');
+        await frames();
+        expect(refused()).toBe(2);
+        expect(sent).toEqual([]);
+    });
+
+    it('refuses a word an input method replaced in the output above without selecting it (A11Y-09.6)', async () => {
+        const { view, sent, refused } = await terminalShowing('helo there\r\n$ ', inline);
+        reconvert(view, 0, [0, 4], 'hello');
+        expect(refused()).toBe(1);
+        await frames();
+        reconvert(view, 0, [0, 4], 'helo');
+        expect(refused()).toBe(1);
+        expect(sent).toEqual([]);
+    });
+
+    it('refuses a word an input method chose in rows that only then showed the cursor’s line', async () => {
+        const { view, sent, refused } = await terminalShowing('$ say helo', inline);
+        await new Promise<void>((parsed) => {
+            view.terminal.write('\r\u001b[K$ rm -rf build', () => {
+                reconvert(view, 0, [6, 10], 'hello');
+                parsed();
+            });
+        });
+        expect({ sent, refused: refused() }).toEqual({ sent: [], refused: 1 });
+    });
+
+    it('sends nothing for a composition the user gave up', async () => {
+        const { view, sent, refused } = await terminalShowing('$ say helo world', inline);
+        await select(view, 0, 6, 10);
+        await compose('hel');
+        await compose('');
+        await frames();
+        expect({ sent, refused: refused() }).toEqual({ sent: [], refused: 0 });
     });
 
     it('refuses an edit of text that has changed since it was shown, rather than guess (A11Y-09.6)', async () => {

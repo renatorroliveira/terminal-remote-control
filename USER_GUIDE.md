@@ -871,7 +871,8 @@ desktop's environment, so graphical programs, your SSH agent and the session bus
   `~/.config/systemd/user/trcd-login-<8 hexadecimal digits>.service`, with OpenRC as
   `~/.config/rc/init.d/trcd-login-<8 hexadecimal digits>` in your default runlevel. Nothing asks for root. Without either,
   or where they refuse it, the daemon runs on its own, and TRC says that nothing starts it at login and what logging out
-  does.
+  does. On a desktop other than GNOME and KDE Plasma, systemd starts it at login only where the desktop starts
+  `graphical-session.target`.
 - **What survives.** Sessions keep running when you quit the app, when it crashes, and when the daemon is updated or
   crashes. Under systemd, logging out ends their programs unless your user has lingering on
   (`loginctl enable-linger`); your sessions come back when you log in and TRC connects, below their saved scrollback,
@@ -963,6 +964,7 @@ removed too, `rm -r ~/.config/"Terminal Remote Control"` deletes its logs and Ch
 | The installed app does not start, and `trc-desktop` in a terminal says "No usable sandbox" or names `chrome-sandbox` | Unprivileged user namespaces are turned off for every program. An administrator can turn them on: `user.max_user_namespaces` above 0, and `kernel.unprivileged_userns_clone` 1 where it exists. |
 | The AppImage says "No suitable fusermount binary found"                                                              | Install FUSE 3 (`fuse3`), or the package for your distribution instead.                                                                                                                         |
 | TRC says nothing starts This computer's daemon at login                                                              | Your user has no systemd or OpenRC session, or it refused the daemon: OpenRC takes none from a folder whose path has spaces or special characters. Sessions come back when TRC next connects.   |
+| After an app older than 0.9 removed this computer's daemon from another computer, its service stays                  | Older apps do not know the service. Remove it as in [Files and folders on Linux](#files-and-folders-on-linux), or connect TRC here and choose Remove daemon.                                    |
 | Orca says nothing in TRC                                                                                             | Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login.                             |
 | A session's programs ended when you logged out                                                                       | systemd ends them unless your user has lingering on: `loginctl enable-linger`.                                                                                                                  |
 

@@ -855,11 +855,9 @@ export class TerminalView {
             page: (direction: 'up' | 'down'): void => this.terminal.scrollPages(direction === 'up' ? -1 : 1),
             composing: (): void => {
                 // Composing is typing: it goes to the cursor, which the view scrolls to and the rows must show by now.
-                if (getSelection()?.isCollapsed !== false) {
-                    this.terminal.scrollToBottom();
-                    this.#ats.update();
-                    this.#ats.placeCaret();
-                }
+                this.terminal.scrollToBottom();
+                this.#ats.update();
+                this.#ats.placeCaret();
             },
             composed: (): void => {
                 this.#ats.resetRows();

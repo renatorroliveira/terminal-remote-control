@@ -14,6 +14,20 @@ export interface CellSize {
 
 type DomPoint = readonly [Text, number];
 
+/**
+ * Whether all the text there is, more than one word, is selected, as Edit > Select All does. An input method that
+ * corrects a word selects no more than that; taking this for one would delete the user's whole line.
+ */
+function selectsAll(surface: HTMLElement): boolean {
+    const selection = getSelection();
+    if (selection === null || selection.isCollapsed) {
+        return false;
+    }
+    const range = selection.getRangeAt(0);
+    const text = surface.textContent.trimEnd();
+    return range.toString().trimEnd() === text && (range.startContainer !== range.endContainer || text.includes(' '));
+}
+
 /** The secondary mouse button. */
 const SECONDARY = 2;
 
@@ -65,12 +79,15 @@ export class AtsSurface {
         this.edits = new LineEdits({
             terminal,
             element: (row) => this.#rows.get(row),
+            text: () => this.#element.textContent,
             point: (node, offset) => {
                 const [text, inText] = inRowText(node, offset);
                 const row = rowOf(text);
                 return row === undefined ? undefined : { row, offset: inText };
             },
-            userSelected: () => this.#userSelection !== undefined && this.#userSelection === currentSelection(),
+            userSelected: () =>
+                (this.#userSelection !== undefined && this.#userSelection === currentSelection()) ||
+                selectsAll(this.#element),
         });
     }
 
