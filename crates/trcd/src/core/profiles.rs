@@ -7,7 +7,14 @@ use std::path::{Path, PathBuf};
 use trc_protocol::{Integration, ProfileOrigin, ShellKind, ShellProfile};
 
 /// Programs some systems list in `/etc/shells` that are not interactive shells.
-const NOT_SHELLS: [&str; 5] = ["tmux", "screen", "nologin", "false", "git-shell"];
+const NOT_SHELLS: [&str; 6] = [
+    "tmux",
+    "screen",
+    "nologin",
+    "false",
+    "git-shell",
+    "systemd-home-fallback-shell",
+];
 
 /// The shells a host may offer, before deduplication.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,7 +59,9 @@ pub fn parse_etc_shells(text: &str) -> Vec<String> {
 }
 
 /// Builds the profiles: the login shell, then every other executable candidate once. `resolve` returns a
-/// candidate's canonical path when it is an executable file.
+/// candidate's canonical path when it is an executable file. Where `sh` is a link to another shell, as to bash on
+/// Fedora and Gentoo, it never hides that shell, which behaves differently under its own name; `sh` itself is left out
+/// when the shell it links to is already listed.
 pub fn build_profiles(candidates: &ShellCandidates, resolve: impl Fn(&str) -> Option<PathBuf>) -> Vec<ShellProfile> {
     let login_name = file_name(&candidates.login);
     let mut profiles = vec![profile(
@@ -61,20 +70,31 @@ pub fn build_profiles(candidates: &ShellCandidates, resolve: impl Fn(&str) -> Op
         ProfileOrigin::Login,
         &candidates.login,
     )];
-    let mut seen: Vec<PathBuf> = resolve(&candidates.login).into_iter().collect();
+    let login_kind = shell_kind(&candidates.login);
+    let mut seen: Vec<(PathBuf, ShellKind)> = resolve(&candidates.login)
+        .into_iter()
+        .map(|canonical| (canonical, login_kind))
+        .collect();
     let others = candidates
         .listed
         .iter()
         .chain(&candidates.on_path)
         .filter(|path| !NOT_SHELLS.contains(&file_name(path)));
     for path in others {
-        let Some(canonical) = resolve(path).filter(|canonical| !seen.contains(canonical)) else {
+        let kind = shell_kind(path);
+        let Some(canonical) = resolve(path).filter(|canonical| !already_listed(&seen, canonical, kind)) else {
             continue;
         };
-        seen.push(canonical);
+        seen.push((canonical, kind));
         profiles.push(detected(path, &profiles));
     }
     profiles
+}
+
+/// Whether a shell of `kind` at `canonical` is offered already; one offered only under the name `sh` counts for `sh`.
+fn already_listed(seen: &[(PathBuf, ShellKind)], canonical: &Path, kind: ShellKind) -> bool {
+    seen.iter()
+        .any(|(path, listed)| path == canonical && (*listed == kind || *listed != ShellKind::Sh))
 }
 
 /// Detects this host's profiles for an account whose login shell is `login`.
@@ -413,6 +433,57 @@ mod tests {
             parse_etc_shells(text),
             vec!["/bin/sh".to_owned(), "/usr/bin/bash".to_owned()]
         );
+    }
+
+    #[test]
+    fn offers_bash_where_sh_is_a_link_to_it_and_comes_first() {
+        let candidates = ShellCandidates {
+            login: "/bin/zsh".into(),
+            listed: vec![
+                "/bin/sh".into(),
+                "/bin/bash".into(),
+                "/usr/bin/sh".into(),
+                "/usr/bin/bash".into(),
+                "/usr/bin/systemd-home-fallback-shell".into(),
+            ],
+            on_path: vec!["/usr/bin/bash".into()],
+        };
+        let resolve = resolver(&[
+            ("/bin/zsh", "/usr/bin/zsh"),
+            ("/bin/sh", "/usr/bin/bash"),
+            ("/bin/bash", "/usr/bin/bash"),
+            ("/usr/bin/sh", "/usr/bin/bash"),
+            ("/usr/bin/bash", "/usr/bin/bash"),
+            (
+                "/usr/bin/systemd-home-fallback-shell",
+                "/usr/bin/systemd-home-fallback-shell",
+            ),
+        ]);
+        let ids: Vec<String> = build_profiles(&candidates, resolve).into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, vec!["login", "detected:sh", "detected:bash"]);
+    }
+
+    #[test]
+    fn offers_bash_to_an_account_whose_login_shell_is_sh_linked_to_it() {
+        let candidates = ShellCandidates {
+            login: "/bin/sh".into(),
+            listed: vec!["/bin/bash".into(), "/bin/sh".into()],
+            on_path: vec![],
+        };
+        let resolve = resolver(&[("/bin/sh", "/usr/bin/bash"), ("/bin/bash", "/usr/bin/bash")]);
+        let ids: Vec<String> = build_profiles(&candidates, resolve).into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, vec!["login", "detected:bash"]);
+    }
+
+    #[test]
+    fn hides_sh_where_it_is_a_link_to_a_shell_already_listed() {
+        let candidates = ShellCandidates {
+            login: "/bin/bash".into(),
+            listed: vec!["/bin/sh".into()],
+            on_path: vec![],
+        };
+        let resolve = resolver(&[("/bin/sh", "/usr/bin/bash"), ("/bin/bash", "/usr/bin/bash")]);
+        assert_eq!(build_profiles(&candidates, resolve).len(), 1);
     }
 
     #[test]
