@@ -522,3 +522,9 @@ fixed:
 | 5     | code-reviewer     | 0/1/1/2         | H1 a session started before 0.8.1 restarted in a share its output named, unchecked: holder protocol 5, and the core refuses such a restart                                                      |
 | 6     | code-reviewer     | 0/1/1/3         | H1 a session kept as it ended restarted in a share another session's output named, unchecked: the restart checks it                                                                             |
 | 7     | code-reviewer     | 0/0/1/4         | — (all five fixed; its rounds end: the folder an older holder reported as its shell ended)                                                                                                      |
+
+0.8.1 shipped as v0.8.1 (`a680505`) on 2026-12-22, from `7f472d2` after CI passed on it. The release run's first
+attempt failed one Windows arm64 check: a Windows test's setup could not copy the freshly built `trcd.exe` (os error
+32, the file in use), which no run had shown before, and re-running the failed jobs passed and published. `pnpm
+release` lost track of its run, as the owner's clock ran an hour fast and the tool matches its run by creation time
+within 10 s of the local clock; the run released all the same, followed with `gh run watch`.
