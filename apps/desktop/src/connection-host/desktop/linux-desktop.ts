@@ -35,8 +35,8 @@ const UNTIL_INPUT_ENDS = '"$@" & read -r _; kill $!';
 
 /**
  * The settings portal of every desktop. Chromium takes the color scheme from it and GNOME's high contrast from GTK, but
- * not the contrast KDE reports there, nor GNOME 50's reduced motion, and it says nothing when animations go off. A key
- * comes before `:` in the whole answer and before `,` in a change.
+ * not the contrast KDE reports there, nor GNOME 50's reduced motion (docs/known-issues/chromium). A key comes before `:`
+ * in the whole answer and before `,` in a change.
  */
 export const SETTINGS_PORTAL: DesktopSource = {
     read: ['gdbus', 'call', ...PORTAL, '--method', 'org.freedesktop.portal.Settings.ReadAll', NAMESPACES],

@@ -119,6 +119,13 @@ the decision log (`D-01`…). Keep the stack minimal: the PRD is the scope, so
 add nothing it doesn't need. Record any new or changed dependency or tool in
 `docs/TECH_STACK.md` first.
 
+`docs/known-issues/` has one file per defect in someone else's software that we
+work around, in the folder of the project where the fix belongs (its `README.md`
+is the index and says how to add one). Add a file with every new workaround, and
+look through a dependency's folder when upgrading it.
+`docs/assistive-tech-gotchas.md` tells assistive technology developers how to
+work with Electron apps; its appendix lists platform rules that are no defects.
+
 The implementation breakdown of each epic goes in
 `docs/plans/epic-NN-implementation-plan.md`, not in the PRD. Its stories are
 `ST-<n>` and its planning decisions `P-<nn>`, numbered on from the previous
@@ -153,55 +160,59 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
 - `sessionsEndAtLogout` means sessions end when the app's last connection
   closes (systemd without lingering), not at OS sign-out; Windows and macOS
   cores report false, or the app asks before every local session.
-- ConPTY output differs from a Unix PTY's: the redistributable ends OSC with ST,
-  the inbox one with BEL and spaces as `ESC[nC`, and PSReadLine redraws the
-  typed line per key; Windows tests strip escapes and wait for text only the
-  output holds.
+- ConPTY output differs from a Unix PTY's and between the inbox and the
+  redistributable one (`docs/known-issues/windows/conpty-inbox-output.md`), and
+  PSReadLine redraws the typed line per key; Windows tests strip escapes and
+  wait for text only the output holds.
 - Where Windows PowerShell is the default, `detected:powershell` is not listed
   (the `login` profile is it); tests pick Windows profiles by kind.
 - Windows' pipe namespace is shared by every account: a client must check the
   server's SID before it sends or reads anything, as `win::pipe::connect` does.
-- The Windows runners' Git Bash has no `unzip`; unpack zips with PowerShell's
+- The Windows runners' Git Bash has no `unzip`
+  (`docs/known-issues/git-for-windows/unzip-missing.md`); unpack zips with PowerShell's
   `Expand-Archive` in CI steps.
 - Homebrew builds nothing for Intel macOS any more (`brew install` compiles from
   source past CI's timeout); the `macos-15-intel` job installs no brew formula.
 - CI's Windows temporary folder is an 8.3 short path (`RUNNER~1`): canonicalize
   a path before comparing it with one Windows reports, such as a process's.
-- pwsh 7 may run without PSReadLine under Restricted, and 7.5 and earlier do
-  while a screen reader runs, as Windows PowerShell 5.1 was seen to; nothing in
-  `trc.ps1` may depend on PSReadLine.
+- Nothing in `trc.ps1` may depend on PSReadLine: Windows PowerShell 5.1 and
+  pwsh 7.5 and earlier leave it out while a screen reader runs, and any pwsh 7
+  may under Restricted
+  (`docs/known-issues/powershell/no-psreadline-with-a-screen-reader.md`).
 - CI's PowerShell loads PSReadLine at startup and a screen reader's does not,
   where TRC hooks command lookups before any handler of the user's: a
   PowerShell test must cover both orders, removing PSReadLine first for one.
 - Under AllSigned, pwsh 7 asks before loading each Microsoft-signed module
   file; Windows tests answer "Run once", never "Always run" (trusts for good).
-- Start every child process with `windowsHide`, and give the test suites' own
-  ssh calls `BatchMode=yes`: a hidden Windows ssh waits forever on its
-  invisible console for a passphrase (S9).
-- Electron 45 downloads its binary on the first `require('electron')`; the
+- Start every child process with `windowsHide`, and give every ssh call, the
+  test suites' own included, `BatchMode=yes`
+  (`docs/known-issues/openssh/windows-hidden-ssh-waits-for-passphrase.md`).
+- Electron 45 downloads its binary on the first `require('electron')`
+  (`docs/known-issues/electron-vite/development-electron-not-found.md`); the
   postinstall does that on every OS, or `electron-vite dev` fails with
   "Electron uninstall".
 - The keymap functions default to macOS's keymap (D-67): pass the platform
   wherever the app runs, and have e2e specs press `shortcutKeys(command)` from
   `test/test-platform.ts`, never a literal chord.
-- react-aria keeps a combobox suggestion clipped for about 600 ms after it
-  opens, and Playwright's click retries then miss it; e2e helpers submit the
-  typed text instead of clicking a suggestion.
+- e2e helpers submit a combobox's typed text and never click a suggestion
+  (`docs/known-issues/react-aria/combobox-late-popover.md`).
 - The pre-commit guard refuses a `C:\Users\<name>\` path anywhere, test
   fixtures included; use another folder, such as `E:\Accounts\someone`.
-- IAccessible2 finds no text under the pointer in a `<textarea>` or `<input>` (Chromium 156): review mode lays the row
-  under the pointer over itself on Windows (`line-under-pointer.ts`), and MSAA's first hit test after a change may
-  still answer for the page before it, so probes ask again.
-- Electron 30 and later lay an empty content view over the page, where MSAA
-  hit tests (NVDA's mouse tracking, JAWS' mouse echo) stop unless
-  `letPointerReachPage` hides it; UI Automation goes around it, so check
-  pointer reading with `uia-probe msaa-at` as well as `at`.
+- Reading under the pointer takes a different path in each API: call
+  `letPointerReachPage` for every window, check with `uia-probe msaa-at` as well
+  as `at`, ask again after a change, and keep `line-under-pointer.ts` over text
+  fields (`docs/known-issues/electron/empty-content-view-stops-hit-tests.md`,
+  `docs/known-issues/chromium/stale-first-hit-test.md` and
+  `docs/known-issues/chromium/windows-no-text-under-pointer-in-fields.md`).
+- Never put the caret or an end of a selection in an empty text node: assistive
+  technology is then told that nothing is selected
+  (`docs/known-issues/chromium/selection-lost-in-empty-text.md`).
 - A local Windows session's working directory and the host's home reach the
   renderer as `C:\…` or `\\server\share\…`, never `/`-rooted: renderer path
   code must take both forms, and compare Windows folders without regard to case.
-- Windows 11 build 26300 refuses to rename a folder inside one whose protected
-  DACL leaves out SYSTEM, so private folders grant the user and SYSTEM (D-68);
-  CI's runners don't show it, so there only the DACL account test guards it.
+- Private folders grant the user and SYSTEM (D-68), or some Windows builds, not
+  CI's, refuse to rename folders in them
+  (`docs/known-issues/windows/folder-rename-needs-system.md`).
 - The terminal cancels every key it encodes, which keeps it from Windows too: a
   key the OS acts on, such as Alt+F4, must leave in `leavesToBrowser`.
 - Holders outlive upgrades with their old code: a fix inside the holder needs a

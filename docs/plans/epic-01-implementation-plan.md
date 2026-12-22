@@ -707,7 +707,8 @@ As built (links first, by the owner's request on 2026-11-13):
 - OSC 52 writes reach the clipboard (through the main process, at most 1 MiB) only for a host with
   `allowClipboardWrites` in `hosts.json`, and each write is announced; reads are never answered. Titles and every
   announcement lose their control characters (SEC-06.4).
-- Dim text keeps the full 4.5:1 floor through pnpm patches on xterm.js's two renderers (D-39).
+- Dim text keeps the full 4.5:1 floor through pnpm patches on xterm.js's two renderers (D-39). Found on 2026-12-22: it
+  does not, as it is then drawn half transparent (`docs/known-issues/xterm-js/dim-text-half-contrast.md`).
 - Command+=, Command+- and Command+0 set every terminal's text size from 50% to 200%, kept in `config.json` and
   announced; the PTY follows. Window zoom moved to Control+Command+=, - and 0, because Option+Command+= and - are
   macOS Zoom's (the plan first named those).

@@ -110,6 +110,10 @@ the app does today.
 - [Product requirements (PRD)](docs/PRD.md): goals, global accessibility, security and performance requirements,
   and every epic's user stories.
 - [Tech stack](docs/TECH_STACK.md): the chosen languages, libraries and tools, and the decision log.
+- [Known issues in other projects](docs/known-issues/README.md): the defects we work around, by the project where the
+  fix belongs.
+- [Assistive technology and Electron apps](docs/assistive-tech-gotchas.md): what screen readers, magnifiers and other
+  assistive technology must do to work with apps like this one.
 - [E1 implementation plan](docs/plans/epic-01-implementation-plan.md): the stories that deliver Epic 1 and their
   status.
 - [E2 implementation plan](docs/plans/epic-02-implementation-plan.md): the same for Epic 2.

@@ -6,7 +6,7 @@
 //! still holds it open, and the terminal closes as a real one does.
 //!
 //! The child is set up with raw system calls only between `fork` and `exec` (`setsid`, `TIOCSCTTY`), because the
-//! holder is multithreaded and allocating there can deadlock or crash (D-23).
+//! holder is multithreaded, where little else is sure to work (D-23).
 
 use std::collections::BTreeMap;
 use std::fs::File;

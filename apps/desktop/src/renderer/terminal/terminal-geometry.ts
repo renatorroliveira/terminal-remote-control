@@ -160,7 +160,7 @@ export class TerminalGeometry {
 
     /**
      * The size of one cell: the drawn screen over the grid, or the last one measured while the renderer has not drawn
-     * the grid's last change. xterm.js draws a resize only once the terminal is in view, and the screen it keeps
+     * the grid's last change. xterm.js puts a resize off while the terminal is out of view, and the screen it keeps
      * meanwhile, over the new grid, would give a smaller cell and a larger grid at every fit.
      */
     #cell(): CellSize | undefined {

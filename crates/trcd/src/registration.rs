@@ -209,7 +209,8 @@ impl Registration {
         succeeds_within("systemctl", &["--user", "start", &unit], CHANGE_TIMEOUT)
     }
 
-    /// `zap` forgets a service whose supervisor gave up on it, which OpenRC otherwise still counts as started.
+    /// `zap` forgets a service whose supervisor was killed, which OpenRC otherwise still counts as started and so does
+    /// not start (docs/known-issues/openrc).
     fn start_service(&self) -> bool {
         if self.is_running() {
             return true;

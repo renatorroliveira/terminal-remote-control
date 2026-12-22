@@ -12,8 +12,8 @@ function bundles(name: string, base: string): readonly string[] {
     return [join(root, 'lib', `${base}.js`), join(root, 'lib', `${base}.mjs`)];
 }
 
-describe('xterm.js patches: dim text keeps the full contrast floor (A11Y-07, D-39)', () => {
-    it('holds dim (SGR 2) text to the same minimum contrast as other text, in the DOM and WebGL renderers', () => {
+describe('xterm.js patches: the contrast floor is not halved for dim text (A11Y-07, D-39)', () => {
+    it('checks dim (SGR 2) text against the same minimum contrast as other text, in the DOM and WebGL renderers', () => {
         for (const file of [...bundles('@xterm/xterm', 'xterm'), ...bundles('@xterm/addon-webgl', 'addon-webgl')]) {
             expect(readFileSync(file, 'utf8'), file).not.toMatch(HALVED_FLOOR);
         }

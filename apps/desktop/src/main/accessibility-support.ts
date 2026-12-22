@@ -31,7 +31,7 @@ export interface AccessibilitySupportSources {
 
 /**
  * Notices on Linux that assistive technology started or stopped using the app (A11Y-10.2): there Electron raises no
- * `accessibility-support-changed` event, though its getter follows Chromium. Returns a function that stops it.
+ * `accessibility-support-changed` event for that, though its getter follows Chromium. Returns a function that stops it.
  */
 export function watchAccessibilitySupport({ enabled, changed, platform }: AccessibilitySupportSources): () => void {
     if (platform !== 'linux') {
