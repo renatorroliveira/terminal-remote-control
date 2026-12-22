@@ -471,11 +471,11 @@ test.describe('a live terminal on a Linux host: size and keys (M1)', () => {
         const terminal = await openTerminal(window, E2E_HOST);
         await expect.poll(() => screenText(terminal), { timeout: 30_000 }).toMatch(/[$#%] *$/m);
         await terminal.pressSequentially(
-            "printf '\\033[>1u'; IFS= read -rs -d u key; printf '\\033[<u'; printf 'key=%q\\n' \"$key\"\n",
+            "printf '\\033[>1u'; IFS= read -rs -d u key; printf '\\033[<u'; printf 'key=%s\\n' \"${key/$'\\033'/ESC}\"\n",
         );
         await window.waitForTimeout(500);
         await window.keyboard.press('Shift+Enter');
-        await expect.poll(() => rowTexts(terminal), { timeout: 15_000 }).toContain("key=$'\\E[13;2'");
+        await expect.poll(() => rowTexts(terminal), { timeout: 15_000 }).toContain('key=ESC[13;2');
         await app.close();
     });
 });
