@@ -95,6 +95,7 @@ export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
         transport: sources.client,
         isMac: sources.platform === 'mac',
         cursorRowInline: sources.platform === 'linux',
+        lineUnderPointer: sources.platform === 'windows',
         ...(sources.localPaths === undefined ? {} : { localPaths: sources.localPaths }),
         assistiveTechnology: sources.assistiveTechnology,
         palette: sources.palette,

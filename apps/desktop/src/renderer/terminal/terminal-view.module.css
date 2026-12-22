@@ -131,4 +131,17 @@
         resize: none;
         outline: none;
     }
+
+    /* The row of the review field under the pointer, as text of the page's own (line-under-pointer.ts). It is unseen,
+       also in forced colors, which replace a transparent color, and still found by the pointer and by hit tests. */
+    .lineUnderPointer {
+        position: absolute;
+        z-index: 4;
+        margin: 0;
+        opacity: 0;
+        font: inherit;
+        white-space: pre;
+        cursor: text;
+        user-select: none;
+    }
 }

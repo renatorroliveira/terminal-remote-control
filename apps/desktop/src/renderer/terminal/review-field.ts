@@ -1,5 +1,6 @@
 import { keepReadOnly } from '../ui/read-only-text';
 import type { BufferText } from './buffer-text';
+import { LineUnderPointer } from './line-under-pointer';
 import styles from './terminal-view.module.css';
 
 /** How many logical lines review mode holds at once (A11Y-03.2, S3a). */
@@ -15,6 +16,8 @@ export interface ReviewFieldOptions {
     readonly onNewOutput: () => void;
     /** The user selected this text (P-130); not called for what find or a command selects. */
     readonly onSelected?: (text: string) => void;
+    /** Whether the pointer needs the row under it as text of the page's own to be read, as on Windows (A11Y-13.4). */
+    readonly lineUnderPointer?: boolean;
 }
 
 /** A place in review mode's text: a logical line, counted from the buffer's first, and a column in it. */
@@ -118,6 +121,9 @@ export class ReviewField {
         window.addEventListener('mouseup', onSelect);
         for (const type of events) {
             this.element.addEventListener(type, onMove);
+        }
+        if (this.#options.lineUnderPointer === true) {
+            this.#cleanups.push(new LineUnderPointer(this.element).listen());
         }
         this.#cleanups.push(() => {
             this.element.removeEventListener('keydown', onKey);

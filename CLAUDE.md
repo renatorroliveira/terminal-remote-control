@@ -183,6 +183,9 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   typed text instead of clicking a suggestion.
 - The pre-commit guard refuses a `C:\Users\<name>\` path anywhere, test
   fixtures included; use another folder, such as `E:\Accounts\someone`.
+- IAccessible2 finds no text under the pointer in a `<textarea>` or `<input>` (Chromium 156): review mode lays the row
+  under the pointer over itself on Windows (`line-under-pointer.ts`), and MSAA's first hit test after a change may
+  still answer for the page before it, so probes ask again.
 - Electron 30 and later lay an empty content view over the page, where MSAA
   hit tests (NVDA's mouse tracking, JAWS' mouse echo) stop unless
   `letPointerReachPage` hides it; UI Automation goes around it, so check

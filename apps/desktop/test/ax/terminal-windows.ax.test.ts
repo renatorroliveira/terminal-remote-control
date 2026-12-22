@@ -259,8 +259,13 @@ async function checkReviewMode(launched: AxApp, pid: string): Promise<void> {
     });
     const read = (await probe(['msaa-focused', pid, '5000'])) as MsaaFocus;
     expect(read.text?.split(/\r?\n/)[0], JSON.stringify(read)).toBe('hi');
-    const pointed = await msaaAt(launched, line.x, line.y);
-    expect(pointed.hit?.line?.trim(), JSON.stringify(pointed)).toBe('hi');
+    await window.mouse.move(line.x, line.y);
+    // Chromium answers a hit test with the last one's result until the page has answered the new one.
+    const pointed = async (): Promise<string | undefined> => {
+        const { hit } = await msaaAt(launched, line.x, line.y);
+        return hit?.line?.trim() ?? JSON.stringify(hit);
+    };
+    await expect.poll(pointed, { timeout: 5_000 }).toBe('hi');
     const { x, y } = await onScreen(launched, line.x, line.y);
     const point = await probe(['at', String(Math.round(x)), String(Math.round(y))]);
     expect(String(point['line']).trim(), JSON.stringify(point)).toBe('hi');

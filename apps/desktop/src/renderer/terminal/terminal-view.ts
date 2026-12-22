@@ -75,6 +75,8 @@ export interface TerminalViewOptions {
     readonly isMac: boolean;
     /** Whether the cursor's row is the text surface's own text, as Linux's accessibility interface needs (S10). */
     readonly cursorRowInline?: boolean;
+    /** Whether review mode lays the row under the pointer over itself, as Windows' accessibility interface needs. */
+    readonly lineUnderPointer?: boolean;
     /** Whether assistive technology is active, which slows the ATS cadence (S3a). */
     readonly assistiveTechnology: () => boolean;
     /** Bytes for the process, as text; false when they could not be sent, which the view then reports. */
@@ -236,6 +238,7 @@ export class TerminalView {
             onClose: () => this.toggleReview(),
             onNewOutput: () => this.#options.onNotice?.({ kind: 'review-output' }),
             onSelected: (text) => this.#primary?.changed(text),
+            lineUnderPointer: this.#options.lineUnderPointer === true,
         });
         frame.append(host);
         container.append(frame);

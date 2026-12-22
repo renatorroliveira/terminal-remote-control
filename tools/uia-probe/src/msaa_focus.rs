@@ -13,7 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{Interface, Result, w};
 
-use crate::accessible_text::{AccessibleText, Boundary};
+use crate::accessible_text::{AccessibleText, Boundary, innermost_caret};
 use crate::json::{Object, quote, rects};
 use crate::msaa::{describe, role_id};
 use crate::probe::{Report, error_text, outcome};
@@ -115,21 +115,15 @@ fn focus_in(client: IAccessible) -> Result<IAccessible> {
 }
 
 fn text_fields(report: &mut Object, text: &AccessibleText) -> Result<()> {
-    let (count, caret) = (text.character_count()?, text.caret_offset()?);
-    let selections: Vec<String> = text.selections()?.iter().map(|selected| quote(selected)).collect();
+    let (holder, caret) = innermost_caret(text)?;
+    let selections: Vec<String> = text.selected_text()?.iter().map(|selected| quote(selected)).collect();
+    let bounds: Vec<[f64; 4]> = holder.character_bounds(caret).into_iter().collect();
     report
-        .string("text", &text.text(0, count.min(TEXT_PREFIX))?)
-        .number("characterCount", f64::from(count))
+        .string("text", &text.whole_text(TEXT_PREFIX)?)
+        .number("characterCount", f64::from(text.character_count()?))
         .number("caret", f64::from(caret))
-        .string("caretLine", &text.unit_at(caret, Boundary::Line))
-        .raw(
-            "caretBounds",
-            &rects(
-                &text
-                    .character_bounds(caret)
-                    .map_or_else(|_| Vec::new(), |bounds| vec![bounds]),
-            ),
-        )
+        .string("caretLine", &holder.unit_at(caret, Boundary::Line))
+        .raw("caretBounds", &rects(&bounds))
         .raw("selections", &format!("[{}]", selections.join(",")));
     Ok(())
 }

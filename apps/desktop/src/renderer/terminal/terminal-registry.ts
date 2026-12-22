@@ -42,6 +42,8 @@ export interface TerminalRegistryOptions {
     readonly isMac: boolean;
     /** Whether the cursor's row is each text surface's own text, as on Linux (S10). */
     readonly cursorRowInline?: boolean;
+    /** Whether review mode lays the row under the pointer over itself, as on Windows (A11Y-13.4). */
+    readonly lineUnderPointer?: boolean;
     /** How This computer writes file paths, which its terminals detect as links (US-1.12.3). */
     readonly localPaths?: PathStyle;
     readonly assistiveTechnology: () => boolean;
@@ -556,6 +558,7 @@ export class TerminalRegistry implements TerminalHost {
             scrollback: this.#scrollback,
             isMac: this.#options.isMac,
             cursorRowInline: this.#options.cursorRowInline === true,
+            lineUnderPointer: this.#options.lineUnderPointer === true,
             assistiveTechnology: this.#options.assistiveTechnology,
             onInput: (text) => link.input(text),
             onCredit: (bytes) => link.credit(bytes),

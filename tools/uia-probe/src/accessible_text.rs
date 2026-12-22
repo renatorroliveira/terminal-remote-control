@@ -1,5 +1,7 @@
-//! IAccessible2's `IAccessibleText`, which the `windows` crate doesn't have: how NVDA and JAWS read text, the caret and
-//! the selection (A11Y-13).
+//! IAccessible2's `IAccessibleText` and `IAccessibleHypertext`, which the `windows` crate doesn't have: how NVDA and
+//! JAWS read text, the caret and the selection (A11Y-13). An object's text holds one U+FFFC for each object inside it,
+//! as the terminal's does for each row, and a screen reader goes on into that object, as [`innermost_caret`],
+//! [`AccessibleText::whole_text`] and [`AccessibleText::selected_text`] do.
 
 use std::ffi::c_void;
 
@@ -9,6 +11,11 @@ use windows::core::{BSTR, GUID, HRESULT, IUnknown, IUnknown_Vtbl, Interface, Res
 
 /// IAccessible2's coordinate type for screen coordinates.
 const IA2_COORDTYPE_SCREEN_RELATIVE: i32 = 0;
+
+/// What stands for an embedded object in the text of the one that holds it.
+const EMBEDDED: char = '\u{fffc}';
+/// The deepest nesting of objects the probe follows.
+const DEPTH: usize = 8;
 
 /// A unit of text IAccessible2 finds around an offset.
 #[derive(Clone, Copy)]
@@ -55,6 +62,41 @@ pub struct AccessibleTextVtbl {
     get_n_characters: ReadNumber,
 }
 
+/// `IAccessibleHypertext` (AccessibleHypertext.idl): `IAccessibleText` and the objects embedded in the text.
+#[repr(transparent)]
+#[derive(Clone)]
+struct AccessibleHypertext(IUnknown);
+
+// SAFETY: a transparent IUnknown whose vtable is IAccessibleHypertext's, in the IDL's order, behind its IID.
+unsafe impl Interface for AccessibleHypertext {
+    type Vtable = AccessibleHypertextVtbl;
+    const IID: GUID = GUID::from_u128(0x6b4f8bbf_f1f2_418a_b35e_a195bc4103b9);
+}
+
+/// The interface's methods, after those of `IAccessibleText`, whose vtable has 19 of its own.
+#[repr(C)]
+struct AccessibleHypertextVtbl {
+    text: AccessibleTextVtbl,
+    rest_of_text: [Unused; 4],
+    get_n_hyperlinks: Unused,
+    get_hyperlink: unsafe extern "system" fn(*mut c_void, i32, *mut *mut c_void) -> HRESULT,
+    get_hyperlink_index: unsafe extern "system" fn(*mut c_void, i32, *mut i32) -> HRESULT,
+}
+
+/// The text object that holds the caret, found from `text` down, and the caret's offset in it.
+pub fn innermost_caret(text: &AccessibleText) -> Result<(AccessibleText, i32)> {
+    let mut current = text.clone();
+    for _ in 0..DEPTH {
+        let offset = current.caret_offset()?;
+        match current.embedded_at(offset) {
+            Some(inner) => current = inner,
+            None => return Ok((current, offset)),
+        }
+    }
+    let offset = current.caret_offset()?;
+    Ok((current, offset))
+}
+
 impl AccessibleText {
     /// The object's text interface, by the service IAccessible2 clients ask for; none when it has no text.
     pub fn of(accessible: &IAccessible) -> Option<Self> {
@@ -81,16 +123,60 @@ impl AccessibleText {
         Ok(text.to_string())
     }
 
-    /// The text of each selected range; none for a caret alone.
-    pub fn selections(&self) -> Result<Vec<String>> {
+    /// The object embedded at `offset`, if one is.
+    fn embedded_at(&self, offset: i32) -> Option<Self> {
+        if !self.text(offset, offset + 1).ok()?.starts_with(EMBEDDED) {
+            return None;
+        }
+        let hypertext = self.cast::<AccessibleHypertext>().ok()?;
+        let (mut index, mut link) = (-1, std::ptr::null_mut());
+        // SAFETY: both out-pointers are valid for the calls.
+        unsafe {
+            (hypertext.vtable().get_hyperlink_index)(hypertext.as_raw(), offset, &mut index)
+                .ok()
+                .ok()?;
+            (hypertext.vtable().get_hyperlink)(hypertext.as_raw(), index, &mut link)
+                .ok()
+                .ok()?;
+        }
+        if link.is_null() {
+            return None;
+        }
+        // SAFETY: on success `link` is a COM reference this function owns; every COM object is an IUnknown.
+        unsafe { IUnknown::from_raw(link) }.cast::<Self>().ok()
+    }
+
+    /// The text of the first `limit` characters, with that of each embedded object, one per line, in its place.
+    pub fn whole_text(&self, limit: i32) -> Result<String> {
+        self.expanded(0, self.character_count()?.min(limit), &|inner| inner.whole_text(limit))
+    }
+
+    /// The text of each selected range, read inside the embedded objects it covers; none for a caret alone.
+    pub fn selected_text(&self) -> Result<Vec<String>> {
         let mut selected = Vec::new();
         for index in 0..self.number(self.vtable().get_n_selections)? {
             let (mut start, mut end) = (0, 0);
             // SAFETY: both out-pointers are valid for the call.
             unsafe { (self.vtable().get_selection)(self.as_raw(), index, &mut start, &mut end) }.ok()?;
-            selected.push(self.text(start, end)?);
+            selected.push(self.expanded(start, end, &|inner| Ok(inner.selected_text()?.join("\n")))?);
         }
         Ok(selected)
+    }
+
+    /// The text from `start` up to `end`, with what `read` gives for each embedded object in its place.
+    fn expanded(&self, start: i32, end: i32, read: &dyn Fn(&Self) -> Result<String>) -> Result<String> {
+        let mut lines = Vec::new();
+        let mut plain = String::new();
+        for (offset, unit) in (start..).zip(self.text(start, end)?.encode_utf16().collect::<Vec<_>>()) {
+            match self.embedded_at(offset).filter(|_| unit == EMBEDDED as u16) {
+                Some(inner) => lines.push(read(&inner)?),
+                None => plain.push_str(&String::from_utf16_lossy(&[unit])),
+            }
+        }
+        if !plain.is_empty() {
+            lines.push(plain);
+        }
+        Ok(lines.join("\n"))
     }
 
     /// The bounds on screen of the character at `offset`: left, top, width and height.
