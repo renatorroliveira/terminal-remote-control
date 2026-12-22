@@ -830,6 +830,13 @@ button.
 Turn on the magnifier with Super+Alt+8. It follows the terminal's cursor as you type and focus as you move through the
 window; Settings › Accessibility › Zoom sets how.
 
+### Selecting and middle click
+
+What you select in the terminal or in review mode goes to the desktop's PRIMARY selection as well: a middle click in any
+app pastes it, and a middle click in the terminal pastes what you selected elsewhere. Several lines are confirmed first,
+as in any paste. When a program such as htop or vim uses the mouse, clicks go to it: hold Shift to select with a drag,
+or to paste with a middle click.
+
 ### Linux keys
 
 The shortcuts are those of [Windows](#windows-keys), but for two that GNOME and KDE take: accessibility help is

@@ -63,6 +63,8 @@ export interface TerminalRegistryOptions {
     readonly clipboardWrites?: (hostId: string) => boolean;
     /** A program in a session wrote the clipboard while its host allowed it. */
     readonly onClipboardWrite?: (key: SessionKey, text: string) => void;
+    /** Puts text selected in a terminal in the PRIMARY selection of a Linux desktop; none elsewhere (P-130). */
+    readonly onPrimarySelection?: (text: string) => void;
     /** A session shown for the first time could not attach; its terminal is gone (US-1.14.2, WCAG 3.3.1). */
     readonly onAttachFailed?: (key: SessionKey, error: unknown) => void;
     /** Another client typed into a session (US-2.6.4). */
@@ -574,6 +576,9 @@ export class TerminalRegistry implements TerminalHost {
             clipboardWrites: () => this.#options.clipboardWrites?.(hostId) === true,
             onClipboardWrite: (text) =>
                 withKey(this.#keyOf(link), (key) => this.#options.onClipboardWrite?.(key, text)),
+            ...(this.#options.onPrimarySelection === undefined
+                ? {}
+                : { onPrimarySelection: this.#options.onPrimarySelection }),
         });
         view.mount(frame);
         view.setConnection(this.#connectionOf(hostId));

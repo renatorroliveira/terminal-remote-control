@@ -36,6 +36,7 @@ function handlers(display: unknown = {}): InvokeHandlers {
         'window:color-controls': async () => undefined,
         'clipboard:write': async () => true,
         'clipboard:copy': async () => true,
+        'clipboard:select': async () => true,
         'notifications:post': async () => true,
         'sidebar:get-width': async () => 400,
         'sidebar:set-width': async () => undefined,
@@ -98,6 +99,7 @@ describe('registerHandlers (zod at the renderer boundary)', () => {
         await expect(async () => registered.get('clipboard:copy')?.({}, 'x'.repeat(16_777_217))).rejects.toThrow(
             /invalid arguments/,
         );
+        await expect(async () => registered.get('clipboard:select')?.({}, '')).rejects.toThrow(/invalid arguments/);
         await expect(async () => registered.get('links:check')?.({}, 'x'.repeat(9_000))).rejects.toThrow(
             /invalid arguments/,
         );

@@ -60,6 +60,8 @@ export interface WorkspaceSources {
     readonly onContextMenu: (canCopy: boolean) => void;
     /** A program wrote the clipboard while its host allowed it (SEC-06.1). */
     readonly onClipboardWrite: (key: SessionKey, text: string) => void;
+    /** Puts text selected in a terminal in the PRIMARY selection, on Linux (P-130). */
+    readonly onPrimarySelection?: (text: string) => void;
     /** Another client typed into a session (US-2.6.4). */
     readonly onPeerInput?: (key: SessionKey) => void;
     /** Asks before the first session on a host that ends its sessions at logout (US-2.4.4). */
@@ -135,6 +137,7 @@ export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
         clipboardWrites: (hostId) =>
             workspace?.store.getState().hosts.find((host) => host.id === hostId)?.allowClipboardWrites === true,
         onClipboardWrite: sources.onClipboardWrite,
+        ...(sources.onPrimarySelection === undefined ? {} : { onPrimarySelection: sources.onPrimarySelection }),
         onAttachFailed: (key, error) => workspace?.attachFailed(key, error),
         ...(sources.onPeerInput === undefined ? {} : { onPeerInput: sources.onPeerInput }),
     });

@@ -67,6 +67,8 @@ let keymap: Keymap = keymapFor({ shortcuts: {}, plainF6: false }, KEYMAP_PLATFOR
 let recordingShortcut = false;
 /** Copy last command output is a user's command; a page asking faster than this is refused (SEC-06). */
 const copies = new Pacer(500);
+/** Shorter than the renderer waits for a selection to settle, so the last one is never refused. */
+const selections = new Pacer(100);
 const testSeam = __TRC_TEST_SEAM__ ? readTestSeam(process.env) : NO_TEST_SEAM;
 const background = testSeam.background;
 
@@ -143,6 +145,13 @@ async function start(): Promise<void> {
                     return false;
                 }
                 clipboard.writeText(platformLineBreaks(text, process.platform));
+                return true;
+            },
+            'clipboard:select': async (text) => {
+                if (process.platform !== 'linux' || !selections.allow()) {
+                    return false;
+                }
+                await clipboard.selection.writeText(text);
                 return true;
             },
             ...linkHandlers(home),

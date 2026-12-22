@@ -16,6 +16,14 @@ type DomPoint = readonly [Text, number];
 /** How many selected lines the OS sees at most (A11Y-04.7, S3a). */
 export const SELECTION_CAP = 5_000;
 
+/** How the surface lays out its rows, and who hears of selections. */
+export interface AtsSurfaceOptions {
+    /** Whether the cursor's row is the surface's own text. */
+    readonly cursorRowInline: boolean;
+    /** The user, or assistive technology for them, selected terminal text. */
+    readonly onSelected?: (() => void) | undefined;
+}
+
 /**
  * The Accessible Text Surface's content: one text node per rendered row, the DOM selection mirrored with xterm's in
  * both directions, and a collapsed caret at the terminal cursor (A11Y-04, A11Y-06, S2 rules). A pointer selection
@@ -31,16 +39,18 @@ export class AtsSurface {
     readonly #terminal: Terminal;
     readonly #element: HTMLElement;
     readonly #cursorRowInline: boolean;
+    readonly #onSelected: (() => void) | undefined;
     readonly #rows = new Map<number, HTMLElement>();
     #cell: CellSize = { width: 0, height: 0 };
     #ownSelection: string | undefined;
     #pointerSelecting = false;
 
     /** Binds the surface element to a terminal. */
-    constructor(terminal: Terminal, element: HTMLElement, options: { readonly cursorRowInline: boolean }) {
+    constructor(terminal: Terminal, element: HTMLElement, options: AtsSurfaceOptions) {
         this.#terminal = terminal;
         this.#element = element;
         this.#cursorRowInline = options.cursorRowInline;
+        this.#onSelected = options.onSelected;
     }
 
     /**
@@ -305,7 +315,11 @@ export class AtsSurface {
         }
         this.#ownSelection = undefined;
         if (selection.isCollapsed) {
-            this.#terminal.clearSelection();
+            // While a program takes the mouse the pointer never reaches the surface: focus alone collapsed the selection,
+            // as the press that starts a Shift+drag in xterm does, whose selection must stay.
+            if (this.#terminal.modes.mouseTrackingMode === 'none') {
+                this.#terminal.clearSelection();
+            }
             return;
         }
         this.#mirrorRange(selection.getRangeAt(0));
@@ -323,6 +337,7 @@ export class AtsSurface {
         const startColumn = offsetToColumn(this.#cells(startRow), startOffset, columns);
         const endColumn = offsetToColumn(this.#cells(endRow), endOffset, columns);
         this.#terminal.select(startColumn, startRow, (endRow - startRow) * columns + endColumn - startColumn);
+        this.#onSelected?.();
     }
 }
 

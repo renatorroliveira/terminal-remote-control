@@ -154,6 +154,19 @@ describe('TerminalView: the Accessible Text Surface (A11Y-01, A11Y-04, A11Y-06)'
     });
 });
 
+describe('TerminalView: selecting while a program takes the mouse (A11Y-04.1)', () => {
+    it('keeps the selection of a Shift+drag, whose press moves focus to the surface', async () => {
+        const { view } = mount();
+        await written(view, 'in the program\u001b[?1000h');
+        view.terminal.select(0, 0, 6);
+        view.surface.focus();
+        getSelection()?.collapse(view.surface.children[0]?.firstChild as Text, 3);
+        await frames();
+        expect(view.terminal.getSelection()).toBe('in the');
+        expect(getSelection()?.toString()).toBe('in the');
+    });
+});
+
 describe('TerminalView: the cursor’s row in the surface’s own text, as AT-SPI2 needs (A11Y-13.3, S10)', () => {
     const shape = (view: TerminalView, count: number): readonly (readonly (string | null | undefined)[])[] =>
         [...view.surface.children]

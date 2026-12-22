@@ -20,6 +20,7 @@ import type { PathStyle } from './link-detector';
 import type { InputRefusal, TerminalNotice } from './notices';
 import { OutputAnnouncer, type OutputSpeech } from './output-announcer';
 import { encodePaste, pastedLines } from './paste';
+import { PrimarySelection } from './primary-selection';
 import { registerQueryFilters } from './query-filter';
 import { ReviewField } from './review-field';
 import { SharedSize } from './shared-size';
@@ -101,6 +102,8 @@ export interface TerminalViewOptions {
     readonly clipboardWrites?: () => boolean;
     /** A program wrote text to the clipboard while allowed. */
     readonly onClipboardWrite?: (text: string) => void;
+    /** Puts selected text in the PRIMARY selection of a Linux desktop; none elsewhere (P-130). */
+    readonly onPrimarySelection?: (text: string) => void;
 }
 
 /** Whether a terminal's host is connected, and if not, whether it is reconnecting by itself (US-1.14, US-2.2). */
@@ -139,6 +142,7 @@ export class TerminalView {
     readonly #outputBelow: HTMLButtonElement;
     readonly #inputRefused: HTMLElement;
     readonly #ats: AtsSurface;
+    #primary: PrimarySelection | undefined;
     readonly #scheduler: UpdateScheduler;
     readonly #credit: CreditTracker;
     readonly #measurer: HTMLElement;
@@ -184,7 +188,10 @@ export class TerminalView {
         this.#outputBelow = createOutputBelow();
         this.#inputRefused = createInputRefused();
         this.#measurer = createMeasurer(options.fontSize ?? TERMINAL_FONT_SIZE);
-        this.#ats = new AtsSurface(this.terminal, this.surface, { cursorRowInline: options.cursorRowInline === true });
+        this.#ats = new AtsSurface(this.terminal, this.surface, {
+            cursorRowInline: options.cursorRowInline === true,
+            onSelected: () => this.#primary?.changed(),
+        });
         this.#scheduler = new UpdateScheduler(() => this.#ats.update(), options.assistiveTechnology);
         this.#credit = new CreditTracker(options.onCredit);
         this.#announcer = options.speech === undefined ? undefined : new OutputAnnouncer(this.terminal, options.speech);
@@ -221,9 +228,11 @@ export class TerminalView {
             this.#outputBelow,
             this.#inputRefused,
         );
+        this.#listenPrimarySelection(host);
         this.#review = new ReviewField(host, () => bufferText(this.terminal), {
             onClose: () => this.toggleReview(),
             onNewOutput: () => this.#options.onNotice?.({ kind: 'review-output' }),
+            onSelected: (text) => this.#primary?.changed(text),
         });
         frame.append(host);
         container.append(frame);
@@ -662,6 +671,14 @@ export class TerminalView {
             this.surface.removeEventListener('contextmenu', onContextMenu);
             this.surface.removeEventListener('keydown', onMenuKey, { capture: true });
         });
+    }
+
+    #listenPrimarySelection(root: HTMLElement): void {
+        const select = this.#options.onPrimarySelection;
+        if (select !== undefined) {
+            this.#primary = new PrimarySelection({ terminal: this.terminal, root, select });
+            this.#cleanups.push(this.#primary.listen());
+        }
     }
 
     #listenLinks(): void {

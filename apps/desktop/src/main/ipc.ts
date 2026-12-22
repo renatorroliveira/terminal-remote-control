@@ -46,6 +46,7 @@ const ARGUMENTS: { readonly [C in InvokeChannel]: z.ZodType<InvokeContract[C]['a
     'menus:ignore-shortcuts': z.tuple([z.boolean()]),
     'clipboard:write': z.tuple([HOST_ID, z.string().max(MAX_CLIPBOARD_WRITE)]),
     'clipboard:copy': z.tuple([z.string().max(MAX_CLIPBOARD_COPY)]),
+    'clipboard:select': z.tuple([z.string().min(1).max(MAX_CLIPBOARD_COPY)]),
     'notifications:post': z.tuple([
         z
             .object({

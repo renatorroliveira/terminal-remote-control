@@ -96,6 +96,9 @@ if (container !== null) {
             confirmSessionsEndAtLogout: (hostId) => shell?.logoutWarning.ask(hostId) ?? Promise.resolve(true),
             onContextMenu: (canCopy) => void window.trc.menus.terminal(canCopy),
             onClipboardWrite: writeClipboard,
+            ...(window.trc.platform === 'linux'
+                ? { onPrimarySelection: (text) => void window.trc.clipboard.select(text) }
+                : {}),
             settings: () => settings.current,
         });
         const { workspace, terminals } = composed;

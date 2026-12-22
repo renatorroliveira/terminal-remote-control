@@ -38,6 +38,7 @@ export interface InvokeContract {
     readonly 'menus:ignore-shortcuts': { readonly args: readonly [ignore: boolean]; readonly result: undefined };
     readonly 'clipboard:write': { readonly args: readonly [hostId: string, text: string]; readonly result: boolean };
     readonly 'clipboard:copy': { readonly args: readonly [text: string]; readonly result: boolean };
+    readonly 'clipboard:select': { readonly args: readonly [text: string]; readonly result: boolean };
     readonly 'notifications:post': { readonly args: readonly [notice: SessionNotice]; readonly result: boolean };
     readonly 'sidebar:get-width': { readonly args: readonly []; readonly result: number };
     readonly 'sidebar:set-width': { readonly args: readonly [width: number]; readonly result: undefined };
@@ -163,6 +164,8 @@ export interface TrcBridge {
         write(hostId: string, text: string): Promise<boolean>;
         /** Puts text the user asked to copy, such as a command's output, on the clipboard (US-5.2.1). */
         copy(text: string): Promise<boolean>;
+        /** Puts text the user selected in the PRIMARY selection of a Linux desktop; false elsewhere (P-130). */
+        select(text: string): Promise<boolean>;
     };
     readonly menus: {
         /** Shows every menu as one, at a point of the page, on Linux, whose windows have no menu bar (S10). */
