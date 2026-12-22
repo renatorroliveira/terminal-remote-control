@@ -18,8 +18,8 @@ were open, and nothing else of ours ran.
   session's holder, whose terminal emulator reads all output: `top` cut its command line short.
 - **E7 did not cause it.** The released 0.8.1, its app code and its daemon, measured 105 to 165 ms in five runs taken in
   turn with this version's 97 to 163 ms. E5 measured 3 to 28 ms on macOS, where the app took in 54 to 61 MiB/s.
-  The suite's check fails on that row, as in the hosts' run here. **Open:** the owner decides whether the row should
-  measure the delivery itself.
+  The suite's check failed on that row in the hosts' run here. **Owner, 2026-12-22:** NFR-03's target is the delivery,
+  which the row "Ctrl+C in the app to SIGINT" measures; the suite still records the answer's time, without a target.
 - **Test windows were drawn once a second at first.** On X11 Chromium draws a fully transparent window, as test builds
   open (D-27), about once a second; one that another window covers, or that lets clicks through, keeps 60 frames a second.
   The first run therefore measured about a second to the next frame. In the private desktop test windows now open opaque,
