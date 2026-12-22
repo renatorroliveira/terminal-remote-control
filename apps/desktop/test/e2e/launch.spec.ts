@@ -41,7 +41,9 @@ test('opens unseen and click-through in the background, and still draws every fr
     const app = await launchApp();
     const window = await app.firstWindow();
     await window.waitForLoadState();
-    expect(await app.evaluate(backgroundState)).toEqual({ opacity: 0, focused: false, visible: true });
+    // The window shows once it first paints, which may come after the page loads (D-27).
+    const shown = { opacity: 0, focused: false, visible: true };
+    await expect.poll(() => app.evaluate(backgroundState)).toEqual(shown);
     expect(await window.evaluate(() => document.visibilityState)).toBe('visible');
     const refreshRate = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().displayFrequency);
     expect(refreshRate).toBeGreaterThan(0);
