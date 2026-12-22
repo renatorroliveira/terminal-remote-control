@@ -78,8 +78,9 @@ const TRANSIENT: [io::ErrorKind; 11] = [
 /// holders start in their own transient scopes, outside the unit's control group (US-2.5.2); under launchd they
 /// already run in sessions of their own (D-50); on Windows each starts outside the core's job (P-99).
 ///
-/// On Unix the core creates its files with umask 077, and holders get back the umask the core inherited.
-pub fn run(layout: &InstallLayout, supervisor: Supervisor) -> Result<Ending, StartError> {
+/// On Unix the core creates its files with umask 077, and holders get back the umask the core inherited. `registered`
+/// says that the core is a Linux desktop's own, which its service manager starts at login (P-128).
+pub fn run(layout: &InstallLayout, supervisor: Supervisor, registered: bool) -> Result<Ending, StartError> {
     let uid = crate::user::current()?;
     #[cfg(unix)]
     let login_umask = rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
@@ -98,7 +99,7 @@ pub fn run(layout: &InstallLayout, supervisor: Supervisor) -> Result<Ending, Sta
     crate::logging::init(&layout.logs_dir())?;
     remove_endpoint(&run.core_socket())?;
     let account = current_account();
-    let host = HostService::read(&account.user, &uid, &layout.root, supervisor);
+    let host = HostService::read(&account.user, &uid, &layout.root, supervisor, registered);
     let details = DaemonDetails {
         home: account.home.clone(),
         install_root: layout.root.to_string_lossy().into_owned(),
@@ -145,7 +146,7 @@ struct HostService {
 
 impl HostService {
     #[cfg(unix)]
-    fn read(user: &str, uid: &UserId, _root: &Path, supervisor: Supervisor) -> Self {
+    fn read(user: &str, uid: &UserId, _root: &Path, supervisor: Supervisor, registered: bool) -> Self {
         let facts = crate::service::read_host_facts(user, *uid);
         let scope = if supervisor == Supervisor::Systemd {
             crate::service::ScopeLauncher::find()
@@ -155,7 +156,11 @@ impl HostService {
         Self {
             info: ServiceInfo {
                 manager: service_manager(supervisor, scope.is_some()),
-                sessions_end_at_logout: facts.sessions_end_at_logout(),
+                sessions_end_at_logout: if registered {
+                    crate::service::desktop_logout_ends_sessions(&facts, supervisor)
+                } else {
+                    facts.sessions_end_at_logout()
+                },
             },
             scope,
         }
@@ -166,7 +171,7 @@ impl HostService {
     /// (US-2.4.4): Windows ends them only at sign-out, as macOS does, and the core restores them at the next sign-in
     /// (US-6.2.3).
     #[cfg(windows)]
-    fn read(_user: &str, _uid: &UserId, root: &Path, _supervisor: Supervisor) -> Self {
+    fn read(_user: &str, _uid: &UserId, root: &Path, _supervisor: Supervisor, _registered: bool) -> Self {
         let manager = if crate::autostart::starts_at_sign_in(root) {
             ServiceManager::WindowsRun
         } else {
@@ -220,6 +225,7 @@ fn service_manager(supervisor: Supervisor, scopes: bool) -> ServiceManager {
     match supervisor {
         Supervisor::Systemd if scopes => ServiceManager::Systemd,
         Supervisor::Launchd => ServiceManager::Launchd,
+        Supervisor::OpenRc => ServiceManager::Openrc,
         Supervisor::Systemd | Supervisor::None => ServiceManager::Detached,
     }
 }
@@ -282,6 +288,7 @@ mod tests {
         assert_eq!(service_manager(Supervisor::Systemd, true), ServiceManager::Systemd);
         assert_eq!(service_manager(Supervisor::Systemd, false), ServiceManager::Detached);
         assert_eq!(service_manager(Supervisor::Launchd, false), ServiceManager::Launchd);
+        assert_eq!(service_manager(Supervisor::OpenRc, false), ServiceManager::Openrc);
         assert_eq!(service_manager(Supervisor::None, false), ServiceManager::Detached);
     }
 }

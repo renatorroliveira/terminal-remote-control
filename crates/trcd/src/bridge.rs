@@ -19,29 +19,33 @@ const CORE_START_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long the bridge keeps passing on the core's output after its input ends, so replies already on the way arrive.
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Connects to the core, starting it when needed, and relays until either side closes.
-pub fn run(layout: &InstallLayout) -> io::Result<()> {
+/// Connects to the core, starting it when needed, and relays until either side closes. `local` says that the app runs
+/// the bridge on This computer, where a Linux core is registered to start at login (P-119).
+pub fn run(layout: &InstallLayout, local: bool) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     let result = runtime.block_on(async {
-        let stream = connect_or_start(layout).await?;
+        let stream = connect_or_start(layout, local).await?;
         relay(stream).await
     });
     runtime.shutdown_background();
     result
 }
 
-async fn connect_or_start(layout: &InstallLayout) -> io::Result<Stream> {
+async fn connect_or_start(layout: &InstallLayout, local: bool) -> io::Result<Stream> {
     let uid = crate::user::current()?;
     let run = RunDir::for_root(&layout.root, &uid);
     if run.dir.exists() {
         verify_private_dir(&run.dir, &uid)?;
         replace_older_core(layout, &run);
         if let Ok(stream) = connect(&run.core_socket()).await {
+            if local {
+                platform::register_core(layout);
+            }
             return trusted(stream);
         }
     }
     let mark = platform::log_mark(layout);
-    platform::start_core(layout)?;
+    platform::start_core(layout, local)?;
     let stream = connect_with_retry(&run.core_socket(), CORE_START_TIMEOUT)
         .await
         .map_err(|error| platform::with_what_the_core_said(error, layout, mark))?;
@@ -88,6 +92,7 @@ mod platform {
     use crate::core::account::current_account;
     use crate::install::InstallLayout;
     use crate::launchd::{agent_is_running, core_said_since, has_gui_session, log_length, start_agent};
+    use crate::registration;
     use crate::service::{ServiceMode, read_host_facts, start_unit, unit_is_running};
     use crate::upgrade::newest_core_binary;
 
@@ -108,14 +113,33 @@ mod platform {
     /// Starts the core under the host's service manager where that keeps sessions longer, otherwise detached. A
     /// manager that cannot start it falls back to detached, unless the manager runs the install's own core, which then
     /// serves.
-    pub fn start_core(layout: &InstallLayout) -> io::Result<()> {
+    pub fn start_core(layout: &InstallLayout, local: bool) -> io::Result<()> {
         let binary = newest_core_binary(layout);
-        match start_supervised(&binary, &layout.root) {
+        match start_registered(&binary, &layout.root, local).or_else(|| start_supervised(&binary, &layout.root)) {
             Some(Ok(())) => return Ok(()),
             Some(Err(error)) => eprintln!("trcd: {error}; starting the core detached"),
             None => {}
         }
         start_detached(&binary)
+    }
+
+    /// Registers a core that already runs, as one an ssh bridge started does, to start at the next login on a Linux
+    /// desktop (P-119). A failure only costs that start.
+    pub fn register_core(layout: &InstallLayout) {
+        if let Some(service) = registration::find(&layout.root)
+            && let Err(error) = service.register(&newest_core_binary(layout), current_umask())
+        {
+            eprintln!("trcd: the core will not start at login: {error}");
+        }
+    }
+
+    /// Starts the core as the service a Linux desktop registers for its own sessions (P-119), or that it registered
+    /// before when the bridge comes over ssh, so one root never has a core started in two ways (P-128); `None` where
+    /// neither applies.
+    fn start_registered(binary: &Path, root: &Path, local: bool) -> Option<io::Result<()>> {
+        let service = registration::find(root).filter(|service| local || service.is_registered())?;
+        let started = service.start(binary, current_umask());
+        Some(started.or_else(|error| if service.is_running() { Ok(()) } else { Err(error) }))
     }
 
     /// Starts the core as a LaunchAgent where the user has a GUI login session (P-61), or as a systemd user unit
@@ -176,6 +200,9 @@ mod platform {
         0
     }
 
+    /// Nothing to do: a Windows core is registered each time it starts.
+    pub fn register_core(_layout: &InstallLayout) {}
+
     /// The connect error as it is.
     pub fn with_what_the_core_said(error: io::Error, _layout: &InstallLayout, _mark: u64) -> io::Error {
         error
@@ -188,7 +215,7 @@ mod platform {
     /// that core now through `core --detach`, outside the app's job and process tree, as the core's parent is that
     /// process, which ends at once. A Run value that cannot be written only costs the start at sign-in, which the core
     /// reports (US-6.2.1).
-    pub fn start_core(layout: &InstallLayout) -> io::Result<()> {
+    pub fn start_core(layout: &InstallLayout, _local: bool) -> io::Result<()> {
         let binary = newest_core_binary(layout);
         if let Err(error) = crate::autostart::register(&binary, &layout.root) {
             eprintln!("trcd: the core will not start at sign-in: {error}");

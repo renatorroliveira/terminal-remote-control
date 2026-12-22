@@ -371,6 +371,29 @@ describe('WorkspaceController: hosts whose sessions end at logout (US-2.4.4)', (
     });
 });
 
+describe('WorkspaceController: This computer at logout (US-7.2.3)', () => {
+    it('asks nothing before a session that only logging out ends, as closing the app ends none', async () => {
+        const client = new FakeClient();
+        const terminals = new FakeTerminals();
+        const asked: string[] = [];
+        const workspace = new WorkspaceController(client, terminals, new FakeHosts(), {
+            confirmSessionsEndAtLogout: async (hostId) => {
+                asked.push(hostId);
+                return false;
+            },
+        });
+        const host = await workspace.addHost('devbox-1');
+        const { hosts } = workspace.store.getState();
+        workspace.store.setState({ hosts: hosts.map((entry) => ({ ...entry, local: true })) });
+        client.listed = [];
+        const service = { manager: 'systemd', sessionsEndAtLogout: true } as const;
+        client.states.get(host.id)?.({ status: 'connected', daemon: { ...connected.daemon, proto: 2, service } });
+        await workspace.newSession(host.id);
+        expect(asked).toEqual([]);
+        expect(terminals.created).toEqual([host.id]);
+    });
+});
+
 describe('WorkspaceController: shared sessions (US-2.6.3)', () => {
     it('passes every listed and changed session to its terminal, as other clients change it', async () => {
         const { client, terminals, workspace } = setup();

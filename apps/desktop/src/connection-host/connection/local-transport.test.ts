@@ -16,18 +16,34 @@ const ENV = {
 };
 
 describe('localEnvironment (P-59)', () => {
-    it('passes on only the account and path variables, those the LaunchAgent keeps', () => {
+    it('passes on only the account and path variables, those the LaunchAgent keeps, and that it is local', () => {
         expect(localEnvironment({ env: ENV })).toEqual({
             HOME: '/home/tester',
             USER: 'tester',
             LOGNAME: 'tester',
             SHELL: '/bin/zsh',
             PATH: '/usr/bin:/bin',
+            TRC_LOCAL: '1',
         });
     });
 
-    it('gives a test build’s daemon its scratch home (P-58)', () => {
-        expect(localEnvironment({ env: ENV, home: '/tmp/scratch' })['HOME']).toBe('/tmp/scratch');
+    const session = {
+        XDG_RUNTIME_DIR: '/run/user/1000',
+        XDG_CONFIG_HOME: '/home/tester/.config',
+        DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus',
+    };
+
+    it("leads to the user's service manager, which starts the daemon at login (P-119)", () => {
+        expect(localEnvironment({ env: { ...ENV, ...session } })).toMatchObject(session);
+        expect(localEnvironment({ env: { ...ENV, ...session }, home: ENV.HOME })).toMatchObject(session);
+    });
+
+    it('gives a test build’s daemon its scratch home, never the user’s service manager (P-58)', () => {
+        const env = localEnvironment({ env: { ...ENV, ...session }, home: '/tmp/scratch' });
+        expect(env['HOME']).toBe('/tmp/scratch');
+        for (const name of Object.keys(session)) {
+            expect(env).not.toHaveProperty(name);
+        }
     });
 });
 

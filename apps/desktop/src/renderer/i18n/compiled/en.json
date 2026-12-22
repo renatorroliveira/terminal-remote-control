@@ -625,6 +625,20 @@
       "value": "."
     }
   ],
+  "announce.noLoginStart": [
+    {
+      "type": 0,
+      "value": "TRC found no systemd or OpenRC session for your user, so nothing starts "
+    },
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": "’s daemon at login or after a crash. Your sessions come back when the app connects again."
+    }
+  ],
   "announce.noSession": [
     {
       "type": 0,
@@ -1333,6 +1347,12 @@
     {
       "type": 0,
       "value": "Connect to see the daemon’s version, uptime and logs."
+    }
+  ],
+  "details.openrc": [
+    {
+      "type": 0,
+      "value": "As an OpenRC user service"
     }
   ],
   "details.remove": [
@@ -2919,6 +2939,12 @@
     {
       "type": 0,
       "value": ". Trust it?"
+    }
+  ],
+  "host.localEndsAtLogout": [
+    {
+      "type": 0,
+      "value": "Connected; programs end when you log out"
     }
   ],
   "host.reconnecting": [

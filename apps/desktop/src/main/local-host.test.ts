@@ -13,10 +13,10 @@ describe('localHostRoot (US-4.1, P-56, P-58)', () => {
         expect(localHostRoot({ platform: 'win32', testBuild: false, seam: { background: false }, home })).toBe(home);
     });
 
-    it('has none before the desktop platforms with a local daemon arrive (PRD §7.4)', () => {
-        expect(
-            localHostRoot({ platform: 'linux', testBuild: false, seam: { background: false }, home: '/h/.trc' }),
-        ).toBe(undefined);
+    it('gives Linux desktops This computer from 0.9.0, in the TRC home (US-7.2)', () => {
+        const seam = { background: false };
+        expect(localHostRoot({ platform: 'linux', testBuild: false, seam, home: '/h/.trc' })).toBe('/h/.trc');
+        expect(localHostRoot({ platform: 'freebsd', testBuild: false, seam, home: '/h/.trc' })).toBe(undefined);
     });
 
     it('has a test build show This computer only to tests that give its daemon a scratch home', () => {

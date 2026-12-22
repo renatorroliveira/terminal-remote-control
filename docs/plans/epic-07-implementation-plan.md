@@ -71,9 +71,11 @@ that only This computer sends. The order of detection is:
 
 1. **systemd**, when `systemctl --user` answers. The unit is the transient unit's equal: `Restart=on-failure`,
    `RestartSec=1`, `RestartPreventExitStatus=75 78`, `KillMode=process`. Holders keep their own scopes.
-2. **OpenRC**, when the user's OpenRC session is running (`rc-status --user` answers and `XDG_RUNTIME_DIR` is set). The
-   script runs the core under `supervise-daemon`, which restarts it. Holders call `setsid`, so stopping the service
-   leaves them running.
+2. **OpenRC**, when the user's OpenRC session runs, which its state file `$XDG_RUNTIME_DIR/openrc/softlevel` shows;
+   `rc-status --user` answers without one. The script runs the core under `supervise-daemon`. Tried with OpenRC 0.63.1:
+   it restarts a killed core within 2.5 s, and stopping the service leaves the holders running, as they call `setsid`.
+   It also restarts a core that refused to start, whatever its exit status, so the script allows 10 restarts a minute;
+   the next connection starts the service again.
 3. **Detached** otherwise.
 
 The files are written atomically and rewritten only when their text changes, and an upgrade repoints them at the new

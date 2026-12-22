@@ -238,7 +238,7 @@ impl Session<'_> {
             Err(error) => return self.fail(&install_failure(&error)),
         };
         self.say("RUNNING");
-        match crate::bridge::run(&layout) {
+        match crate::bridge::run(&layout, true) {
             Ok(()) => 0,
             Err(error) => {
                 eprintln!("trcd: {error}");

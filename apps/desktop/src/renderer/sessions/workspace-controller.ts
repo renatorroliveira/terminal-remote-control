@@ -637,9 +637,15 @@ export class WorkspaceController {
         return settled.every((outcome) => outcome.status === 'fulfilled');
     }
 
-    /** Whether a session may be created on `host`: the user agreed, if it is the first on a host that ends them. */
+    /**
+     * Whether a session may be created on `host`: the user agreed, if it is the first on a host that ends them as its
+     * last connection closes. On this computer only logging out ends them, which its state says (US-7.2.3).
+     */
     async #mayCreate(host: HostEntry): Promise<boolean> {
-        const ends = host.state.status === 'connected' && host.state.daemon.service?.sessionsEndAtLogout === true;
+        const ends =
+            host.local !== true &&
+            host.state.status === 'connected' &&
+            host.state.daemon.service?.sessionsEndAtLogout === true;
         const first = (this.store.getState().sessions.get(host.id)?.length ?? 0) === 0;
         if (!ends || !first || this.#confirmEndsAtLogout === undefined) {
             return true;

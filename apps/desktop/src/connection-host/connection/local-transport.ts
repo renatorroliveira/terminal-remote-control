@@ -10,6 +10,10 @@ const LOCAL_SHELL = '/bin/sh';
  * keeps (P-60); sessions start with a cleared environment of their own.
  */
 const PASSED_VARIABLES = ['HOME', 'USER', 'LOGNAME', 'SHELL', 'PATH'] as const;
+/** What leads to the user's service manager on Linux, kept from a test build's daemon in its scratch home (P-58). */
+const SESSION_VARIABLES = ['XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME', 'DBUS_SESSION_BUS_ADDRESS'] as const;
+/** Tells the bootstrap that it runs on This computer. */
+const LOCAL_MARK = ['TRC_LOCAL', '1'] as const;
 /** How many of the shell's last error lines a failure keeps. */
 const DETAIL_LINES = 20;
 
@@ -45,13 +49,19 @@ export interface LocalLaunch {
     readonly trcd?: string | undefined;
 }
 
-/** The environment the local bootstrap runs with: only {@link PASSED_VARIABLES}, with `HOME` set to `home`. */
+/**
+ * The environment the local bootstrap runs with: only {@link PASSED_VARIABLES}, with `HOME` set to `home`,
+ * {@link SESSION_VARIABLES} in the user's own home, which start the daemon at login on Linux (P-119), and
+ * {@link LOCAL_MARK}.
+ */
 export function localEnvironment(launch: LocalLaunch): Readonly<Record<string, string>> {
-    const entries = PASSED_VARIABLES.flatMap((name) => {
+    const ownHome = launch.home === undefined || launch.home === launch.env['HOME'];
+    const names = [...PASSED_VARIABLES, ...(ownHome ? SESSION_VARIABLES : [])];
+    const entries = names.flatMap((name) => {
         const value = name === 'HOME' ? (launch.home ?? launch.env['HOME']) : launch.env[name];
         return value === undefined ? [] : [[name, value] as const];
     });
-    return Object.fromEntries(entries);
+    return Object.fromEntries([...entries, LOCAL_MARK]);
 }
 
 /** The environment of `trcd.exe bootstrap` on Windows: only {@link WINDOWS_VARIABLES}. */

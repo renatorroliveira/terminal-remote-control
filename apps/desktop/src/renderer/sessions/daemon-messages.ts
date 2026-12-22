@@ -70,6 +70,11 @@ export const detailsMessages = {
         defaultMessage: 'As a systemd user service',
         description: 'How the daemon runs: under the user’s systemd instance.',
     }),
+    openrc: defineMessage({
+        id: 'details.openrc',
+        defaultMessage: 'As an OpenRC user service',
+        description: 'How the daemon runs on a Linux desktop: under the user’s OpenRC session.',
+    }),
     launchd: defineMessage({
         id: 'details.launchd',
         defaultMessage: 'As a LaunchAgent, which starts at login',

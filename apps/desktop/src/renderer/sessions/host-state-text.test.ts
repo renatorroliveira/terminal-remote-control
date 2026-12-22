@@ -39,6 +39,15 @@ describe('hostStateText', () => {
         expect(hostStateText(intl, host({ status: 'connected', daemon }))).toBe('Connected');
     });
 
+    it('says when logging out of this computer ends its programs, as no connection does (US-7.2.3)', () => {
+        const ending = { manager: 'systemd', sessionsEndAtLogout: true } as const;
+        const local = {
+            ...host({ status: 'connected', daemon: { ...daemon, service: ending } }),
+            local: true as const,
+        };
+        expect(hostStateText(intl, local)).toBe('Connected; programs end when you log out');
+    });
+
     it('says Daemon removed for a host whose daemon the user removed, and what a daemon change is doing', () => {
         expect(hostStateText(intl, { ...host({ status: 'closed' }), daemonRemoved: true })).toBe('Daemon removed');
         expect(hostStateText(intl, { ...host({ status: 'idle' }), daemonRemoved: true })).toBe('Daemon removed');

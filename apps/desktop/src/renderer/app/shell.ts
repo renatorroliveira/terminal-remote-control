@@ -1,3 +1,4 @@
+import type { ServiceManager } from '@trc/protocol';
 import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ScreenReaderMode } from '../../shared/accessibility';
@@ -236,6 +237,15 @@ const PEER_BURST_GAP_MS = 3_000;
 
 /** How long the status bar shows the bell. */
 const BELL_SHOWN_MS = 3_000;
+
+/** What starts This computer's daemon at login by itself. */
+const STARTS_AT_LOGIN: ReadonlySet<ServiceManager> = new Set(['launchd', 'windowsRun', 'systemd', 'openrc']);
+/** What to say on each platform when nothing does. */
+const NO_LOGIN_START = {
+    mac: { message: hostAnnouncements.noLaunchAgent, level: 'error' },
+    windows: { message: hostAnnouncements.noSignInStart, level: 'error' },
+    linux: { message: hostAnnouncements.noLoginStart, level: 'info' },
+} as const;
 
 /**
  * The workspace shell (US-1.6, A11Y-05): the commands every shortcut, menu item and the palette run, the regions they
@@ -1041,7 +1051,8 @@ export class Shell {
     /**
      * Says, once until launchd runs it again, that This computer's daemon runs without its LaunchAgent, so it neither
      * starts at login nor restarts after a crash, and what to do (US-4.1.3, US-4.3.2, US-4.4.1); on Windows, that it
-     * will not start at sign-in, as when the user turned it off in Settings' startup apps (US-6.2.1, P-100).
+     * will not start at sign-in, as when the user turned it off in Settings' startup apps (US-6.2.1, P-100); on Linux,
+     * that nothing starts it at login where the user has neither systemd nor OpenRC, which is no error (US-7.2.1).
      */
     #reportLocalService(host: HostEntry): void {
         const state = host.state;
@@ -1049,7 +1060,7 @@ export class Shell {
             return;
         }
         const manager = state.daemon.service?.manager;
-        if (manager === undefined || manager === 'launchd' || manager === 'windowsRun') {
+        if (manager === undefined || STARTS_AT_LOGIN.has(manager)) {
             this.#withoutAgent.delete(host.id);
             return;
         }
@@ -1058,11 +1069,10 @@ export class Shell {
         }
         this.#withoutAgent.add(host.id);
         const { intl, announcer, notifications } = this.#options;
-        const message =
-            this.#keymap.platform === 'mac' ? hostAnnouncements.noLaunchAgent : hostAnnouncements.noSignInStart;
+        const { message, level } = NO_LOGIN_START[this.#keymap.platform];
         const text = intl.formatMessage(message, { host: host.destination });
         announcer.announce(text, { group: `${host.id}/service` });
-        notifications.add({ text, level: 'error' });
+        notifications.add({ text, level });
     }
 
     #reportHost(before: HostEntry, host: HostEntry, inDialog: boolean): void {

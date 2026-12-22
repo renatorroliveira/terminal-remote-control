@@ -1,6 +1,7 @@
 # Terminal Remote Control bootstrap (US-1.4, TECH_STACK §7). The app pipes this
 # script to `exec /bin/sh -s` over `ssh -T`, after two lines that set TRC_NONCE
-# and TRC_ROOT. Every line for the app starts with the nonce; anything else,
+# and TRC_ROOT. On This computer it runs the script itself, with TRC_LOCAL=1, so
+# a Linux desktop registers its daemon to start at login (P-119). Every line for the app starts with the nonce; anything else,
 # such as startup-file noise, is ignored. The app sends one command per line:
 #   UPLOAD <size> <sha256> <version>, then exactly <size> bytes
 #   RUN <sha256>
@@ -234,6 +235,9 @@ run_bridge() {
         fail "root-unsafe $root/versions/$1 is not yours alone"
     trap - EXIT HUP INT TERM
     say "RUNNING"
+    if [ "${TRC_LOCAL:-}" = 1 ]; then
+        exec "$bin" bridge --local
+    fi
     exec "$bin" bridge
 }
 
@@ -248,8 +252,8 @@ hash_text() {
 }
 
 # Ends every process run from this install's versions/, after stopping the
-# core's systemd unit or removing its LaunchAgent (D-50), so neither restarts
-# a core it is removing.
+# core's systemd unit or removing the service that starts it at login (D-50,
+# P-128), so nothing restarts a core it is removing.
 stop_processes() {
     stop_root_service
     for signal in TERM KILL; do
@@ -272,6 +276,36 @@ stop_root_service() {
     stop_service "$(hash_text "$canonical" | cut -c1-8)"
 }
 
+# Deletes a service file TRC wrote, never what a symbolic link leads to.
+remove_service_file() {
+    if [ -f "$1" ] && [ ! -L "$1" ]; then
+        rm -f "$1"
+    fi
+}
+
+# Removes the systemd unit a Linux desktop registered for the core (P-128).
+# systemd names the unit's file, which another XDG_CONFIG_HOME may hold.
+remove_unit() {
+    unit=$(systemctl --user show "$1" --property=FragmentPath --value 2>/dev/null)
+    systemctl --user stop "$1" >/dev/null 2>&1
+    case $unit in
+    */systemd/user/"$1")
+        systemctl --user disable "$1" >/dev/null 2>&1
+        remove_service_file "$unit"
+        systemctl --user daemon-reload >/dev/null 2>&1
+        ;;
+    esac
+}
+
+# Removes the OpenRC service a Linux desktop registered for the core (P-128).
+remove_openrc_service() {
+    config=${XDG_CONFIG_HOME:-$HOME/.config}
+    [ -f "$config/rc/init.d/$1" ] || return 0
+    rc-service --user "$1" stop >/dev/null 2>&1
+    rc-update --user del "$1" default >/dev/null 2>&1
+    remove_service_file "$config/rc/init.d/$1"
+}
+
 # Stops the core's systemd unit, or boots out its LaunchAgent and deletes the
 # agent's plist; $1 is the install root's short hash. The bootout is tried
 # again, a second apart, while launchd still lists the agent, for up to 5
@@ -279,7 +313,10 @@ stop_root_service() {
 # signals it.
 stop_service() {
     if command -v systemctl >/dev/null 2>&1; then
-        systemctl --user stop "trcd-$1.service" >/dev/null 2>&1
+        remove_unit "trcd-$1.service"
+    fi
+    if command -v rc-service >/dev/null 2>&1; then
+        remove_openrc_service "trcd-$1"
     fi
     if command -v launchctl >/dev/null 2>&1; then
         launchctl bootout "gui/$uid/dev.trc.trcd-$1" >/dev/null 2>&1

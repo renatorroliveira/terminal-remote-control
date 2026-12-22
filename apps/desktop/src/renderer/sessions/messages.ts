@@ -91,6 +91,11 @@ export const hostStateMessages = defineMessages({
         defaultMessage: 'Connected; programs end when its last connection closes',
         description: 'Host state when the host ends the user’s processes at logout and lingering is off (US-2.4.4).',
     },
+    localEndsAtLogout: {
+        id: 'host.localEndsAtLogout',
+        defaultMessage: 'Connected; programs end when you log out',
+        description: 'State of This computer on Linux when logging out ends its sessions (US-7.2.3).',
+    },
     failed: { id: 'host.failed', defaultMessage: 'Connection failed', description: 'Host connection state.' },
     disconnected: { id: 'host.disconnected', defaultMessage: 'Disconnected', description: 'Host connection state.' },
     reconnecting: {

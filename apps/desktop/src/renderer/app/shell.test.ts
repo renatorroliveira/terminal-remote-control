@@ -87,7 +87,7 @@ const THIS_COMPUTER = {
 } as const;
 
 /** A connection whose daemon `manager` runs. */
-function runBy(manager: 'launchd' | 'windowsRun' | 'detached') {
+function runBy(manager: 'launchd' | 'systemd' | 'openrc' | 'windowsRun' | 'detached') {
     return { ...CONNECTED, daemon: { ...CONNECTED.daemon, service: { manager, sessionsEndAtLogout: false } } };
 }
 
@@ -841,6 +841,28 @@ describe('Shell host reports on Windows (US-6.2.1)', () => {
             'daemon in the details of This computer.';
         expect(spoken.filter((text) => text.includes('sign in'))).toEqual([warning]);
         expect(spoken.some((text) => text.includes('LaunchAgent'))).toBe(false);
+    });
+});
+
+describe('Shell on Linux: how This computer’s daemon runs (US-7.2.1)', () => {
+    it.each(['systemd', 'openrc'] as const)('says nothing while %s starts it at login', async (manager) => {
+        const { shell, client, spoken } = await setup(false, {}, { local: true, platform: 'linux' });
+        client.push('local', runBy(manager));
+        expect(spoken).toEqual(['This computer connected.']);
+        expect(shell.notifications.store.getState().items).toEqual([]);
+    });
+
+    it('states the reduced guarantee once, not as an error, without a service manager', async () => {
+        const { shell, client, spoken } = await setup(false, {}, { local: true, platform: 'linux' });
+        client.push('local', runBy('detached'));
+        client.push('local', { status: 'disconnected', reason: 'ping-timeout' });
+        client.push('local', runBy('detached'));
+        const notice =
+            'TRC found no systemd or OpenRC session for your user, so nothing starts This computer’s daemon at login ' +
+            'or after a crash. Your sessions come back when the app connects again.';
+        expect(spoken.filter((text) => text.includes('OpenRC'))).toEqual([notice]);
+        const listed = shell.notifications.store.getState().items.filter((item) => item.text === notice);
+        expect(listed.map((item) => item.level)).toEqual(['info']);
     });
 });
 

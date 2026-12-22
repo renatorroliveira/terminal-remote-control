@@ -690,6 +690,7 @@ fn names_each_service_manager_and_reads_an_unknown_one_as_unspecified() {
     let named = [
         (ServiceManager::Systemd, "\"systemd\""),
         (ServiceManager::Launchd, "\"launchd\""),
+        (ServiceManager::Openrc, "\"openrc\""),
         (ServiceManager::Detached, "\"detached\""),
     ];
     for (manager, json) in named {

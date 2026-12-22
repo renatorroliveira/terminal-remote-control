@@ -25,6 +25,7 @@ describe('serviceText (US-2.4, US-3.3.1, US-4.4.1)', () => {
         expect(serviceText(intl, { manager: 'launchd', sessionsEndAtLogout: false })).toBe(
             'As a LaunchAgent, which starts at login',
         );
+        expect(serviceText(intl, { manager: 'openrc', sessionsEndAtLogout: false })).toBe('As an OpenRC user service');
         expect(serviceText(intl, { manager: 'detached', sessionsEndAtLogout: false })).toBe(
             'On its own, outside any service manager',
         );

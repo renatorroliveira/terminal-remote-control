@@ -32,6 +32,8 @@ export function serviceText(intl: IntlShape, service: ServiceInfo): string {
     switch (service.manager) {
         case 'systemd':
             return intl.formatMessage(detailsMessages.systemd);
+        case 'openrc':
+            return intl.formatMessage(detailsMessages.openrc);
         case 'launchd':
             return intl.formatMessage(detailsMessages.launchd);
         case 'windowsRun':

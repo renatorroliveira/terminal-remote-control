@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 use rustix::fs::Mode;
 use sha2::{Digest, Sha256};
 
+use crate::command::Supervisor;
+
 /// How long one probe of the host's systemd or logind may take.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -49,6 +51,15 @@ impl HostFacts {
     /// Whether the host ends sessions once the last connection closes (US-2.4.4).
     pub fn sessions_end_at_logout(&self) -> bool {
         self.kill_user_processes && !self.linger
+    }
+}
+
+/// Whether logging out of a Linux desktop ends its sessions, where `supervisor` runs their core (US-7.2.3). systemd
+/// stops the user's manager, and with it every unit and scope, unless lingering is on; elsewhere logind decides.
+pub fn desktop_logout_ends_sessions(facts: &HostFacts, supervisor: Supervisor) -> bool {
+    match supervisor {
+        Supervisor::Systemd => !facts.linger,
+        _ => facts.sessions_end_at_logout(),
     }
 }
 
@@ -234,7 +245,7 @@ fn unit_running(active_state: &str) -> bool {
 /// Runs a probe and returns its standard output when it succeeds within [`PROBE_TIMEOUT`].
 pub(crate) fn probe(program: &str, args: &[&str]) -> Option<String> {
     let mut child = spawn_probe(program, args, Stdio::piped())?;
-    if !finished_in_time(&mut child) {
+    if !finished_within(&mut child, PROBE_TIMEOUT) {
         return None;
     }
     let mut output = String::new();
@@ -244,7 +255,12 @@ pub(crate) fn probe(program: &str, args: &[&str]) -> Option<String> {
 
 /// Runs a command, discarding its output, and says whether it succeeded within [`PROBE_TIMEOUT`].
 pub(crate) fn succeeds(program: &str, args: &[&str]) -> bool {
-    spawn_probe(program, args, Stdio::null()).is_some_and(|mut child| finished_in_time(&mut child))
+    succeeds_within(program, args, PROBE_TIMEOUT)
+}
+
+/// Runs a command, discarding its output, and says whether it succeeded within `timeout`.
+pub(crate) fn succeeds_within(program: &str, args: &[&str], timeout: Duration) -> bool {
+    spawn_probe(program, args, Stdio::null()).is_some_and(|mut child| finished_within(&mut child, timeout))
 }
 
 fn spawn_probe(program: &str, args: &[&str], stdout: Stdio) -> Option<std::process::Child> {
@@ -257,9 +273,9 @@ fn spawn_probe(program: &str, args: &[&str], stdout: Stdio) -> Option<std::proce
         .ok()
 }
 
-/// Waits for a probe; one still running at [`PROBE_TIMEOUT`] is killed, and counts as a failure.
-fn finished_in_time(child: &mut std::process::Child) -> bool {
-    let deadline = Instant::now() + PROBE_TIMEOUT;
+/// Waits for a command; one still running after `timeout` is killed, and counts as a failure.
+fn finished_within(child: &mut std::process::Child, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return status.success(),
@@ -292,6 +308,15 @@ mod tests {
         assert_eq!(facts(true, false, true).mode(), ServiceMode::Systemd);
         assert_eq!(facts(true, false, false).mode(), ServiceMode::Detached);
         assert_eq!(facts(false, true, true).mode(), ServiceMode::Detached);
+    }
+
+    #[test]
+    fn a_desktop_logout_ends_sessions_under_systemd_unless_lingering_us_7_2_3() {
+        let ends = |facts: HostFacts, supervisor| desktop_logout_ends_sessions(&facts, supervisor);
+        assert!(ends(facts(true, false, false), Supervisor::Systemd));
+        assert!(!ends(facts(true, true, true), Supervisor::Systemd));
+        assert!(!ends(facts(false, false, false), Supervisor::OpenRc));
+        assert!(ends(facts(false, false, true), Supervisor::OpenRc));
     }
 
     #[test]

@@ -97,7 +97,8 @@ mod platform {
             Command::Core {
                 detach: false,
                 supervisor,
-            } => match trcd::core::process::run(&layout, supervisor) {
+                registered,
+            } => match trcd::core::process::run(&layout, supervisor, registered) {
                 Ok(Ending::Asked) => ExitCode::SUCCESS,
                 Ok(Ending::Terminated) => ExitCode::from(supervisor.terminated_status()),
                 Err(StartError::AlreadyRunning) => {
@@ -114,7 +115,7 @@ mod platform {
             },
             Command::Core { detach: true, .. } => finish(trcd::core::process::launch_detached(&layout)),
             Command::Holder { socket } => finish(trcd::holder::process::serve(&socket)),
-            Command::Bridge => finish(trcd::bridge::run(&layout)),
+            Command::Bridge { local } => finish(trcd::bridge::run(&layout, local)),
             _ => ExitCode::SUCCESS,
         }
     }
@@ -175,14 +176,15 @@ mod platform {
             Command::Core {
                 detach: false,
                 supervisor,
-            } => match trcd::core::process::run(&layout, supervisor) {
+                registered,
+            } => match trcd::core::process::run(&layout, supervisor, registered) {
                 Ok(Ending::Asked | Ending::Terminated) => ExitCode::SUCCESS,
                 Err(StartError::AlreadyRunning) => fail(EXIT_ALREADY_RUNNING, "another core is already running"),
                 Err(error @ StartError::Io(_)) => fail(EXIT_OS_ERROR, &error.to_string()),
             },
             Command::Core { detach: true, .. } => finish(trcd::core::process::launch_detached(&layout)),
             Command::Holder { socket } => finish(trcd::holder::process::serve(&socket)),
-            Command::Bridge => finish(trcd::bridge::run(&layout)),
+            Command::Bridge { local } => finish(trcd::bridge::run(&layout, local)),
             _ => ExitCode::SUCCESS,
         }
     }
