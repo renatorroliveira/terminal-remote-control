@@ -142,6 +142,8 @@ Windows' rules hold on Linux, copy and paste included (P-86), with these differe
    Shift+F10, Ctrl+Shift+U (IBus' Unicode entry), and the copy and paste keys.
 4. **Copies** put LF line breaks on the clipboard.
 5. The **File** menu ends in Quit, as Linux desktops name it.
+6. **There is no menu bar** (E7 plan P-136): the Menu button at the window's top left holds the menus. F10 opens it
+   outside the terminal, as in GNOME's apps; in the terminal F10 is the program's. A lone Alt press does nothing.
 
 ## Linux defaults
 

@@ -1,12 +1,17 @@
 //! One element on the accessibility bus, and the calls assistive technologies make on it.
 
 use std::collections::HashMap;
+use std::future::poll_fn;
+use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
 
+use zbus::export::futures_core::Stream;
 use zbus::export::serde::Serialize;
 use zbus::export::serde::de::DeserializeOwned;
+use zbus::message::Type as MessageType;
 use zbus::proxy::CacheProperties;
 use zbus::wire::DynamicDeserialize;
-use zbus::{Connection, DynamicType, OwnedObjectPath, Proxy, Type, block_on, connection};
+use zbus::{Connection, DynamicType, MatchRule, MessageStream, OwnedObjectPath, Proxy, Type, block_on, connection};
 
 /// Coordinates relative to the element's window, which Wayland offers too; it tells no app where its window is.
 pub const WINDOW_COORDINATES: u32 = 1;
@@ -16,6 +21,9 @@ pub const FOCUSED: u32 = 12;
 pub const EDITABLE: u32 = 7;
 /// `ATSPI_TEXT_GRANULARITY_LINE`.
 const LINE: u32 = 3;
+
+/// The character that stands for an element within a text.
+const EMBEDDED: char = '\u{fffc}';
 
 /// What a call on the accessibility bus returns.
 pub type Call<T> = Result<T, String>;
@@ -31,6 +39,15 @@ pub type Extents = (i32, i32, i32, i32);
 pub struct Accessible {
     name: String,
     path: OwnedObjectPath,
+}
+
+impl Accessible {
+    fn at(name: &str, path: &str) -> Call<Self> {
+        Ok(Self {
+            name: name.into(),
+            path: OwnedObjectPath::try_from(path).map_err(text)?,
+        })
+    }
 }
 
 /// A connection to the accessibility bus.
@@ -51,10 +68,7 @@ impl Bus {
 
     /// The app of process `pid`, or `None` while it is not on the bus.
     pub fn app(&self, pid: u32) -> Call<Option<Accessible>> {
-        let root = Accessible {
-            name: "org.a11y.atspi.Registry".into(),
-            path: OwnedObjectPath::try_from("/org/a11y/atspi/accessible/root").map_err(text)?,
-        };
+        let root = Accessible::at("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")?;
         Ok(self
             .children(&root)?
             .into_iter()
@@ -131,6 +145,38 @@ impl Bus {
         self.call(element, "Text", "GetText", &(start, end))
     }
 
+    /// The text between two offsets with the text of each element in it, a line each, in place of the character that
+    /// stands for it, as Orca reads it. With `selected`, an element that holds a selection gives only that.
+    pub fn expanded_text(&self, element: &Accessible, start: i32, end: i32, selected: bool) -> Call<String> {
+        let mut expanded = String::new();
+        for (offset, character) in (start..).zip(self.text(element, start, end)?.chars()) {
+            if character != EMBEDDED {
+                expanded.push(character);
+                continue;
+            }
+            let inner = self.embedded_at(element, offset)?;
+            let selection = self.selections(&inner)?.first().copied();
+            let (from, to) = match selection.filter(|_| selected) {
+                Some(range) => range,
+                None => (0, self.character_count(&inner)?),
+            };
+            expanded.push_str(&self.expanded_text(&inner, from, to, selected)?);
+            if !selected {
+                expanded.push('\n');
+            }
+        }
+        Ok(expanded)
+    }
+
+    /// The element that the character at an offset stands for.
+    fn embedded_at(&self, element: &Accessible, offset: i32) -> Call<Accessible> {
+        let index: i32 = self.call(element, "Hypertext", "GetLinkIndex", &offset)?;
+        let (name, path): (String, OwnedObjectPath) = self.call(element, "Hypertext", "GetLink", &index)?;
+        let link = Accessible { name, path };
+        let (name, path): (String, OwnedObjectPath) = self.call(&link, "Hyperlink", "GetObject", &0_i32)?;
+        Ok(Accessible { name, path })
+    }
+
     /// The bounds of the character at an offset, which GNOME Magnifier follows at the caret (A11Y-13.3).
     pub fn character_extents(&self, element: &Accessible, offset: i32) -> Call<Extents> {
         self.call(element, "Text", "GetCharacterExtents", &(offset, WINDOW_COORDINATES))
@@ -154,6 +200,50 @@ impl Bus {
     /// The offset of the character under a point of the window.
     pub fn offset_at(&self, element: &Accessible, x: i32, y: i32) -> Call<i32> {
         self.call(element, "Text", "GetOffsetAtPoint", &(x, y, WINDOW_COORDINATES))
+    }
+
+    /// The elements whose caret moved within `time`, in order, from any app.
+    pub fn caret_events(&self, time: Duration) -> Call<Vec<Accessible>> {
+        let rule = MatchRule::builder()
+            .msg_type(MessageType::Signal)
+            .interface("org.a11y.atspi.Event.Object")
+            .member("TextCaretMoved")
+            .build()
+            .map_err(text)?;
+        let stream = block_on(MessageStream::for_match_rule(rule, &self.0, None)).map_err(text)?;
+        let registry = Accessible::at("org.a11y.atspi.Registry", "/org/a11y/atspi/registry")?;
+        let events = ("object:text-caret-moved", Vec::<String>::new(), "");
+        block_on(async {
+            self.proxy(&registry, "Registry")
+                .await?
+                .call::<_, _, ()>("RegisterEvent", &events)
+                .await
+        })
+        .map_err(text)?;
+        let (moved, elements) = channel();
+        std::thread::spawn(move || {
+            let mut stream = Box::pin(stream);
+            while let Some(Ok(message)) = block_on(poll_fn(|context| stream.as_mut().poll_next(context))) {
+                let header = message.header();
+                if let (Some(sender), Some(path)) = (header.sender(), header.path())
+                    && let Ok(element) = Accessible::at(sender.as_str(), path.as_str())
+                    && moved.send(element).is_err()
+                {
+                    return;
+                }
+            }
+        });
+        let deadline = Instant::now() + time;
+        let mut found = Vec::new();
+        while let Ok(element) = elements.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            found.push(element);
+        }
+        Ok(found)
+    }
+
+    /// Whether the element is one of process `pid`.
+    pub fn belongs_to(&self, element: &Accessible, pid: u32) -> bool {
+        self.pid_of(&element.name) == Some(pid)
     }
 
     fn pid_of(&self, name: &str) -> Option<u32> {

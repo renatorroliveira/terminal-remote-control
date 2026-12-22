@@ -31,6 +31,7 @@ import { StatusBar } from './StatusBar';
 import { SettingsView } from './settings/SettingsView';
 import type { Shell } from './shell';
 import { ShellContext } from './shell-context';
+import { TitleStrip, type WindowFrame } from './TitleStrip';
 
 /** Where the terminal area hands its element. */
 export interface TerminalArea {
@@ -42,6 +43,8 @@ export interface AppProps {
     readonly workspace: WorkspaceController;
     readonly terminals: TerminalArea;
     readonly shell: Shell;
+    /** The window's frame where the app draws the title strip itself, on Linux (S10); the OS draws it elsewhere. */
+    readonly frame?: WindowFrame | undefined;
 }
 
 const SIDEBAR_ID = 'trc-sidebar';
@@ -52,13 +55,14 @@ const SIDEBAR_ID = 'trc-sidebar';
  * Enter or the sidebar command hides it (US-1.6.3). In a narrow window the sidebar becomes a panel the Sessions and
  * hosts button shows and hides (A11Y-07.5). The command palette and the notification list open over it.
  */
-export function App({ workspace, terminals, shell }: AppProps) {
+export function App({ workspace, terminals, shell, frame }: AppProps) {
     useEffect(() => shell.start(), [shell]);
     useFocusRescue(workspace);
     return (
         <ShellContext.Provider value={shell}>
             <div className={styles['shell'] ?? ''}>
                 <h1 className={styles['title'] ?? ''}>{APP_IDENTITY.productName}</h1>
+                {frame !== undefined && <TitleStrip frame={frame} />}
                 <WorkspaceArea workspace={workspace} terminals={terminals} shell={shell} />
                 <StatusBar workspace={workspace} shell={shell} />
                 <ConnectionFailureDialog workspace={workspace} />

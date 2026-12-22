@@ -6,6 +6,7 @@ import type { OpenExternal } from './link-service';
 import { letPointerReachPage } from './pointer-hit-test';
 import { documentWebPreferences } from './security';
 import { guideNavigation, guideUrl } from './user-guide';
+import { windowFrameOptions } from './window-frame';
 
 /** What the guide window is built from. */
 export interface GuideWindowOptions {
@@ -46,6 +47,7 @@ export class GuideWindow {
         const size = { width: 900, height: 800 };
         const window = new BrowserWindow({
             ...(this.#options.background ? backgroundWindowOptions(screen.getPrimaryDisplay().workArea, size) : size),
+            ...windowFrameOptions(process.platform),
             title: `${APP_IDENTITY.productName} user guide`,
             icon: this.#options.icon,
             show: false,

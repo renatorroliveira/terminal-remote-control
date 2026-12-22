@@ -47,3 +47,17 @@ export function watchAccessibilitySupport({ enabled, changed, platform }: Access
     }, CHECK_INTERVAL_MS);
     return () => clearInterval(timer);
 }
+
+/** What Chromium reports the caret and the focus with. */
+const MAGNIFIER_FEATURES = ['nativeAPIs', 'webContents'] as const;
+
+/**
+ * The accessibility features to turn on for GNOME Magnifier, or `undefined` to leave them. Chromium builds its
+ * accessibility tree once a client asks about it, as Orca does, but the Magnifier only listens for caret and focus
+ * events, which without a tree never come. These features do not count as a screen reader, so screen-reader mode stays
+ * as it is; and once on they stay on, as another client may use them by then.
+ */
+export function magnifierFeatures(on: boolean, active: readonly string[]): readonly string[] | undefined {
+    const missing = MAGNIFIER_FEATURES.some((feature) => !active.includes(feature));
+    return on && missing ? [...new Set([...active, ...MAGNIFIER_FEATURES])] : undefined;
+}

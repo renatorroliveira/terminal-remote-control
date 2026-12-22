@@ -13,16 +13,22 @@ const DEPTH_LIMIT: usize = 64;
 /// How long to wait before looking for the focus again.
 const RETRY: Duration = Duration::from_millis(100);
 
+/// The role of a page, which has the focus itself until Chromium has built the tree of what it holds.
+const PAGE: &str = "document web";
+
 /// The focused element of process `pid`, waiting up to `timeout` for the app to join the bus and one to take the focus.
 pub fn focused(pid: u32, timeout: Duration) -> Call<Value> {
     let bus = Bus::connect()?;
     let deadline = Instant::now() + timeout;
     loop {
         let app = bus.app(pid)?;
-        if let Some(element) = app.as_ref().and_then(|app| find_focused(&bus, app, 0)) {
+        let late = Instant::now() >= deadline;
+        if let Some(element) = app.as_ref().and_then(|app| find_focused(&bus, app, 0))
+            && (late || bus.role(&element).is_ok_and(|role| role != PAGE))
+        {
             return Ok(describe(&bus, &element));
         }
-        if Instant::now() >= deadline {
+        if late {
             return Err(match app {
                 Some(_) => format!("no element of process {pid} has the focus"),
                 None => format!("process {pid} is not on the accessibility bus"),
@@ -30,6 +36,26 @@ pub fn focused(pid: u32, timeout: Duration) -> Call<Value> {
         }
         std::thread::sleep(RETRY);
     }
+}
+
+/// What GNOME Magnifier learns when the caret of process `pid` moves: the element that raised the last caret event within
+/// `time`, whether it has the focus, as the Magnifier follows no other, and the bounds at its caret.
+pub fn caret(pid: u32, time: Duration) -> Call<Value> {
+    let bus = Bus::connect()?;
+    let moved = bus.caret_events(time)?;
+    let element = moved
+        .into_iter()
+        .rfind(|element| bus.belongs_to(element, pid))
+        .ok_or("the caret did not move")?;
+    let offset = bus.caret(&element)?;
+    Ok(json!({
+        "role": bus.role(&element).ok(),
+        "name": bus.name(&element).ok(),
+        "focused": bus.has_state(&element, FOCUSED).ok(),
+        "caret": offset,
+        "characterCount": bus.character_count(&element).ok(),
+        "caretBounds": bus.character_extents(&element, offset).ok().map(rectangle),
+    }))
 }
 
 /// The element of process `pid` under a point of its window, and the line of text there.
@@ -120,10 +146,10 @@ fn describe_text(bus: &Bus, element: &Accessible) -> Value {
         .selections(element)
         .unwrap_or_default()
         .into_iter()
-        .map(|(start, end)| json!({ "start": start, "end": end, "text": bus.text(element, start, end).ok() }))
+        .map(|(start, end)| json!({ "start": start, "end": end, "text": bus.expanded_text(element, start, end, true).ok() }))
         .collect();
     json!({
-        "value": bus.text(element, 0, count.min(TEXT_LIMIT)).ok(),
+        "value": bus.expanded_text(element, 0, count.min(TEXT_LIMIT), false).ok(),
         "characterCount": count,
         "caret": caret,
         "caretBounds": caret.and_then(|offset| bus.character_extents(element, offset).ok()).map(rectangle),

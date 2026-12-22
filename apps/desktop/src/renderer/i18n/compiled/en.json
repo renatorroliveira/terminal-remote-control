@@ -5450,6 +5450,12 @@
       "value": "Size set by another client."
     }
   ],
+  "titleStrip.menu": [
+    {
+      "type": 0,
+      "value": "Menu"
+    }
+  ],
   "tree.bell": [
     {
       "type": 0,

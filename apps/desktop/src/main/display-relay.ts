@@ -7,6 +7,8 @@ import { readDisplaySettings } from './display-settings';
 export class DisplayRelay {
     readonly #windows = new Set<BrowserWindow>();
     #preference: ThemePreference;
+    /** Whether the desktop asks for more contrast in a way Chromium does not see (P-131). */
+    #highContrast = false;
 
     /** Starts with the stored theme preference and follows `nativeTheme`. */
     constructor(preference: ThemePreference) {
@@ -16,7 +18,14 @@ export class DisplayRelay {
 
     /** The display settings now. */
     current(): DisplaySettings {
-        return readDisplaySettings(nativeTheme, systemPreferences.getAnimationSettings(), this.#preference);
+        const settings = readDisplaySettings(nativeTheme, systemPreferences.getAnimationSettings(), this.#preference);
+        return { ...settings, highContrast: settings.highContrast || this.#highContrast };
+    }
+
+    /** Takes what the Linux desktop itself says about contrast. */
+    setDesktopContrast(high: boolean): void {
+        this.#highContrast = high;
+        this.#broadcast();
     }
 
     /** Sends `window` the settings whenever they change, and when it regains focus. */

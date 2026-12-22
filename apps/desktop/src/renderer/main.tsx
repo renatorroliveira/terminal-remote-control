@@ -15,6 +15,7 @@ import { applyTerminalSettings } from './app/settings/settings-effects';
 import { SettingsStore } from './app/settings/settings-store';
 import { Shell } from './app/shell';
 import { AudioCues, webAudioContext } from './app/sound/audio-cues';
+import type { WindowFrame } from './app/TitleStrip';
 import { receiveConnectionPorts } from './connection/connection-port';
 import { HostClient } from './connection/host-client';
 import { DEFAULT_LOCALE, messagesFor } from './i18n/locale';
@@ -30,6 +31,11 @@ document.head.prepend(tokens);
 applyLocale(root, DEFAULT_LOCALE);
 document.title = windowTitle(undefined);
 
+/** The window's title strip, which the app draws on Linux only (S10). */
+const frame: WindowFrame | undefined =
+    window.trc.platform === 'linux'
+        ? { openMenu: (at, byKeyboard) => void window.trc.menus.application(at, byKeyboard) }
+        : undefined;
 let palette: TerminalPalette = THEMES.midnight.terminal;
 let composed: ComposedWorkspace | undefined;
 let reducedMotion = false;
@@ -39,6 +45,10 @@ const onDisplay = (settings: Parameters<typeof applyDisplaySettings>[1]): void =
         settings.forcedColors && settings.themePreference === 'system'
             ? systemTerminalPalette((name) => resolveSystemColor(document, name))
             : THEMES[themeFor(settings)].terminal;
+    if (frame !== undefined) {
+        const { background, text } = THEMES[themeFor(settings)].ui;
+        void window.trc.menus.colorWindowControls({ color: background, symbolColor: text });
+    }
     reducedMotion = settings.reducedMotion;
     composed?.terminals.setPalette(palette);
     composed?.terminals.setReducedMotion(reducedMotion);
@@ -117,7 +127,7 @@ if (container !== null) {
         reactRoot.render(
             <StrictMode>
                 <AppProviders locale={DEFAULT_LOCALE}>
-                    <App workspace={workspace} terminals={terminals} shell={shell} />
+                    <App workspace={workspace} terminals={terminals} shell={shell} frame={frame} />
                 </AppProviders>
             </StrictMode>,
         );

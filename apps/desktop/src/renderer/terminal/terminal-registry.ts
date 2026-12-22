@@ -40,6 +40,8 @@ export interface SessionSpeech {
 export interface TerminalRegistryOptions {
     readonly transport: SessionTransport;
     readonly isMac: boolean;
+    /** Whether the cursor's row is each text surface's own text, as on Linux (S10). */
+    readonly cursorRowInline?: boolean;
     /** How This computer writes file paths, which its terminals detect as links (US-1.12.3). */
     readonly localPaths?: PathStyle;
     readonly assistiveTechnology: () => boolean;
@@ -551,6 +553,7 @@ export class TerminalRegistry implements TerminalHost {
             fontSize: this.#fontSize,
             scrollback: this.#scrollback,
             isMac: this.#options.isMac,
+            cursorRowInline: this.#options.cursorRowInline === true,
             assistiveTechnology: this.#options.assistiveTechnology,
             onInput: (text) => link.input(text),
             onCredit: (bytes) => link.credit(bytes),

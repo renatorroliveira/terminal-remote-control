@@ -11,6 +11,25 @@ body {
     color: CanvasText;
 }
 
+/* A Linux window has no title bar above the page: this strip, as tall as the window buttons over it, moves the window
+   and keeps the text clear of them. Elsewhere it has no height. */
+:root {
+    scroll-padding-top: env(titlebar-area-height, 0px);
+}
+
+body {
+    padding-top: env(titlebar-area-height, 0px);
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(titlebar-area-height, 0px);
+    background: Canvas;
+    app-region: drag;
+}
+
 main {
     max-width: 50rem;
     margin: 0 auto;

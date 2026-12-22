@@ -6,6 +6,7 @@ import type { CommandId } from './keymap';
 import type { LinkCheck } from './links';
 import type { SessionCache } from './session-cache';
 import type { Settings } from './settings';
+import type { WindowControlColors } from './window-controls';
 
 /** Requests the renderer makes of the main process with `ipcRenderer.invoke`: arguments and result per channel. */
 export interface InvokeContract {
@@ -26,6 +27,14 @@ export interface InvokeContract {
         readonly result: undefined;
     };
     readonly 'menus:terminal': { readonly args: readonly [canCopy: boolean]; readonly result: undefined };
+    readonly 'menus:application': {
+        readonly args: readonly [x: number, y: number, byKeyboard: boolean];
+        readonly result: undefined;
+    };
+    readonly 'window:color-controls': {
+        readonly args: readonly [colors: WindowControlColors];
+        readonly result: undefined;
+    };
     readonly 'menus:ignore-shortcuts': { readonly args: readonly [ignore: boolean]; readonly result: undefined };
     readonly 'clipboard:write': { readonly args: readonly [hostId: string, text: string]; readonly result: boolean };
     readonly 'clipboard:copy': { readonly args: readonly [text: string]; readonly result: boolean };
@@ -156,6 +165,10 @@ export interface TrcBridge {
         copy(text: string): Promise<boolean>;
     };
     readonly menus: {
+        /** Shows every menu as one, at a point of the page, on Linux, whose windows have no menu bar (S10). */
+        application(at: { readonly x: number; readonly y: number }, byKeyboard: boolean): Promise<void>;
+        /** Gives the window buttons on Linux the theme's colors. */
+        colorWindowControls(colors: WindowControlColors): Promise<void>;
         /** Shows the terminal's context menu: Copy when `canCopy`, Paste, List Links and Look Up (A11Y-11.11). */
         terminal(canCopy: boolean): Promise<void>;
         /** Lets the page receive the menus' shortcuts instead, while it records a new shortcut (A11Y-05.7). */

@@ -69,6 +69,8 @@ export interface TerminalViewOptions {
     /** The terminal colors, apart from the UI's. */
     readonly palette: TerminalPalette;
     readonly isMac: boolean;
+    /** Whether the cursor's row is the text surface's own text, as Linux's accessibility interface needs (S10). */
+    readonly cursorRowInline?: boolean;
     /** Whether assistive technology is active, which slows the ATS cadence (S3a). */
     readonly assistiveTechnology: () => boolean;
     /** Bytes for the process, as text; false when they could not be sent, which the view then reports. */
@@ -182,7 +184,7 @@ export class TerminalView {
         this.#outputBelow = createOutputBelow();
         this.#inputRefused = createInputRefused();
         this.#measurer = createMeasurer(options.fontSize ?? TERMINAL_FONT_SIZE);
-        this.#ats = new AtsSurface(this.terminal, this.surface);
+        this.#ats = new AtsSurface(this.terminal, this.surface, { cursorRowInline: options.cursorRowInline === true });
         this.#scheduler = new UpdateScheduler(() => this.#ats.update(), options.assistiveTechnology);
         this.#credit = new CreditTracker(options.onCredit);
         this.#announcer = options.speech === undefined ? undefined : new OutputAnnouncer(this.terminal, options.speech);

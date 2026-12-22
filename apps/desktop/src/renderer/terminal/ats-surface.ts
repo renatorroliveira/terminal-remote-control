@@ -20,19 +20,27 @@ export const SELECTION_CAP = 5_000;
  * The Accessible Text Surface's content: one text node per rendered row, the DOM selection mirrored with xterm's in
  * both directions, and a collapsed caret at the terminal cursor (A11Y-04, A11Y-06, S2 rules). A pointer selection
  * dragged past the top or bottom edge scrolls the terminal and grows with it.
+ *
+ * With `cursorRowInline`, for AT-SPI2, the cursor's row is inline and ends in a line break, so its text and the caret
+ * are the focused surface's own. In a block of its own, as the other rows are, the caret would move in an element
+ * without the focus, which GNOME Magnifier ignores, and have no bounds at the row's end (A11Y-13.3, S10). The other rows
+ * stay blocks: Orca itself speaks what is inserted into the focused element after Return, so with every row inline it
+ * would read all output beside the announcer, whatever the user muted (A11Y-02, R9).
  */
 export class AtsSurface {
     readonly #terminal: Terminal;
     readonly #element: HTMLElement;
+    readonly #cursorRowInline: boolean;
     readonly #rows = new Map<number, HTMLElement>();
     #cell: CellSize = { width: 0, height: 0 };
     #ownSelection: string | undefined;
     #pointerSelecting = false;
 
     /** Binds the surface element to a terminal. */
-    constructor(terminal: Terminal, element: HTMLElement) {
+    constructor(terminal: Terminal, element: HTMLElement, options: { readonly cursorRowInline: boolean }) {
         this.#terminal = terminal;
         this.#element = element;
+        this.#cursorRowInline = options.cursorRowInline;
     }
 
     /**
@@ -113,10 +121,11 @@ export class AtsSurface {
             selection: this.#selectedRows(),
             cap: SELECTION_CAP,
         });
+        const reshape = this.#mayReshapeRows();
         this.#removeRowsExcept(new Set(wanted));
         let previous: HTMLElement | undefined;
         for (const row of wanted) {
-            const node = this.#rowNode(row);
+            const node = this.#rowNode(row, this.#cursorRowInline && row === cursorRow, reshape);
             this.#setRowText(node, this.#rowText(row, row === cursorRow ? buffer.cursorX : undefined));
             node.style.top = `${(row - buffer.viewportY) * this.#cell.height}px`;
             const expected = previous === undefined ? this.#element.firstChild : previous.nextSibling;
@@ -162,7 +171,7 @@ export class AtsSurface {
     /** Rebuilds every row node, after an IME composition may have changed the DOM. */
     resetRows(): void {
         for (const node of this.#rows.values()) {
-            node.replaceChildren(document.createTextNode(''));
+            node.replaceChildren(...emptyRow(isInline(node)));
         }
     }
 
@@ -196,22 +205,36 @@ export class AtsSurface {
         }
     }
 
-    #rowNode(row: number): HTMLElement {
+    /**
+     * Whether a row may give way to one of the other shape now: only while the caret matters, as a row takes the DOM
+     * selection in it along, which a drag or a selection kept without the focus still needs.
+     */
+    #mayReshapeRows(): boolean {
+        return (
+            document.activeElement === this.#element &&
+            !this.#pointerSelecting &&
+            this.#terminal.getSelectionPosition() === undefined
+        );
+    }
+
+    #rowNode(row: number, inline: boolean, reshape: boolean): HTMLElement {
         const existing = this.#rows.get(row);
-        if (existing !== undefined) {
+        if (existing !== undefined && (isInline(existing) === inline || !reshape)) {
             return existing;
         }
-        const node = document.createElement('div');
+        existing?.remove();
+        const node = document.createElement(inline ? 'span' : 'div');
         node.className = 'ats-row';
         node.dataset['row'] = String(row);
-        node.append(document.createTextNode(''));
+        node.append(...emptyRow(inline));
         this.#rows.set(row, node);
         return node;
     }
 
     #setRowText(node: HTMLElement, text: string): void {
-        if (node.childNodes.length !== 1 || !(node.firstChild instanceof Text)) {
-            node.replaceChildren(document.createTextNode(''));
+        const inline = isInline(node);
+        if (node.childNodes.length !== (inline ? 2 : 1) || !(node.firstChild instanceof Text)) {
+            node.replaceChildren(...emptyRow(inline));
         }
         const textNode = node.firstChild as Text;
         if (textNode.data !== text) {
@@ -289,16 +312,40 @@ export class AtsSurface {
     }
 
     #mirrorRange(range: Range): void {
-        const startRow = rowOf(range.startContainer);
-        const endRow = rowOf(range.endContainer);
+        const [startNode, startOffset] = inRowText(range.startContainer, range.startOffset);
+        const [endNode, endOffset] = inRowText(range.endContainer, range.endOffset);
+        const startRow = rowOf(startNode);
+        const endRow = rowOf(endNode);
         if (startRow === undefined || endRow === undefined) {
             return;
         }
         const columns = this.#terminal.cols;
-        const startColumn = offsetToColumn(this.#cells(startRow), range.startOffset, columns);
-        const endColumn = offsetToColumn(this.#cells(endRow), range.endOffset, columns);
+        const startColumn = offsetToColumn(this.#cells(startRow), startOffset, columns);
+        const endColumn = offsetToColumn(this.#cells(endRow), endOffset, columns);
         this.#terminal.select(startColumn, startRow, (endRow - startRow) * columns + endColumn - startColumn);
     }
+}
+
+/** Whether a row is part of the surface's own text rather than a block in it. */
+function isInline(row: HTMLElement): boolean {
+    return row.tagName === 'SPAN';
+}
+
+/** What a row holds before its text: an empty text node, then an inline row's line break. */
+function emptyRow(inline: boolean): readonly Node[] {
+    const text = document.createTextNode('');
+    return inline ? [text, document.createElement('br')] : [text];
+}
+
+/**
+ * The point in a row's text a selection's end means: one the browser puts beside the text, as before or after a row's
+ * line break, is at the text's start or end.
+ */
+function inRowText(node: Node, offset: number): readonly [Node, number] {
+    if (node instanceof HTMLElement && node.dataset['row'] !== undefined && node.firstChild instanceof Text) {
+        return [node.firstChild, offset === 0 ? 0 : node.firstChild.data.length];
+    }
+    return [node, offset];
 }
 
 function rowOf(node: Node | null): number | undefined {

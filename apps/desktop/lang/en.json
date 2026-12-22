@@ -2357,6 +2357,10 @@
     "defaultMessage": "Size set by another client.",
     "description": "Added to the terminal description while another computer set the shared session’s size."
   },
+  "titleStrip.menu": {
+    "defaultMessage": "Menu",
+    "description": "Button at the top of a Linux window that opens every menu of the app."
+  },
   "tree.bell": {
     "defaultMessage": "bell",
     "description": "Badge of a background session whose bell rang."

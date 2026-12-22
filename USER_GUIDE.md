@@ -804,7 +804,11 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 
 ## On Linux
 
-TRC runs on GNOME and KDE Plasma as it does on Windows, menus and shortcuts included. This part covers what differs.
+TRC runs on GNOME and KDE Plasma as it does on Windows, shortcuts included. This part covers what differs.
+
+The menus are behind one Menu button, at the top left of the window. Click it, or press F10 when focus is outside the
+terminal. In the terminal, F10 goes to the program: press Ctrl+F6 first. Drag the window by the strip beside the
+button.
 
 ### Quick start with Orca
 
@@ -818,8 +822,13 @@ TRC runs on GNOME and KDE Plasma as it does on Windows, menus and shortcuts incl
    session's output.
 5. Ctrl+Shift+F2 opens review mode: the whole scrollback as text, read with the arrow keys and Orca's reading
    commands. Escape returns to the terminal.
-6. Ctrl+Shift+F1 lists the shortcuts for where you are. Pressing Alt alone moves to the menu bar: File, Edit, View,
-   Terminal and Help.
+6. Ctrl+Shift+F1 lists the shortcuts for where you are. The menus are File, Edit, View, Terminal and Help: from the
+   terminal press Ctrl+F6, then F10.
+
+### GNOME Magnifier
+
+Turn on the magnifier with Super+Alt+8. It follows the terminal's cursor as you type and focus as you move through the
+window; Settings › Accessibility › Zoom sets how.
 
 ### Linux keys
 

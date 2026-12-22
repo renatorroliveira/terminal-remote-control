@@ -624,3 +624,12 @@ export const contextMenuMessages = {
     }),
     open: defineMessage({ id: 'contextMenu.open', defaultMessage: 'Open', description: 'Context menu item.' }),
 };
+
+/** The title strip of a Linux window (S10). */
+export const titleStripMessages = {
+    menu: defineMessage({
+        id: 'titleStrip.menu',
+        defaultMessage: 'Menu',
+        description: 'Button at the top of a Linux window that opens every menu of the app.',
+    }),
+};

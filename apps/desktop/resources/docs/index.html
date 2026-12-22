@@ -415,7 +415,8 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 </tbody>
 </table>
 <h2 id="on-linux">On Linux</h2>
-<p>TRC runs on GNOME and KDE Plasma as it does on Windows, menus and shortcuts included. This part covers what differs.</p>
+<p>TRC runs on GNOME and KDE Plasma as it does on Windows, shortcuts included. This part covers what differs.</p>
+<p>The menus are behind one Menu button, at the top left of the window. Click it, or press F10 when focus is outside the terminal. In the terminal, F10 goes to the program: press Ctrl+F6 first. Drag the window by the strip beside the button.</p>
 <h3 id="quick-start-with-orca">Quick start with Orca</h3>
 <ol>
 <li>Turn Orca on with Super+Alt+S, before or after TRC: TRC notices it within a second, turns on screen-reader mode and says so.</li>
@@ -423,8 +424,10 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Ctrl+Shift+T for a new session. Focus moves to its terminal, a text entry, so Orca reads it by character, word and line as you move.</li>
 <li>Type commands. TRC speaks new output as it arrives, and leaves out what you type; Ctrl+Shift+A mutes the session's output.</li>
 <li>Ctrl+Shift+F2 opens review mode: the whole scrollback as text, read with the arrow keys and Orca's reading commands. Escape returns to the terminal.</li>
-<li>Ctrl+Shift+F1 lists the shortcuts for where you are. Pressing Alt alone moves to the menu bar: File, Edit, View, Terminal and Help.</li>
+<li>Ctrl+Shift+F1 lists the shortcuts for where you are. The menus are File, Edit, View, Terminal and Help: from the terminal press Ctrl+F6, then F10.</li>
 </ol>
+<h3 id="gnome-magnifier">GNOME Magnifier</h3>
+<p>Turn on the magnifier with Super+Alt+8. It follows the terminal's cursor as you type and focus as you move through the window; Settings › Accessibility › Zoom sets how.</p>
 <h3 id="linux-keys">Linux keys</h3>
 <p>The shortcuts are those of <a href="#windows-keys">Windows</a>, but for two that GNOME and KDE take: accessibility help is Ctrl+Shift+F1 and review mode Ctrl+Shift+F2. TRC refuses a shortcut the desktop needs, and says why.</p>
 <h2 id="whats-not-there-yet">What's not there yet</h2>

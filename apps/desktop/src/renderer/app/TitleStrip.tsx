@@ -1,0 +1,57 @@
+import { useEffect, useRef } from 'react';
+import { Button } from 'react-aria-components';
+import { useIntl } from 'react-intl';
+import { APP_IDENTITY } from '../../shared/app-identity';
+import { BUTTON } from '../ui/buttons';
+import { MenuIcon } from '../ui/icons';
+import { titleStripMessages } from './shell-messages';
+import styles from './TitleStrip.module.css';
+
+/** What the title strip asks of the window it heads. */
+export interface WindowFrame {
+    /** Opens the app's menus as one native menu at a point of the page; `byKeyboard` puts focus on its first item. */
+    readonly openMenu: (at: { readonly x: number; readonly y: number }, byKeyboard: boolean) => void;
+}
+
+/**
+ * The strip at the top of a Linux window, which the app draws itself (A11Y-13.4, S10): the Menu button, which holds
+ * every menu, and the app's name, by which the window is dragged. The name is the window's title already, so assistive
+ * technology is not told it twice. F10 opens the menu too, except in the terminal, whose programs use it (A11Y-05).
+ */
+export function TitleStrip({ frame }: { readonly frame: WindowFrame }) {
+    const intl = useIntl();
+    const button = useRef<HTMLButtonElement>(null);
+    const open = (byKeyboard: boolean): void => {
+        const box = button.current?.getBoundingClientRect();
+        frame.openMenu({ x: box?.left ?? 0, y: box?.bottom ?? 0 }, byKeyboard);
+    };
+    const latest = useRef(open);
+    latest.current = open;
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent): void => {
+            const plain = !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
+            if (event.key === 'F10' && plain && !event.defaultPrevented) {
+                event.preventDefault();
+                latest.current(true);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+    return (
+        <header className={styles['strip'] ?? ''}>
+            <Button
+                ref={button}
+                aria-haspopup="menu"
+                className={`${BUTTON} ${styles['menu'] ?? ''}`}
+                onPress={(event) => open(event.pointerType === 'keyboard' || event.pointerType === 'virtual')}
+            >
+                <MenuIcon />
+                {intl.formatMessage(titleStripMessages.menu)}
+            </Button>
+            <span aria-hidden="true" className={styles['title'] ?? ''}>
+                {APP_IDENTITY.productName}
+            </span>
+        </header>
+    );
+}

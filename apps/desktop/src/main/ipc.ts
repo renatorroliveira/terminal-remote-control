@@ -6,6 +6,7 @@ import { GUIDE_SECTION_NAMES } from '../shared/guide';
 import { ADDED_HOST_ID_PATTERN, HOST_ID_PATTERN } from '../shared/hosts';
 import { SIDEBAR_WIDTH } from '../shared/layout';
 import { MAX_LINK_LENGTH } from '../shared/links';
+import { CONTROL_COLOR } from '../shared/window-controls';
 import { SESSION_CACHE_SCHEMA } from './session-cache';
 import { SETTINGS_CHANGE_SCHEMA } from './settings-schema';
 
@@ -23,6 +24,9 @@ export type InvokeHandlers = {
 const HOST_ID = z.string().regex(HOST_ID_PATTERN);
 /** A host the user added, which they can forget or move, unlike This computer (US-4.2.1). */
 const ADDED_HOST_ID = z.string().regex(ADDED_HOST_ID_PATTERN);
+/** The farthest point of a page a menu may open at. */
+const MAX_POINT = 100_000;
+const CONTROL_COLOR_TEXT = z.string().regex(CONTROL_COLOR);
 const LINK = z.string().min(1).max(MAX_LINK_LENGTH);
 
 const ARGUMENTS: { readonly [C in InvokeChannel]: z.ZodType<InvokeContract[C]['args']> } = {
@@ -37,6 +41,8 @@ const ARGUMENTS: { readonly [C in InvokeChannel]: z.ZodType<InvokeContract[C]['a
     'links:check': z.tuple([LINK]),
     'links:open': z.tuple([LINK, z.boolean()]),
     'menus:terminal': z.tuple([z.boolean()]),
+    'menus:application': z.tuple([z.number().min(0).max(MAX_POINT), z.number().min(0).max(MAX_POINT), z.boolean()]),
+    'window:color-controls': z.tuple([z.strictObject({ color: CONTROL_COLOR_TEXT, symbolColor: CONTROL_COLOR_TEXT })]),
     'menus:ignore-shortcuts': z.tuple([z.boolean()]),
     'clipboard:write': z.tuple([HOST_ID, z.string().max(MAX_CLIPBOARD_WRITE)]),
     'clipboard:copy': z.tuple([z.string().max(MAX_CLIPBOARD_COPY)]),

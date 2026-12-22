@@ -92,6 +92,7 @@ export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
     const terminals = new TerminalRegistry({
         transport: sources.client,
         isMac: sources.platform === 'mac',
+        cursorRowInline: sources.platform === 'linux',
         ...(sources.localPaths === undefined ? {} : { localPaths: sources.localPaths }),
         assistiveTechnology: sources.assistiveTechnology,
         palette: sources.palette,

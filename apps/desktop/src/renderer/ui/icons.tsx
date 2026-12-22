@@ -85,3 +85,18 @@ export function PlusIcon({ className }: IconProps) {
         </svg>
     );
 }
+
+/** The app's menu: three bars. */
+export function MenuIcon({ className }: IconProps) {
+    return (
+        <svg aria-hidden="true" focusable="false" width={SIZE} height={SIZE} viewBox="0 0 20 20" className={className}>
+            <path
+                d="M4 6H16M4 10H16M4 14H16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={STROKE}
+                strokeLinecap="round"
+            />
+        </svg>
+    );
+}

@@ -10,7 +10,7 @@ import { keymapFor } from '../shared/settings';
 import { windowsTrcd } from '../shared/windows-helper';
 import { aboutPanelOptions } from './about-panel';
 import { relayAccessibility } from './accessibility-relay';
-import { joinAccessibilityBus } from './accessibility-support';
+import { joinAccessibilityBus, magnifierFeatures } from './accessibility-support';
 import { AppConfigFile, settingsOf } from './app-config';
 import { appIconPath } from './app-icon';
 import { contentTypeFor, resolveAppRequest } from './app-protocol';
@@ -47,6 +47,7 @@ import { NO_TEST_SEAM } from './test-seam';
 import { readTestSeam } from './test-seam-reader';
 import { trcHome } from './trc-home';
 import { isAppPage } from './trusted-sender';
+import { colorWindowControls, windowFrameOptions } from './window-frame';
 
 refuseRemoteDebugging(app.commandLine, { testBuild: __TRC_TEST_SEAM__ });
 disableNetworkSwitches(app.commandLine);
@@ -297,7 +298,10 @@ function hostHandlers(knownHosts: KnownHosts): HostHandlers {
     };
 }
 
-type MenuHandlers = Pick<InvokeHandlers, 'menus:terminal' | 'menus:ignore-shortcuts'>;
+type MenuHandlers = Pick<
+    InvokeHandlers,
+    'menus:terminal' | 'menus:application' | 'menus:ignore-shortcuts' | 'window:color-controls'
+>;
 
 function menuHandlers(display: DisplayRelay, config: AppConfigFile): MenuHandlers {
     return {
@@ -306,12 +310,34 @@ function menuHandlers(display: DisplayRelay, config: AppConfigFile): MenuHandler
             menu.popup(mainWindow === undefined ? {} : { window: mainWindow });
             return undefined;
         },
+        'menus:application': async (x, y, byKeyboard) => {
+            openApplicationMenu({ x, y }, byKeyboard);
+            return undefined;
+        },
+        'window:color-controls': async (colors) => {
+            colorWindowControls(mainWindow, colors, process.platform);
+            return undefined;
+        },
         'menus:ignore-shortcuts': async (ignore) => {
             recordingShortcut = ignore;
             installMenu(display, config, (await config.read()).theme);
             return undefined;
         },
     };
+}
+
+/** Opens every menu as one at a point of the page, whose pixels its zoom scales, on Linux (S10). */
+function openApplicationMenu(at: { readonly x: number; readonly y: number }, byKeyboard: boolean): void {
+    if (mainWindow === undefined || mainWindow.isDestroyed()) {
+        return;
+    }
+    const zoom = mainWindow.webContents.getZoomFactor();
+    Menu.getApplicationMenu()?.popup({
+        window: mainWindow,
+        x: Math.round(at.x * zoom),
+        y: Math.round(at.y * zoom),
+        sourceType: byKeyboard ? 'keyboard' : 'mouse',
+    });
 }
 
 type SettingsHandlers = Pick<InvokeHandlers, 'settings:get' | 'settings:set'>;
@@ -395,6 +421,14 @@ function menuActions(): MenuActions {
     };
 }
 
+/** Has Chromium report the caret and the focus to GNOME Magnifier, which only listens for them (A11Y-06.3, S10). */
+function serveMagnifier(on: boolean): void {
+    const features = magnifierFeatures(on, app.getAccessibilitySupportFeatures());
+    if (features !== undefined) {
+        app.setAccessibilitySupportFeatures([...features]);
+    }
+}
+
 function focusMainWindow(): void {
     if (mainWindow === undefined || mainWindow.isDestroyed()) {
         return;
@@ -431,6 +465,7 @@ function createWindow(
     const size = { width: 1200, height: 800 };
     const window = new BrowserWindow({
         ...(background ? backgroundWindowOptions(screen.getPrimaryDisplay().workArea, size) : size),
+        ...windowFrameOptions(process.platform),
         title: APP_IDENTITY.productName,
         icon: appIconPath(resources),
         show: !background,
@@ -442,7 +477,15 @@ function createWindow(
         window.once('ready-to-show', () => showInBackground(window));
     }
     refuseNavigation(window.webContents);
-    startConnectionHost(window, resources, testSeam, localRoot);
+    startConnectionHost(window, {
+        resources,
+        seam: testSeam,
+        localRoot,
+        onDesktop: (desktop) => {
+            display.setDesktopContrast(desktop.highContrast);
+            serveMagnifier(desktop.magnifier);
+        },
+    });
     display.attach(window);
     relayAccessibility(window, screenReader);
     void window.loadURL(devServer ?? `${APP_IDENTITY.appScheme}://${APP_IDENTITY.appHost}/index.html`);

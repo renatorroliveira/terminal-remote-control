@@ -154,6 +154,88 @@ describe('TerminalView: the Accessible Text Surface (A11Y-01, A11Y-04, A11Y-06)'
     });
 });
 
+describe('TerminalView: the cursor’s row in the surface’s own text, as AT-SPI2 needs (A11Y-13.3, S10)', () => {
+    const shape = (view: TerminalView, count: number): readonly (readonly (string | null | undefined)[])[] =>
+        [...view.surface.children]
+            .slice(0, count)
+            .map((row) => [row.tagName, row.textContent, row.lastChild?.nodeName]);
+
+    it('makes the cursor’s row inline, with a line break at its end, and leaves the others blocks', async () => {
+        const { view } = mount({ cursorRowInline: true });
+        await written(view, 'hello\r\nworld');
+        expect(shape(view, 3)).toEqual([
+            ['DIV', 'hello', '#text'],
+            ['SPAN', 'world', 'BR'],
+            ['DIV', '', '#text'],
+        ]);
+        view.surface.focus();
+        await frames();
+        expect(getSelection()?.anchorNode).toBe(view.surface.children[1]?.firstChild);
+        expect(getSelection()?.anchorOffset).toBe(5);
+    });
+
+    it('follows the cursor to another row, an empty one included, and keeps the rows in order', async () => {
+        const { view } = mount({ cursorRowInline: true });
+        view.surface.focus();
+        await written(view, 'one');
+        await written(view, '\r\ntwo\r\n');
+        expect(shape(view, 3)).toEqual([
+            ['DIV', 'one', '#text'],
+            ['DIV', 'two', '#text'],
+            ['SPAN', '', 'BR'],
+        ]);
+        expect(getSelection()?.anchorNode).toBe(view.surface.children[2]?.firstChild);
+        await written(view, '\u001b[Aback');
+        expect(shape(view, 3).map(([tag, text]) => [tag, text])).toEqual([
+            ['DIV', 'one'],
+            ['SPAN', 'backtwo'.slice(0, 4)],
+            ['DIV', ''],
+        ]);
+    });
+
+    it('keeps what is selected on the cursor’s row while focus is elsewhere and output moves the cursor', async () => {
+        const { view } = mount({ cursorRowInline: true });
+        const elsewhere = document.createElement('input');
+        document.body.append(elsewhere);
+        view.surface.focus();
+        await written(view, 'first\r\nsecond');
+        view.terminal.select(0, 0, view.terminal.cols + 6);
+        await frames();
+        elsewhere.focus();
+        await written(view, '\r\nthird\r\nfourth');
+        expect(view.terminal.getSelection()).toBe(`first${EOL}second`);
+        view.terminal.clearSelection();
+        view.surface.focus();
+        await written(view, '!');
+        expect(view.surface.children[3]?.tagName).toBe('SPAN');
+        expect(view.surface.children[1]?.tagName).toBe('DIV');
+    });
+
+    it('lets a drag that began on the cursor’s row go on while output moves the cursor', async () => {
+        const { view } = mount({ cursorRowInline: true });
+        view.surface.focus();
+        await written(view, 'drag me please');
+        view.surface.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+        const text = view.surface.children[0]?.firstChild as Text;
+        getSelection()?.setBaseAndExtent(text, 0, text, 4);
+        await written(view, '\r\nmore');
+        expect(getSelection()?.toString()).toBe('drag');
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+        await frames();
+        expect(view.terminal.getSelection()).toBe('drag');
+    });
+
+    it('selects to the end of the row when the pointer’s selection ends beside its line break', async () => {
+        const { view } = mount({ cursorRowInline: true });
+        view.surface.focus();
+        await written(view, 'first line\r\nsecond');
+        const [first, second] = [...view.surface.children];
+        getSelection()?.setBaseAndExtent(first?.firstChild as Text, 6, second as Element, 2);
+        await frames();
+        expect(view.terminal.getSelection()).toBe(`line${EOL}second`);
+    });
+});
+
 async function scrolledHistory(view: TerminalView): Promise<void> {
     const lines = Array.from({ length: 200 }, (_, index) => `line ${index}`).join('\r\n');
     await written(view, lines);

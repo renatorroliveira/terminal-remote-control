@@ -32,6 +32,8 @@ function handlers(display: unknown = {}): InvokeHandlers {
         'links:check': async (target) => ({ target, origin: undefined, trusted: false }),
         'links:open': async () => undefined,
         'menus:terminal': async () => undefined,
+        'menus:application': async () => undefined,
+        'window:color-controls': async () => undefined,
         'clipboard:write': async () => true,
         'clipboard:copy': async () => true,
         'notifications:post': async () => true,
@@ -99,6 +101,22 @@ describe('registerHandlers (zod at the renderer boundary)', () => {
         await expect(async () => registered.get('links:check')?.({}, 'x'.repeat(9_000))).rejects.toThrow(
             /invalid arguments/,
         );
+    });
+
+    it('takes a point of the page for the menus, and #rrggbb colors for the window buttons (S10)', async () => {
+        const { handlers: registered, ipc } = fakeIpc();
+        registerHandlers(ipc, handlers(), trusted);
+        await expect(registered.get('menus:application')?.({}, 8, 36.5, true)).resolves.toBeUndefined();
+        const colors = { color: '#000000', symbolColor: '#D2d2d2' };
+        await expect(registered.get('window:color-controls')?.({}, colors)).resolves.toBeUndefined();
+        await expect(async () => registered.get('menus:application')?.({}, -1, 0, true)).rejects.toThrow(
+            /invalid arguments/,
+        );
+        for (const color of ['red', 'url(x)', '#fff']) {
+            await expect(async () =>
+                registered.get('window:color-controls')?.({}, { ...colors, color }),
+            ).rejects.toThrow(/invalid arguments/);
+        }
     });
 
     it('rejects host and sidebar requests with arguments the contract does not allow', async () => {

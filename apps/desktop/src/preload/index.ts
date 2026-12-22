@@ -66,6 +66,9 @@ const bridge: TrcBridge = {
     },
     menus: {
         terminal: (canCopy) => ipcRenderer.invoke('menus:terminal', canCopy) as Promise<void>,
+        application: ({ x, y }, byKeyboard) =>
+            ipcRenderer.invoke('menus:application', x, y, byKeyboard) as Promise<void>,
+        colorWindowControls: (colors) => ipcRenderer.invoke('window:color-controls', colors) as Promise<void>,
         ignoreShortcuts: (ignore) => ipcRenderer.invoke('menus:ignore-shortcuts', ignore) as Promise<void>,
     },
     sidebar: {
