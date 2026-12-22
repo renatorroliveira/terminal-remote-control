@@ -8,6 +8,7 @@ import {
     axHostMissing,
     boxOf,
     cellInPage,
+    checkBlankRowSelection,
     hasFocus,
     launchSayingHi,
     middle,
@@ -15,6 +16,7 @@ import {
     type Rect,
     rowLength,
     runProbe,
+    selectionIn,
     skipReason,
 } from './support/ax-app';
 import { invisibleBorder, ON_GNOME } from './support/gnome';
@@ -158,20 +160,11 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         'finds the row under the pointer in a window with an invisible border (A11Y-13.2)',
         async () => {
             await maximize(launched.app, false);
-            const [x, y] = await invisibleBorder();
-            expect(y).toBeGreaterThan(0);
-            for (const [row, text] of [
-                [0, /^hi$/],
-                [1, PROMPT_END],
-            ] as const) {
-                const cell = await cellInPage(launched, row, 0);
-                for (const part of [0.15, 0.85]) {
-                    const point = { x: x + cell.x + cell.width / 2, y: y + cell.y + cell.height * part };
-                    const report = await under(launched, { ...point, width: 0, height: 0 });
-                    expect(report.text?.trim(), JSON.stringify({ row, part, report })).toMatch(text);
-                }
+            try {
+                await checkRowsInsideBorder(launched);
+            } finally {
+                await maximize(launched.app, true);
             }
-            await maximize(launched.app, true);
         },
     );
 
@@ -205,6 +198,12 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         await launched.window.mouse.click(cell.x + cell.width * 20, cell.y + cell.height * 8);
     });
 
+    it('exposes what is selected to and from a blank row, and nothing after a quick click (A11Y-04.1, A11Y-04.3)', () =>
+        checkBlankRowSelection(launched, async () => {
+            const report = await focused();
+            return selectionIn(report, selectedText(report)?.join(''));
+        }));
+
     it('gives review mode the same text, a caret with bounds, and the line under the pointer (A11Y-03)', () =>
         checkReviewMode(launched, focused));
 
@@ -221,6 +220,26 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         expectOnCell(caret, await cellInPage(launched, rows - 1, length));
     });
 });
+
+/**
+ * Finds the first two rows near their top and bottom edges, the window's invisible border counted in. Chromium's first
+ * answer after the window changed may still be for how it was before, so this asks until it settles.
+ */
+async function checkRowsInsideBorder(launched: AxApp): Promise<void> {
+    const [x, y] = await invisibleBorder();
+    expect(y).toBeGreaterThan(0);
+    for (const [row, text] of [
+        [0, /^hi$/],
+        [1, PROMPT_END],
+    ] as const) {
+        const cell = await cellInPage(launched, row, 0);
+        for (const part of [0.15, 0.85]) {
+            const point = { x: x + cell.x + cell.width / 2, y: y + cell.y + cell.height * part, width: 0, height: 0 };
+            const found = async (): Promise<string | undefined> => (await under(launched, point)).text?.trim();
+            await expect.poll(found, { timeout: 5_000, message: `row ${row} at ${part}` }).toMatch(text);
+        }
+    }
+}
 
 /**
  * Fills the screen with the window, or stops. On Wayland a window that does not fill it has an invisible border, which
@@ -249,7 +268,7 @@ async function checkReviewMode(launched: AxApp, focused: () => Promise<FocusedRe
     const field = await boxOf(review);
     expect(caret.caretBounds?.height ?? 0).toBeGreaterThan(0);
     expect(Math.abs((caret.caretBounds?.y ?? 0) - field.y)).toBeLessThan(20);
-    const first = await under(launched, { x: field.x + 2, y: field.y + 2, width: 6, height: 14 });
-    expect(first.line?.trim(), JSON.stringify(first)).toBe('hi');
+    const corner = { x: field.x + 2, y: field.y + 2, width: 6, height: 14 };
+    await expect.poll(async () => (await under(launched, corner)).line?.trim(), { timeout: 5_000 }).toBe('hi');
     await window.keyboard.press('Escape');
 }

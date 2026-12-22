@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { expect } from 'vitest';
 import { launchLocal, localMissing, removeLocalDaemon, scratchLocal } from '../../e2e/support/local-host';
 import {
     launchWithTestHosts,
@@ -73,14 +74,80 @@ export function hasFocus(locator: Locator): Promise<boolean> {
 /** Launches the app as a user would, on a session that printed `hi` on its first row and waits at its prompt. */
 export async function launchSayingHi(prepare: (app: ElectronApplication) => Promise<void> = async () => undefined) {
     const launched = await (ON_TEST_HOSTS ? onTestHosts(prepare) : onThisComputer(prepare));
-    const { window, terminal } = launched;
-    await terminal.focus();
-    await waitForPrompt(terminal);
-    await window.keyboard.type('clear; echo hi');
-    await window.keyboard.press('Enter');
-    await terminal.locator('[data-row="0"]', { hasText: /^hi$/ }).waitFor({ timeout: 15_000 });
-    await terminal.locator('[data-row="1"]', { hasText: PROMPT_END }).waitFor({ timeout: 15_000 });
+    await launched.terminal.focus();
+    await waitForPrompt(launched.terminal);
+    await sayHi(launched);
     return launched;
+}
+
+async function sayHi(launched: AxApp): Promise<void> {
+    await runShowing(launched, 'clear; echo hi', ['hi']);
+}
+
+/** Runs a command that clears the screen, and waits until it shows these rows and the prompt below them. */
+async function runShowing({ window, terminal }: AxApp, command: string, rows: readonly string[]): Promise<void> {
+    await window.keyboard.type(command);
+    await window.keyboard.press('Enter');
+    for (const [row, text] of [...rows.entries(), [rows.length, PROMPT_END] as const]) {
+        const shown = typeof text === 'string' ? new RegExp(`^${text}$`) : text;
+        await terminal
+            .locator(`[data-row="${row}"]`, { hasText: shown })
+            .waitFor({ state: 'attached', timeout: 15_000 });
+    }
+}
+
+/**
+ * Selects with the pointer down to a blank row, down from one and up to one, as output has between its paragraphs, each
+ * time clearing the selection with a click as short as a trackpad's tap; then selects everything. `selected` gives what
+ * assistive technology is told is selected, and throws when it cannot tell: the rows' text each time, nothing after a
+ * click (A11Y-04.1, A11Y-04.3).
+ */
+export async function checkBlankRowSelection(launched: AxApp, selected: () => Promise<string>): Promise<void> {
+    const text = async (): Promise<string> => (await selected()).replaceAll(/\s/g, '');
+    const powershell = process.platform === 'win32' && launched.host === 'This computer';
+    const print = powershell ? "echo one two '' four" : String.raw`printf 'one\ntwo\n\nfour\n'`;
+    try {
+        await runShowing(launched, `clear; ${print}`, ['one', 'two', '', 'four']);
+        for (const [from, to, expected] of [
+            [{ row: 0, column: 0 }, { row: 2, column: 9 }, 'onetwo'],
+            [{ row: 2, column: 9 }, { row: 3, column: 4 }, 'four'],
+            [{ row: 3, column: 4 }, { row: 2, column: 9 }, 'four'],
+        ] as const) {
+            await dragBetween(launched, from, to);
+            await expect.poll(text, { timeout: 5_000 }).toBe(expected);
+            const aside = middle(await cellInPage(launched, 1, 20));
+            await launched.window.mouse.click(aside.x, aside.y);
+            await expect.poll(text, { timeout: 5_000 }).toBe('');
+        }
+        await launched.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.selectAll());
+        await expect.poll(text, { timeout: 5_000 }).toMatch(/^onetwofour.*[$#%>]$/);
+    } finally {
+        await sayHi(launched);
+    }
+}
+
+interface Cell {
+    readonly row: number;
+    readonly column: number;
+}
+
+/** Drags the pointer from one cell to another. */
+async function dragBetween(launched: AxApp, from: Cell, to: Cell): Promise<void> {
+    const { mouse } = launched.window;
+    const start = await cellInPage(launched, from.row, from.column);
+    const end = await cellInPage(launched, to.row, to.column);
+    await mouse.move(start.x + 1, middle(start).y);
+    await mouse.down();
+    await mouse.move(end.x + 1, middle(end).y, { steps: 8 });
+    await mouse.up();
+}
+
+/** The text a probe reports as selected, if any; a probe that failed is no answer that nothing is. */
+export function selectionIn({ error }: { readonly error?: string }, text: string | undefined): string {
+    if (error !== undefined) {
+        throw new Error(error);
+    }
+    return text ?? '';
 }
 
 /** Waits for the shell's prompt; a failure says what the terminal shows, which on CI nobody can look at. */

@@ -6,12 +6,14 @@ import {
     type AxApp,
     axHostMissing,
     cellInPage,
+    checkBlankRowSelection,
     hasFocus,
     launchSayingHi,
     PROMPT_END,
     type Rect,
     rowLength,
     runProbe,
+    selectionIn,
     skipReason,
     supportAccessibility,
 } from './support/ax-app';
@@ -166,6 +168,12 @@ describe.skipIf(skip !== undefined)('the terminal in UI Automation and MSAA (A11
         const read = (await probe(['msaa-focused', pid(), '5000'])) as MsaaFocus;
         expect(read.selections, JSON.stringify(read)).toEqual(['hi']);
     });
+
+    it('exposes what is selected to and from a blank row, and nothing after a quick click (A11Y-04.1, A11Y-04.3)', () =>
+        checkBlankRowSelection(launched, async () => {
+            const report = (await probe(['focused', pid(), '5000'])) as FocusedReport;
+            return selectionIn(report, report.selection?.[0]?.text);
+        }));
 
     it('gives review mode the same text, caret and line under the pointer (A11Y-03, A11Y-06.5)', async () => {
         await checkReviewMode(launched, pid());

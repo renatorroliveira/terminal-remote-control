@@ -8,12 +8,14 @@ import {
     axHostMissing,
     boxOf,
     cellInPage,
+    checkBlankRowSelection,
     hasFocus,
     launchSayingHi,
     middle,
     type Rect,
     rowLength,
     runProbe,
+    selectionIn,
     skipReason,
     supportAccessibility,
 } from './support/ax-app';
@@ -136,6 +138,12 @@ describe.skipIf(skip !== undefined)('the terminal in the macOS accessibility tre
         await expect.poll(async () => (await focused(launched)).AXSelectedText).toBe('hi');
         await launched.terminal.focus();
     });
+
+    it('exposes what is selected to and from a blank row, and nothing after a quick click (A11Y-04.1, A11Y-04.3)', () =>
+        checkBlankRowSelection(launched, async () => {
+            const report = await focused(launched);
+            return selectionIn(report, report.AXSelectedText);
+        }));
 
     it('gives review mode the same text, a caret, and the line under the pointer (A11Y-03, A11Y-13.2)', async () => {
         await launched.window.keyboard.press(shortcutKeys('review.toggle'));

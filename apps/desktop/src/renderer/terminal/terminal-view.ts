@@ -197,7 +197,7 @@ export class TerminalView {
         this.#measurer = createMeasurer(options.fontSize ?? TERMINAL_FONT_SIZE);
         this.#ats = new AtsSurface(this.terminal, this.surface, {
             cursorRowInline: options.cursorRowInline === true,
-            onSelected: () => this.#primary?.changed(),
+            onSelected: options.onPrimarySelection === undefined ? undefined : () => this.#primary?.changed(),
         });
         this.#scheduler = new UpdateScheduler(() => this.#ats.update(), options.assistiveTechnology);
         this.#credit = new CreditTracker(options.onCredit);
@@ -410,6 +410,7 @@ export class TerminalView {
     selectLastCommandOutput(): CommandOutput {
         const output = this.#commands.selectLastOutput();
         if (output.kind === 'output' && !this.reviewOpen) {
+            this.#selected();
             this.#primary?.changed();
         }
         return output;
@@ -754,6 +755,11 @@ export class TerminalView {
         return true;
     }
 
+    /** Shows the OS what was just selected: xterm says nothing when it is what was selected before a click cleared it. */
+    #selected(): void {
+        this.#scheduler.request();
+    }
+
     #showMatch(): void {
         const find = this.#find;
         const match = find?.matches[find.index];
@@ -771,6 +777,7 @@ export class TerminalView {
         const last = line.cellOf(match.end - 1);
         const length = (last.row - start.row) * this.terminal.cols + last.column - start.column + 1;
         this.terminal.select(start.column, start.row, length);
+        this.#selected();
         this.terminal.scrollToLine(Math.max(0, start.row - Math.floor(this.terminal.rows / 2)));
     }
 

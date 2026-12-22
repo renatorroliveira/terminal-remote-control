@@ -112,6 +112,25 @@ describe('TerminalView: the PRIMARY selection (US-7.1.2, A11Y-04.2, P-130)', () 
     });
 });
 
+describe('TerminalView: a double-click on a blank row', () => {
+    it.each([
+        {
+            where: 'on Linux, which copies what is selected',
+            options: { onPrimarySelection: () => undefined },
+            left: false,
+        },
+        { where: 'on macOS and Windows', options: {}, left: true },
+    ])('is left to the browser: $left, $where', async ({ options, left }) => {
+        const { view } = mount(options);
+        await written(view, 'one\r\n\r\nthree');
+        await frames();
+        const box = (view.surface.children[1] as HTMLElement).getBoundingClientRect();
+        const point = { clientX: box.left + 20, clientY: box.top + box.height / 2, detail: 2 };
+        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, ...point });
+        expect(view.surface.dispatchEvent(press)).toBe(left);
+    });
+});
+
 describe('TerminalView: the Accessible Text Surface (A11Y-01, A11Y-04, A11Y-06)', () => {
     it('is one named, multiline, editable text box over a canvas hidden from assistive technology', async () => {
         const { view, host } = mount();
@@ -215,7 +234,7 @@ describe('TerminalView: the cursor’s row in the surface’s own text, as AT-SP
             ['DIV', 'two', '#text'],
             ['SPAN', '', 'BR'],
         ]);
-        expect(getSelection()?.anchorNode).toBe(view.surface.children[2]?.firstChild);
+        expect(getSelection()?.anchorNode).toBe(view.surface.children[2]);
         await written(view, '\u001b[Aback');
         expect(shape(view, 3).map(([tag, text]) => [tag, text])).toEqual([
             ['DIV', 'one'],
@@ -1080,6 +1099,32 @@ describe('TerminalView: review mode and find (A11Y-03, US-1.13)', () => {
         view.find('beta', { caseSensitive: false, regex: false });
         const review = document.activeElement as HTMLTextAreaElement;
         expect(review.value.slice(review.selectionStart, review.selectionEnd)).toBe('beta');
+    });
+});
+
+describe('TerminalView: what a command or find selects (US-1.13, US-5.2.1)', () => {
+    it('shows the OS a match, or a command’s output, selected again after a click cleared it (A11Y-04.1)', async () => {
+        const { view } = mount();
+        await written(
+            view,
+            '\u001b]133;A\u0007$ \u001b]133;B\u0007ls\r\n\u001b]133;C\u0007one\r\n\u001b]133;D;0\u0007\u001b]133;A\u0007$ ',
+        );
+        view.surface.focus();
+        const select = [
+            () => view.selectLastCommandOutput(),
+            () => view.find('one', { caseSensitive: false, regex: false }),
+        ];
+        for (const again of [...select, ...select]) {
+            again();
+            await frames();
+            expect(getSelection()?.toString()).toBe('one');
+            getSelection()?.collapse(view.surface.children[0]?.firstChild as Text, 1);
+            await frames();
+            expect(view.terminal.hasSelection()).toBe(false);
+            again();
+            await frames();
+            expect(getSelection()?.toString()).toBe('one');
+        }
     });
 });
 

@@ -12,7 +12,7 @@ export interface CellSize {
     readonly height: number;
 }
 
-type DomPoint = readonly [Text, number];
+type DomPoint = readonly [Node, number];
 
 /** The secondary mouse button. */
 const SECONDARY = 2;
@@ -24,7 +24,10 @@ export const SELECTION_CAP = 5_000;
 export interface AtsSurfaceOptions {
     /** Whether the cursor's row is the surface's own text. */
     readonly cursorRowInline: boolean;
-    /** The user, or assistive technology for them, selected terminal text. */
+    /**
+     * The user, or assistive technology for them, selected terminal text; given only where selecting alone copies, to the
+     * PRIMARY selection.
+     */
     readonly onSelected?: (() => void) | undefined;
 }
 
@@ -32,6 +35,12 @@ export interface AtsSurfaceOptions {
  * The Accessible Text Surface's content: one text node per rendered row, the DOM selection mirrored with xterm's in
  * both directions, and a collapsed caret at the terminal cursor (A11Y-04, A11Y-06, S2 rules). A pointer selection
  * dragged past the top or bottom edge scrolls the terminal and grows with it.
+ *
+ * A blank row between text, and the cursor's, holds a line break, which makes it as high as the others: without one the
+ * pointer went through it to the surface, which has no text there. The rows below the text hold none, or a drag there
+ * would select line breaks, which a middle click pastes as Return. No caret and no end of a selection may lie in a blank
+ * row's empty text node, as Chromium then tells assistive technology that nothing is selected (A11Y-04.1,
+ * docs/known-issues/chromium).
  *
  * With `cursorRowInline`, for AT-SPI2, the cursor's row is inline and ends in a line break, so its text and the caret
  * are the focused surface's own. In a block of its own, as the other rows are, the caret would move in an element
@@ -47,7 +56,8 @@ export class AtsSurface {
     readonly #onSelected: (() => void) | undefined;
     readonly #rows = new Map<number, HTMLElement>();
     #cell: CellSize = { width: 0, height: 0 };
-    #ownSelection: string | undefined;
+    /** The DOM selection the surface knows of: the last it made, or took over from the browser. */
+    #knownSelection: string | undefined;
     /** The DOM selection the user made in the terminal, with the pointer, Find or a command, while it lasts. */
     #userSelection: string | undefined;
     /** The terminal selection that follows one assistive technology made in the DOM. */
@@ -85,64 +95,85 @@ export class AtsSurface {
             rowHeight: () => this.#cell.height,
             scrollSelection: (lines, clientX) => this.#scrollSelection(lines, clientX),
         });
-        const onSelection = (): void => this.#onDomSelection();
-        const onPointerDown = (event: PointerEvent): void => {
-            if (event.button === 0) {
-                this.#pointerSelecting = true;
-            }
-        };
-        const onPointerMove = (event: PointerEvent): void => {
-            if (this.#pointerSelecting) {
-                autoScroll.move(event.clientX, event.clientY);
-            }
-        };
-        const onPointerUp = (): void => {
-            autoScroll.stop();
-            if (this.#pointerSelecting) {
-                this.#pointerSelecting = false;
-                this.#userSelection = currentSelection();
-                scheduler.request();
-            }
-        };
-        // Where opening the context menu selects the word under the pointer, as on macOS, the user chose it too.
-        const onContextMenu = (event: MouseEvent): void => {
-            if (event.button === SECONDARY) {
-                this.#userSelection = currentSelection();
-            }
-        };
-        // Edit > Select All starts a selection at the surface itself, and makes it right after this event; assistive
-        // technology starts one at the text it selects, and an input method selects with no such event.
-        const onSelectStart = (event: Event): void => {
-            if (event.target === this.#element) {
-                setTimeout(() => {
-                    this.#userSelection = currentSelection();
-                    this.#assistiveSelection = undefined;
-                });
-            }
-        };
-        const onDoubleClick = (): void => {
-            const selection = document.getSelection();
-            if (selection !== null) {
-                trimTrailingSpace(selection);
-                this.#userSelection = currentSelection();
-            }
-        };
-        document.addEventListener('selectionchange', onSelection);
-        this.#element.addEventListener('pointerdown', onPointerDown);
-        this.#element.addEventListener('dblclick', onDoubleClick);
-        this.#element.addEventListener('contextmenu', onContextMenu);
-        this.#element.addEventListener('selectstart', onSelectStart);
-        window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
+        const cleanups = [
+            listenTo(document, { selectionchange: () => this.#takeDomSelection() }),
+            listenTo(window, this.#dragHandlers(autoScroll, scheduler)),
+            listenTo(this.#element, this.#surfaceHandlers()),
+        ];
         return () => {
             autoScroll.stop();
-            document.removeEventListener('selectionchange', onSelection);
-            this.#element.removeEventListener('pointerdown', onPointerDown);
-            this.#element.removeEventListener('dblclick', onDoubleClick);
-            this.#element.removeEventListener('contextmenu', onContextMenu);
-            this.#element.removeEventListener('selectstart', onSelectStart);
-            window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', onPointerUp);
+            for (const cleanup of cleanups) {
+                cleanup();
+            }
+        };
+    }
+
+    #dragHandlers(autoScroll: SelectionAutoScroll, scheduler: UpdateScheduler): Handlers {
+        return {
+            pointermove: (event) => {
+                if (this.#pointerSelecting) {
+                    autoScroll.move(event.clientX, event.clientY);
+                }
+            },
+            pointerup: () => {
+                autoScroll.stop();
+                if (this.#pointerSelecting) {
+                    this.#takeDomSelection();
+                    this.#pointerSelecting = false;
+                    this.#userSelection = currentSelection();
+                    scheduler.request();
+                }
+            },
+        };
+    }
+
+    #surfaceHandlers(): Handlers {
+        return {
+            pointerdown: (event) => {
+                if (event.button === 0) {
+                    this.#pointerSelecting = true;
+                }
+            },
+            // A blank row has no word to select, only its line break, which Chromium would put in the PRIMARY selection.
+            mousedown: (event) => {
+                if (
+                    event.detail > 1 &&
+                    this.#onSelected !== undefined &&
+                    this.#isBlankAt(event.clientX, event.clientY)
+                ) {
+                    event.preventDefault();
+                }
+            },
+            dblclick: () => {
+                const selection = document.getSelection();
+                if (selection !== null) {
+                    trimTrailingSpace(selection);
+                    this.#userSelection = currentSelection();
+                }
+            },
+            // Where opening the context menu selects the word under the pointer, as on macOS, the user chose it too.
+            contextmenu: (event) => {
+                if (event.button === SECONDARY) {
+                    this.#userSelection = currentSelection();
+                }
+            },
+            // Edit > Select All starts a selection at the surface itself, and makes it right after this event; assistive
+            // technology starts one at the text it selects, and an input method selects with no such event.
+            selectstart: (event) => {
+                if (event.target === this.#element) {
+                    setTimeout(() => {
+                        this.#userSelection = currentSelection();
+                        this.#assistiveSelection = undefined;
+                    });
+                }
+            },
+            // A press moves the caret to where the user pointed; focus from anywhere else only leaves one at the start.
+            // Assistive technology that selects here gives focus too, before the browser reports the selection.
+            focus: () => {
+                if (!this.#pointerSelecting && getSelection()?.isCollapsed === true) {
+                    this.#knowOwnChanges();
+                }
+            },
         };
     }
 
@@ -173,6 +204,7 @@ export class AtsSurface {
         if (this.edits.composing) {
             return;
         }
+        this.#takeDomSelection();
         const buffer = this.#terminal.buffer.active;
         const cursorRow = buffer.baseY + buffer.cursorY;
         const wanted = rowsToRender({
@@ -182,11 +214,16 @@ export class AtsSurface {
             cap: SELECTION_CAP,
         });
         const reshape = this.#mayReshapeRows();
+        const last = this.#lastTextRow();
         this.#removeRowsExcept(new Set(wanted));
         let previous: HTMLElement | undefined;
         for (const row of wanted) {
             const node = this.#rowNode(row, this.#cursorRowInline && row === cursorRow, reshape);
-            this.#setRowText(node, this.#rowText(row, row === cursorRow ? buffer.cursorX : undefined));
+            this.#setRowText(
+                node,
+                this.#rowText(row, row === cursorRow ? buffer.cursorX : undefined),
+                row <= last || row === cursorRow,
+            );
             node.style.top = `${(row - buffer.viewportY) * this.#cell.height}px`;
             const expected = previous === undefined ? this.#element.firstChild : previous.nextSibling;
             if (expected !== node) {
@@ -195,6 +232,7 @@ export class AtsSurface {
             previous = node;
         }
         this.edits.synced();
+        this.#knowOwnChanges();
         this.syncSelection();
     }
 
@@ -242,12 +280,24 @@ export class AtsSurface {
     resetRows(): void {
         const rows = new Set<Node>(this.#rows.values());
         for (const node of this.#rows.values()) {
-            node.replaceChildren(...emptyRow(isInline(node)));
+            node.replaceChildren(...emptyRow());
         }
         for (const node of [...this.#element.childNodes].filter((child) => !rows.has(child))) {
             node.remove();
         }
         this.edits.synced();
+        this.#knowOwnChanges();
+    }
+
+    /**
+     * Notes where the surface's own changes to the rows left the DOM selection. They move it when a row it is in goes or
+     * its text changes, and taken for the user's that would clear or change what is selected in the terminal.
+     */
+    #knowOwnChanges(): void {
+        const selection = getSelection();
+        if (selection !== null && selection.anchorNode !== null && this.#element.contains(selection.anchorNode)) {
+            this.#knownSelection = keyOf(selection);
+        }
     }
 
     #scrollSelection(lines: number, clientX: number): void {
@@ -309,21 +359,47 @@ export class AtsSurface {
         const node = document.createElement(inline ? 'span' : 'div');
         node.className = 'ats-row';
         node.dataset['row'] = String(row);
-        node.append(...emptyRow(inline));
+        node.append(...emptyRow());
         this.#rows.set(row, node);
         return node;
     }
 
-    #setRowText(node: HTMLElement, text: string): void {
-        const inline = isInline(node);
-        if (node.childNodes.length !== (inline ? 2 : 1) || !(node.firstChild instanceof Text)) {
-            node.replaceChildren(...emptyRow(inline));
+    /** Sets a row's text, and gives a blank one its line break if it is `within` the text. */
+    #setRowText(node: HTMLElement, text: string, within: boolean): void {
+        if (node.childNodes.length > 2 || !(node.firstChild instanceof Text)) {
+            node.replaceChildren(...emptyRow());
         }
         const textNode = node.firstChild as Text;
         if (textNode.data !== text) {
             const edit = minimalEdit(textNode.data, text);
             textNode.replaceData(edit.start, edit.deleteCount, edit.insert);
         }
+        const lineBreak = textNode.nextSibling;
+        if (!isInline(node) && (text !== '' || !within)) {
+            lineBreak?.remove();
+        } else if (lineBreak === null) {
+            node.append(document.createElement('br'));
+        }
+    }
+
+    /** Whether a blank row above the end of the text or the cursor is at a point of the screen. */
+    #isBlankAt(clientX: number, clientY: number): boolean {
+        const row = this.cellAt(clientX, clientY)?.row;
+        const { baseY, cursorY } = this.#terminal.buffer.active;
+        return (
+            row !== undefined &&
+            this.#rowText(row, undefined) === '' &&
+            row <= Math.max(this.#lastTextRow(), baseY + cursorY)
+        );
+    }
+
+    /** The last row that is not blank. */
+    #lastTextRow(): number {
+        let row = this.#terminal.buffer.active.length - 1;
+        while (row > 0 && this.#rowText(row, undefined) === '') {
+            row -= 1;
+        }
+        return row;
     }
 
     #rowText(row: number, padToColumn: number | undefined): string {
@@ -348,10 +424,15 @@ export class AtsSurface {
         };
     }
 
+    /** The point of the DOM a cell is at; in a blank row it is the row's start, not in the empty text. */
     #domPoint(row: number, column: number): DomPoint | undefined {
-        const text = this.#rows.get(row)?.firstChild;
-        if (!(text instanceof Text)) {
+        const node = this.#rows.get(row);
+        const text = node?.firstChild;
+        if (node === undefined || !(text instanceof Text)) {
             return undefined;
+        }
+        if (text.data === '') {
+            return [node, 0];
         }
         return [text, Math.min(columnToOffset(this.#cells(row), column, this.#terminal.cols), text.data.length)];
     }
@@ -367,21 +448,25 @@ export class AtsSurface {
             selection.focusNode === focus[0] &&
             selection.focusOffset === focus[1];
         if (!same) {
-            this.#ownSelection = selectionKey(anchor[0], anchor[1], focus[0], focus[1]);
             selection.setBaseAndExtent(anchor[0], anchor[1], focus[0], focus[1]);
         }
+        this.#knownSelection = keyOf(selection);
     }
 
-    #onDomSelection(): void {
+    /**
+     * Takes over what was selected in the DOM since the last time. The browser reports a selection only some time after
+     * it was made, and an update in between, as after a quick click, would put the old one back.
+     */
+    #takeDomSelection(): void {
         const selection = getSelection();
         if (selection === null || selection.anchorNode === null || !this.#element.contains(selection.anchorNode)) {
             return;
         }
         const key = keyOf(selection);
-        if (key === this.#ownSelection) {
+        if (key === this.#knownSelection) {
             return;
         }
-        this.#ownSelection = undefined;
+        this.#knownSelection = key;
         const byUser = this.#pointerSelecting || key === this.#userSelection;
         this.#userSelection = byUser ? key : undefined;
         if (selection.isCollapsed) {
@@ -407,9 +492,31 @@ export class AtsSurface {
         const columns = this.#terminal.cols;
         const startColumn = offsetToColumn(this.#cells(startRow), startOffset, columns);
         const endColumn = offsetToColumn(this.#cells(endRow), endOffset, columns);
-        this.#terminal.select(startColumn, startRow, (endRow - startRow) * columns + endColumn - startColumn);
+        const length = (endRow - startRow) * columns + endColumn - startColumn;
+        this.#terminal.select(startColumn, startRow, length);
+        // Only within a row can what is selected be blank cells alone, which a copy would empty the clipboard with.
+        if (length <= columns && this.#terminal.getSelection() === '') {
+            this.#terminal.clearSelection();
+        }
         this.#onSelected?.();
     }
+}
+
+type Handlers = {
+    readonly [Type in keyof GlobalEventHandlersEventMap]?: (event: GlobalEventHandlersEventMap[Type]) => void;
+};
+
+/** Listens to a target's events; returns a function that stops it. */
+function listenTo(target: EventTarget, handlers: Handlers): () => void {
+    const listeners = Object.entries(handlers) as [string, EventListener][];
+    for (const [type, listener] of listeners) {
+        target.addEventListener(type, listener);
+    }
+    return () => {
+        for (const [type, listener] of listeners) {
+            target.removeEventListener(type, listener);
+        }
+    };
 }
 
 /** Whether a row is part of the surface's own text rather than a block in it. */
@@ -417,10 +524,9 @@ function isInline(row: HTMLElement): boolean {
     return row.tagName === 'SPAN';
 }
 
-/** What a row holds before its text: an empty text node, then an inline row's line break. */
-function emptyRow(inline: boolean): readonly Node[] {
-    const text = document.createTextNode('');
-    return inline ? [text, document.createElement('br')] : [text];
+/** What a blank row holds: a text node for the text to come, and a line break. */
+function emptyRow(): readonly Node[] {
+    return [document.createTextNode(''), document.createElement('br')];
 }
 
 /**
@@ -439,16 +545,17 @@ function rowOf(node: Node | null): number | undefined {
     return row === undefined ? undefined : Number(row);
 }
 
-/** The DOM's selection as {@link selectionKey} names it, or undefined when it is empty. */
+/** The DOM's selection as {@link keyOf} names it, or undefined when it is empty. */
 function currentSelection(): string | undefined {
     const selection = getSelection();
     return selection === null || selection.isCollapsed ? undefined : keyOf(selection);
 }
 
-function keyOf(selection: Selection): string {
-    return selectionKey(selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset);
-}
-
-function selectionKey(anchor: Node | null, anchorOffset: number, focus: Node | null, focusOffset: number): string {
-    return `${rowOf(anchor)}:${anchorOffset}/${rowOf(focus)}:${focusOffset}`;
+/** Names a selection by the rows and offsets of its ends, however the DOM puts them. */
+function keyOf({ anchorNode, anchorOffset, focusNode, focusOffset }: Selection): string {
+    const name = (node: Node | null, offset: number): string => {
+        const [text, inText] = node === null ? [null, 0] : inRowText(node, offset);
+        return `${rowOf(text)}:${inText}`;
+    };
+    return `${name(anchorNode, anchorOffset)}/${name(focusNode, focusOffset)}`;
 }

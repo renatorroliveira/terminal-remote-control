@@ -121,6 +121,32 @@ test.describe('the PRIMARY selection (US-7.1.2, A11Y-04.2, P-130)', () => {
         await launched.window.keyboard.press('Control+U');
     });
 
+    test('is left alone where there is no text to select, so a middle click never sends Return (A11Y-04.6)', async () => {
+        const { app, window } = launched;
+        await show(launched, terminal, String.raw`printf 'one\n\nthree\n'; read -r x; echo "got<$x>"`, /^three$/);
+        const [between, below, farther] = [
+            await cell(terminal, 1, 9),
+            await cell(terminal, 9, 9),
+            await cell(terminal, 13, 9),
+        ];
+        const gestures = {
+            'a double-click on a blank row': () => window.mouse.dblclick(between.x, between.y),
+            'a triple click on a blank row': () => window.mouse.click(between.x, between.y, { clickCount: 3 }),
+            'a double-click below the text': () => window.mouse.dblclick(below.x, below.y),
+            'a drag over rows below the text': () => drag(window, below, farther),
+        };
+        for (const [name, gesture] of Object.entries(gestures)) {
+            await setPrimary(app, 'kept');
+            await gesture();
+            await window.waitForTimeout(400);
+            expect(await primary(app), name).toBe('kept');
+        }
+        await window.mouse.click(below.x, below.y, { button: 'middle' });
+        await expect.poll(async () => (await rowTexts(terminal)).join('\n')).toContain('kept');
+        expect((await rowTexts(terminal)).join('\n')).not.toContain('got<');
+        await window.keyboard.press('Control+C');
+    });
+
     test('is asked about when it holds several lines, like any paste', async () => {
         await setPrimary(launched.app, 'echo one\necho two');
         const at = await cell(terminal, 5, 10);
