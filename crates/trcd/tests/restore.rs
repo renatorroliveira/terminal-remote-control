@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use support::{AppClient, Installed, kill_matching, stop};
+use support::{AppClient, Installed, kill_matching, prompted, stop};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, EndCause, ServerMessage, SessionChange, SessionId, SessionInfo,
     SessionOptions, SessionState, TerminalSize,
@@ -63,11 +63,6 @@ async fn attach(client: &mut AppClient, request_id: u32, session: &SessionId) ->
     };
     client.until(|c| prompted(&c.text(stream))).await;
     stream
-}
-
-/// Whether a shell prompt arrived: `$ ` from the test's `PS1`, or `# ` when a root login shell's profile sets it.
-fn prompted(text: &str) -> bool {
-    text.contains("$ ") || text.contains("# ")
 }
 
 /// Prints a marker in the session and waits until the scrollback file holds it, so it is saved (NFR-08).

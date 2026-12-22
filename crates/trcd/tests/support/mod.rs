@@ -20,6 +20,31 @@ pub const WAIT: Duration = Duration::from_secs(10);
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
+/// Whether a shell prompt arrived: `$ ` from the test's `PS1` or the host's own profile, which may color it as
+/// Gentoo's does, or `# ` when a root login shell's profile sets it.
+pub fn prompted(text: &str) -> bool {
+    let plain = without_styles(text);
+    plain.contains("$ ") || plain.contains("# ")
+}
+
+/// `text` without its SGR sequences (`ESC [ … m`), which color prompts.
+pub fn without_styles(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("\x1b[") {
+        let body = &rest[start + 2..];
+        let length = body
+            .find(|c: char| !c.is_ascii_digit() && c != ';')
+            .unwrap_or(body.len());
+        let end = start + 2 + length;
+        let styled = rest[end..].starts_with('m');
+        plain.push_str(&rest[..if styled { start } else { end }]);
+        rest = &rest[if styled { end + 1 } else { end }..];
+    }
+    plain.push_str(rest);
+    plain
+}
+
 /// A temporary install root: `<base>/r/versions/test/trcd`, plus a home directory for the account and `<base>/bin`,
 /// whose `launchctl` always fails, so a bridge on a Mac with a GUI login starts its core detached unless a test
 /// asks for launchd with [`Installed::command_under_launchd`].

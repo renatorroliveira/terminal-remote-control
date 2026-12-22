@@ -10,7 +10,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use support::{AppClient, Installed, stop};
+use support::{AppClient, Installed, prompted, stop};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, ServerMessage, SessionChange, SessionInfo, SessionOptions,
     TerminalSize,
@@ -55,11 +55,6 @@ async fn running(client: &mut AppClient, options: Option<SessionOptions>) -> (Se
     };
     client.until(|c| prompted(&c.text(stream))).await;
     (session, stream)
-}
-
-/// Whether a shell prompt arrived: `$ ` from the test's `PS1`, or `# ` when a root login shell's profile sets it.
-fn prompted(text: &str) -> bool {
-    text.contains("$ ") || text.contains("# ")
 }
 
 fn data_dir(installed: &Installed, session: &SessionInfo) -> PathBuf {

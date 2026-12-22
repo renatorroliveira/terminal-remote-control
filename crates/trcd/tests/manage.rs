@@ -6,7 +6,7 @@ mod support;
 
 use std::collections::BTreeMap;
 
-use support::{AppClient, Installed, any_matching, stop, wait_child};
+use support::{AppClient, Installed, any_matching, prompted, stop, wait_child};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, ServerMessage, SessionChange, SessionId, SessionInfo, TerminalSize,
 };
@@ -51,9 +51,7 @@ async fn attach(client: &mut AppClient, request_id: u32, session: &SessionId) ->
     else {
         unreachable!()
     };
-    client
-        .until(|c| c.text(stream).contains("$ ") || c.text(stream).contains("# "))
-        .await;
+    client.until(|c| prompted(&c.text(stream))).await;
     stream
 }
 

@@ -7,7 +7,7 @@ mod support;
 use std::collections::BTreeMap;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
-use support::{AppClient, Installed, parent_of, stop, wait_child};
+use support::{AppClient, Installed, parent_of, prompted, stop, wait_child};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, ErrorCode, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, ServerMessage,
     SessionChange, SessionId, SessionInfo, SessionState, TerminalSize,
@@ -77,11 +77,6 @@ async fn done(client: &mut AppClient, request_id: u32) {
     client
         .take(|m| matches!(m, ServerMessage::Done { request_id: r } if *r == request_id))
         .await;
-}
-
-/// Whether a shell prompt arrived: `$ ` from the test's `PS1`, or `# ` when a root login shell's profile sets it.
-fn prompted(text: &str) -> bool {
-    text.contains("$ ") || text.contains("# ")
 }
 
 async fn running_session(client: &mut AppClient, name: Option<&str>) -> (SessionId, u32) {

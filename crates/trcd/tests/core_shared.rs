@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::DirBuilderExt;
 use std::time::Duration;
 
-use support::{AppClient, Installed, stop};
+use support::{AppClient, Installed, prompted, stop, without_styles};
 use tokio::net::UnixListener;
 use trc_protocol::frame::{self, FrameKind};
 use trc_protocol::{
@@ -80,7 +80,8 @@ async fn synced(client: &mut AppClient, stream: u32) -> u64 {
 /// below it and the move back to its cursor.
 fn at_prompt(text: &str) -> bool {
     let text = without_trailing_controls(text);
-    text.ends_with("$ ") || text.ends_with("# ")
+    let plain = without_styles(text);
+    plain.ends_with("$ ") || plain.ends_with("# ")
 }
 
 /// `text` without the control sequences (`ESC [` parameters and a final byte) and empty rows at its end.
@@ -103,6 +104,7 @@ fn without_trailing_controls(mut text: &str) -> &str {
 #[test]
 fn sees_a_prompt_at_the_end_of_live_output_and_of_a_snapshot() {
     assert!(at_prompt("echo x\r\nx\r\n$ "));
+    assert!(at_prompt("\x1b[01;32mme@host\x1b[01;34m ~ $\x1b[00m "));
     assert!(at_prompt("host:~# \x1b[6n"));
     assert!(at_prompt("\x1b[H\x1b[3ghost:~# \r\n\r\n\r\n\x1b[1;17H\x1b[0m"));
     assert!(!at_prompt("echo both-$((1+2))"));
@@ -148,8 +150,7 @@ async fn serves_a_protocol_1_app_beside_a_protocol_2_app() {
     prompt(&mut new, n).await;
     let (o, replay) = attach(&mut old, 2, &session.id, None).await;
     assert_eq!(replay, None);
-    old.until(|c| c.text(o).contains("$ ") || c.text(o).contains("# "))
-        .await;
+    old.until(|c| prompted(&c.text(o))).await;
     new.input(n, "echo mixed-$((2+2))\r");
     old.until(|c| c.text(o).contains("mixed-4")).await;
     assert!(
