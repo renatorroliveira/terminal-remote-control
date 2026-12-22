@@ -75,12 +75,29 @@ export async function launchSayingHi(prepare: (app: ElectronApplication) => Prom
     const launched = await (ON_TEST_HOSTS ? onTestHosts(prepare) : onThisComputer(prepare));
     const { window, terminal } = launched;
     await terminal.focus();
-    await terminal.locator('[data-row]', { hasText: PROMPT_END }).first().waitFor({ timeout: 60_000 });
+    await waitForPrompt(terminal);
     await window.keyboard.type('clear; echo hi');
     await window.keyboard.press('Enter');
     await terminal.locator('[data-row="0"]', { hasText: /^hi$/ }).waitFor({ timeout: 15_000 });
     await terminal.locator('[data-row="1"]', { hasText: PROMPT_END }).waitFor({ timeout: 15_000 });
     return launched;
+}
+
+/** Waits for the shell's prompt; a failure says what the terminal shows, which on CI nobody can look at. */
+async function waitForPrompt(terminal: Locator): Promise<void> {
+    try {
+        await terminal.locator('[data-row]', { hasText: PROMPT_END }).first().waitFor({ timeout: 60_000 });
+    } catch (error) {
+        const shown = await terminal.evaluate((surface) => ({
+            rows: [...surface.querySelectorAll('[data-row]')].map((row) => row.textContent).filter(Boolean),
+            page: document.visibilityState,
+            focused: document.hasFocus(),
+            status: [...document.querySelectorAll('[role="treeitem"], [role="status"]')].map(
+                (item) => item.textContent,
+            ),
+        }));
+        throw new Error(`the terminal shows no prompt: ${JSON.stringify(shown)}`, { cause: error });
+    }
 }
 
 async function onTestHosts(prepare: (app: ElectronApplication) => Promise<void>): Promise<AxApp> {
