@@ -1,7 +1,8 @@
 /**
  * Builds the daemon's tests for Linux musl and runs every test binary as root in Ubuntu, Alpine and Rocky containers,
- * so the Linux-only and other-user checks run too, then runs each bundled Linux daemon's `--version`. Extra arguments
- * go to each test binary. Run `pnpm test:daemon` (D-69).
+ * so the Linux-only and other-user checks run too; then the systemd tests in the systemd test hosts that run, as their
+ * user, over ssh, as only a login gives a user without lingering a systemd instance (P-128); then each bundled Linux
+ * daemon's `--version`. Extra arguments go to each test binary. Run `pnpm test:daemon` (D-69).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -171,21 +172,88 @@ function runInImages(target: string, binaries: readonly string[], extra: readonl
     }
 }
 
+/** The systemd test hosts the systemd tests run in, by ssh alias. */
+const SYSTEMD_HOSTS = ['trc-systemd', 'trc-systemd-linger'] as const;
+
+/** The systemd tests among the test binaries, as cargo names them: `systemd-<hash>`. */
+export function systemdTests(binaries: readonly string[]): string | undefined {
+    return binaries.find((binary) => /\/systemd-[0-9a-f]+$/.test(binary));
+}
+
+function runUnderSystemd(target: string, binaries: readonly string[], extra: readonly string[]): void {
+    const tests = systemdTests(binaries);
+    if (tests === undefined) {
+        throw new Error('rust-tests: cargo built no systemd tests');
+    }
+    const files = {
+        test: join(target, tests.slice(TARGET_MOUNT.length)),
+        trcd: join(target, muslTarget(), 'release/trcd'),
+    };
+    for (const alias of SYSTEMD_HOSTS) {
+        const container = `trc-test-hosts-${alias.replace('trc-', '')}-1`;
+        if (!isRunning(container)) {
+            say(`rust-tests: ${alias} does not run, so the systemd tests skip it (node tools/test-hosts/up.ts)`);
+            continue;
+        }
+        say(`rust-tests: ${alias}`);
+        run('docker', ['cp', '-q', files.test, `${container}:/tmp/systemd-tests`]);
+        run('docker', ['cp', '-q', files.trcd, `${container}:/tmp/trcd-under-test`]);
+        run('docker', ['exec', container, 'chmod', '755', '/tmp/systemd-tests', '/tmp/trcd-under-test']);
+        const environment = 'TRC_TEST_SYSTEMD=1 TRC_TEST_TRCD=/tmp/trcd-under-test';
+        const command = [environment, '/tmp/systemd-tests', '--test-threads=1', ...extra].join(' ');
+        run('ssh', [...sshArguments(), alias, command]);
+    }
+}
+
+function sshArguments(): readonly string[] {
+    const folder = join(REPOSITORY, 'tools/test-hosts/.run');
+    const known = `UserKnownHostsFile=${join(folder, 'known_hosts.smoke')}`;
+    return ['-F', join(folder, 'ssh_config'), '-o', 'BatchMode=yes', '-o', known];
+}
+
+function isRunning(container: string): boolean {
+    const inspect = ['inspect', '--format', '{{.State.Running}}', container];
+    const result = spawnSync('docker', inspect, { env: dockerEnvironment(), encoding: 'utf8', windowsHide: true });
+    return result.stdout?.trim() === 'true';
+}
+
+/** Whether a container failed only because the engine cannot run programs of its architecture. */
+export function cannotEmulate(errors: string): boolean {
+    return /exec format error/i.test(errors);
+}
+
 function checkBundles(): void {
     for (const [platform, dockerPlatform] of BUNDLES) {
         const folder = join(REPOSITORY, 'apps/desktop/resources/daemon', platform);
         if (existsSync(join(folder, 'trcd'))) {
-            say(`rust-tests: bundled ${platform}:`);
-            const image = ['alpine:3.23', '/d/trcd', '--version'];
-            run('docker', ['run', '--rm', '--platform', `linux/${dockerPlatform}`, '-v', `${folder}:/d:ro`, ...image]);
+            checkBundle(platform, dockerPlatform, folder);
         }
+    }
+}
+
+function checkBundle(platform: string, dockerPlatform: string, folder: string): void {
+    const mount = ['--platform', `linux/${dockerPlatform}`, '-v', `${folder}:/d:ro`];
+    const result = spawnSync('docker', ['run', '--rm', ...mount, 'alpine:3.23', '/d/trcd', '--version'], {
+        env: dockerEnvironment(),
+        encoding: 'utf8',
+        windowsHide: true,
+    });
+    if (result.status === 0) {
+        say(`rust-tests: bundled ${platform}: ${result.stdout.trim()}`);
+    } else if (platform !== `linux-${process.arch}` && cannotEmulate(result.stderr)) {
+        say(`rust-tests: bundled ${platform}: not run, as this Docker engine cannot run ${dockerPlatform} programs`);
+    } else {
+        throw new Error(`the bundled ${platform} daemon does not run: ${result.stderr.trim()}`);
     }
 }
 
 if (import.meta.main) {
     try {
         const target = join(REPOSITORY, 'target');
-        runInImages(target, buildTests(target), process.argv.slice(2));
+        const binaries = buildTests(target);
+        const extra = process.argv.slice(2);
+        runInImages(target, binaries, extra);
+        runUnderSystemd(target, binaries, extra);
         checkBundles();
     } catch (error) {
         console.error(error instanceof Error ? error.message : error);

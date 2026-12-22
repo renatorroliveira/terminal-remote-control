@@ -5,20 +5,15 @@
 
 mod support;
 
-use std::collections::BTreeMap;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::PathBuf;
 use std::process::{Command, Output};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use support::{AppClient, Installed};
-use trc_protocol::{
-    ClientMessage, CreateSessionSpec, ServerMessage, ServiceManager, SessionInfo, SessionState, TerminalSize,
-};
+use support::Installed;
+use support::registered::{core_pid, create_session, greeted, kill, running_session, wait_for_another_core};
+use trc_protocol::ServiceManager;
 use trcd::service::root_hash8;
-
-/// How long OpenRC may take to start a core again: the service's `respawn_delay` is 1 s.
-const RESTART_WAIT: Duration = Duration::from_secs(20);
 
 /// An install with an OpenRC session of its own, which ends with it.
 struct Session {
@@ -82,89 +77,12 @@ impl Session {
             .join(&self.name);
         std::fs::symlink_metadata(link).is_ok()
     }
-
-    fn core_pid(&self) -> Option<u32> {
-        let lock = std::fs::read_to_string(self.installed.root.join("run/core.lock")).ok()?;
-        lock.lines().next()?.parse().ok()
-    }
-
-    fn wait_for_another_core(&self, before: u32) -> u32 {
-        let deadline = Instant::now() + RESTART_WAIT;
-        loop {
-            if let Some(pid) = self.core_pid().filter(|pid| *pid != before) {
-                support::wait_for_server(&self.installed.core_socket());
-                return pid;
-            }
-            assert!(Instant::now() < deadline, "OpenRC did not start the core again");
-            std::thread::sleep(Duration::from_millis(50));
-        }
-    }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
         let _ = self.command("rc-service", &["--user", &self.name, "stop"]).output();
     }
-}
-
-async fn greeted(installed: &Installed) -> (AppClient, ServiceManager) {
-    let mut client = AppClient::connect(&installed.core_socket()).await;
-    client.send(&ClientMessage::Hello {
-        min_proto: 1,
-        max_proto: trc_protocol::PROTOCOL_VERSION,
-        app_version: "test".into(),
-        caps: vec![],
-    });
-    let ServerMessage::Welcome { service, .. } = client
-        .take(|message| matches!(message, ServerMessage::Welcome { .. }))
-        .await
-    else {
-        unreachable!()
-    };
-    (client, service.expect("a service").manager)
-}
-
-async fn create_session(client: &mut AppClient) -> u32 {
-    client.send(&ClientMessage::Create {
-        request_id: 1,
-        spec: CreateSessionSpec {
-            profile_id: None,
-            cwd: None,
-            cwd_reported: None,
-            name: Some("openrc".into()),
-            env: BTreeMap::new(),
-            size: TerminalSize { cols: 80, rows: 24 },
-            scrollback_lines: None,
-            options: None,
-        },
-    });
-    running_session(client).await.pid.unwrap()
-}
-
-async fn running_session(client: &mut AppClient) -> SessionInfo {
-    let deadline = Instant::now() + support::WAIT;
-    loop {
-        client.send(&ClientMessage::ListSessions { request_id: 9 });
-        let ServerMessage::Sessions { sessions, .. } = client
-            .take(|message| matches!(message, ServerMessage::Sessions { request_id: 9, .. }))
-            .await
-        else {
-            unreachable!()
-        };
-        if let Some(session) = sessions
-            .into_iter()
-            .find(|session| session.state == SessionState::Running && session.pid.is_some())
-        {
-            return session;
-        }
-        assert!(Instant::now() < deadline, "no session runs");
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-}
-
-fn kill(pid: u32) {
-    let pid = rustix::process::Pid::from_raw(pid.cast_signed()).unwrap();
-    rustix::process::kill_process(pid, rustix::process::Signal::KILL).unwrap();
 }
 
 #[tokio::test]
@@ -177,14 +95,14 @@ async fn registers_the_core_at_login_and_keeps_every_session_through_a_crash_us_
     assert_eq!(mode, 0o700);
     assert!(session.starts_at_login());
 
-    let first = session.core_pid().unwrap();
-    let (mut client, manager) = greeted(&session.installed).await;
-    assert_eq!(manager, ServiceManager::Openrc);
+    let first = core_pid(&session.installed).unwrap();
+    let (mut client, service) = greeted(&session.installed).await;
+    assert_eq!(service.manager, ServiceManager::Openrc);
     let shell = create_session(&mut client).await;
     drop(client);
 
     kill(first);
-    session.wait_for_another_core(first);
+    wait_for_another_core(&session.installed, first);
     let (mut client, _) = greeted(&session.installed).await;
     assert_eq!(
         running_session(&mut client).await.pid,
@@ -199,13 +117,13 @@ async fn registers_a_core_that_runs_already_without_disturbing_it() {
         return;
     };
     session.bridge(&["bridge"]);
-    let detached = session.core_pid().unwrap();
-    assert_eq!(greeted(&session.installed).await.1, ServiceManager::Detached);
+    let detached = core_pid(&session.installed).unwrap();
+    assert_eq!(greeted(&session.installed).await.1.manager, ServiceManager::Detached);
     assert!(!session.script().exists(), "an ssh bridge registers nothing (D-44)");
 
     session.bridge(&["bridge", "--local"]);
     assert!(session.starts_at_login());
-    assert_eq!(session.core_pid(), Some(detached));
+    assert_eq!(core_pid(&session.installed), Some(detached));
     support::kill_matching(&format!("{}/r/versions", session.installed.base.display()));
 }
 
@@ -245,7 +163,7 @@ async fn an_ssh_bridge_starts_the_registered_service_rather_than_a_core_of_its_o
     assert!(stopped.success());
 
     session.bridge(&["bridge"]);
-    assert_eq!(greeted(&session.installed).await.1, ServiceManager::Openrc);
+    assert_eq!(greeted(&session.installed).await.1.manager, ServiceManager::Openrc);
 }
 
 #[tokio::test]
@@ -254,7 +172,7 @@ async fn remove_daemon_unregisters_the_service_and_ends_its_core_us_3_3_3() {
         return;
     };
     session.bridge(&["bridge", "--local"]);
-    let core = session.core_pid().unwrap();
+    let core = core_pid(&session.installed).unwrap();
     let script = include_str!("../../../apps/desktop/resources/bin/bootstrap.sh");
     let input = format!(
         "TRC_NONCE=n\nTRC_ROOT='{}'\n{script}REMOVE\nEXIT\n",

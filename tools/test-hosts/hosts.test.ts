@@ -2,7 +2,16 @@ import { posix, win32 } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cacheFolder, listedDigest } from './fetch-old-daemon.ts';
 import { configPath, dockerEnvironment, parseWhoamiSid, renderSshConfig, sshTool } from './hosts.ts';
-import { containerPath, muslTarget, PWSH, runScript, shellsFor, testExecutables } from './rust-tests.ts';
+import {
+    cannotEmulate,
+    containerPath,
+    muslTarget,
+    PWSH,
+    runScript,
+    shellsFor,
+    systemdTests,
+    testExecutables,
+} from './rust-tests.ts';
 import { smokeArguments } from './up.ts';
 
 describe('the test-host tools (D-69)', () => {
@@ -73,5 +82,22 @@ describe('the test-host tools (D-69)', () => {
     it('caches old daemons where the soak tests read them, and reads the listed digest', () => {
         expect(cacheFolder('0.2.0', { TRC_CACHE_DIR: '/c' })).toMatch(/[/\\]c[/\\]daemon[/\\]0\.2\.0$/);
         expect(listedDigest('abc  TRC-0.2.0-mac-arm64.zip\ndef  other.zip\n', 'TRC-0.2.0-mac-arm64.zip')).toBe('abc');
+    });
+});
+
+describe('the systemd tests and the bundled daemons (P-128)', () => {
+    it('finds the systemd tests among the binaries', () => {
+        const binaries = [
+            '/target/x/deps/core-0a1b',
+            '/target/x/deps/systemd-b6dd16f36c16e2f3',
+            '/target/x/deps/restore-1',
+        ];
+        expect(systemdTests(binaries)).toBe('/target/x/deps/systemd-b6dd16f36c16e2f3');
+        expect(systemdTests(['/target/x/deps/core-0a1b'])).toBeUndefined();
+    });
+
+    it('tells a daemon the engine cannot run from one that is broken', () => {
+        expect(cannotEmulate('exec /d/trcd: exec format error')).toBe(true);
+        expect(cannotEmulate('/d/trcd: not found')).toBe(false);
     });
 });

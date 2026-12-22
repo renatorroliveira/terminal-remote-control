@@ -3,6 +3,8 @@
 
 #![allow(dead_code, reason = "each test crate uses a different subset of the helpers")]
 
+pub mod registered;
+
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
