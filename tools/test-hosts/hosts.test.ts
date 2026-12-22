@@ -1,6 +1,6 @@
 import { posix, win32 } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cacheFolder, listedDigest } from './fetch-old-daemon.ts';
+import { cacheFolder, extraction, listedDigest } from './fetch-old-daemon.ts';
 import { configPath, dockerEnvironment, parseWhoamiSid, renderSshConfig, sshTool } from './hosts.ts';
 import {
     cannotEmulate,
@@ -99,5 +99,19 @@ describe('the systemd tests and the bundled daemons (P-128)', () => {
     it('tells a daemon the engine cannot run from one that is broken', () => {
         expect(cannotEmulate('exec /d/trcd: exec format error')).toBe(true);
         expect(cannotEmulate('/d/trcd: not found')).toBe(false);
+    });
+});
+
+describe('extraction (D-61)', () => {
+    it('unpacks a zip with what each OS has', () => {
+        expect(extraction('/d/a.zip', '/d', ['x/y'], 'linux')).toEqual([
+            'unzip',
+            ['-q', '/d/a.zip', 'x/y', '-d', '/d'],
+        ]);
+        expect(extraction('/d/a.zip', '/d', ['x/y'], 'darwin')).toEqual([
+            '/usr/bin/tar',
+            ['-xf', '/d/a.zip', '-C', '/d', 'x/y'],
+        ]);
+        expect(extraction('a.zip', 'd', ['x/y'], 'win32')[0]).toMatch(/System32\\tar\.exe$/);
     });
 });

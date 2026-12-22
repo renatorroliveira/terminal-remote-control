@@ -13,7 +13,7 @@ runs:
               targets: x86_64-unknown-linux-musl
         - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
           with:
-              tool: cargo-nextest
+              tool: cargo-nextest@0.9.151
         - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
           with:
               version: 0.17.1

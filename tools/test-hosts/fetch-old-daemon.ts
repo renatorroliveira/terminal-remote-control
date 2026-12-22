@@ -25,11 +25,21 @@ export function listedDigest(sums: string, asset: string): string | undefined {
     return line?.split(/\s+/)[0];
 }
 
-/** bsdtar, which reads zip files: macOS's, or the one in System32, never a GNU tar found on PATH. */
-function bsdtar(): string {
-    return process.platform === 'win32'
-        ? `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\tar.exe`
-        : '/usr/bin/tar';
+/**
+ * The command that extracts `files` of a zip into `folder`: bsdtar on macOS and Windows, from the system and never a GNU
+ * tar found on PATH, and unzip on Linux, whose tar is GNU's, which reads no zip.
+ */
+export function extraction(
+    zip: string,
+    folder: string,
+    files: readonly string[],
+    platform: NodeJS.Platform = process.platform,
+): readonly [command: string, args: readonly string[]] {
+    if (platform === 'linux') {
+        return ['unzip', ['-q', zip, ...files, '-d', folder]];
+    }
+    const windows = `${process.env['SystemRoot'] ?? 'C:\\Windows'}\\System32\\tar.exe`;
+    return [platform === 'win32' ? windows : '/usr/bin/tar', ['-xf', zip, '-C', folder, ...files]];
 }
 
 function fetchDaemons(version: string): string {
@@ -63,11 +73,9 @@ function fetchDaemons(version: string): string {
         if (digest !== listedDigest(readFileSync(join(download, 'SHA256SUMS.txt'), 'utf8'), asset)) {
             throw new Error(`${asset} does not match SHA256SUMS.txt`);
         }
-        execFileSync(
-            bsdtar(),
-            ['-xf', join(download, asset), '-C', download, ...FILES.map((file) => `${RESOURCES}/${file}`)],
-            { windowsHide: true },
-        );
+        const files = FILES.map((file) => `${RESOURCES}/${file}`);
+        const [command, args] = extraction(join(download, asset), download, files);
+        execFileSync(command, args, { windowsHide: true });
         for (const file of FILES) {
             mkdirSync(join(cache, file, '..'), { recursive: true });
             copyFileSync(join(download, RESOURCES, file), join(cache, file));

@@ -206,7 +206,7 @@ release.
 | ------ | ------------------------------------------------------------------ | ------ |
 | ST-94  | Done                                                               |        |
 | ST-95  | Done                                                               |        |
-| ST-96  | In progress                                                        |        |
+| ST-96  | Done                                                               |        |
 | ST-97  | Done                                                               |        |
 | ST-98  | Done; its checks are `pnpm test:ax:linux` and `pnpm test:ax:gnome` |        |
 | ST-99  | Done                                                               |        |

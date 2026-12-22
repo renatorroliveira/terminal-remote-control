@@ -119,20 +119,23 @@ the app does today.
 
 ### Prerequisites
 
-- macOS on Apple silicon, or Windows 11 (E6). On Windows everything runs against the Linux test hosts on Docker
+- macOS on Apple silicon, Windows 11 (E6), or Linux on x86_64 or arm64 (E7). On Windows everything runs against the Linux test hosts on Docker
   Desktop, `test:ax:win` included, except the macOS daemon and test host and the `*:mac` scripts; the Windows app
   is tested against the Linux hosts only, as macOS hosts share its connection code.
 - Node.js 24 and pnpm 12 (`corepack enable pnpm`).
 - Rust through rustup; `rust-toolchain.toml` pins the version, the musl targets and both Apple targets.
-- `cargo install --locked cargo-nextest cargo-zigbuild`, Zig 0.17 and minisign (`brew install zig minisign`), then
+- `cargo install --locked cargo-nextest@0.9.151 cargo-zigbuild@0.24.1`, Zig 0.17 and minisign (`brew install zig minisign`), then
   `tools/fetch-libghostty.sh` once to download and verify libghostty-vt.
 - On Windows: Git for Windows, whose Git Bash runs `tools/fetch-libghostty.sh`, and Zig and minisign from winget
   (`winget install zig.zig --version 0.17.1`, `winget install jedisct1.minisign --version 0.12`). `pnpm rust:check` and
   `pnpm build:daemon` download and verify the pinned ConPTY (`tools/fetch-conpty`) the first time.
-- For the Linux test hosts: colima and the docker CLI (`brew install colima docker`), or Docker Desktop with its WSL 2
+- On Linux: Zig 0.17.1 from [ziglang.org](https://ziglang.org/download/) if your distribution has another version, its
+  own minisign and unzip packages, and Xvfb, dbus-run-session and openbox, in whose private desktop the end-to-end and
+  accessibility suites open their windows. The macOS daemon and test host and the `*:mac` and `*:win` scripts do not run.
+- For the Linux test hosts: a Docker engine on Linux; colima and the docker CLI (`brew install colima docker`), or Docker Desktop with its WSL 2
   engine on Windows.
 - For the accessibility probes: Xcode command-line tools (Swift), and the Accessibility permission for your terminal,
-  on macOS; nothing more on Windows, where `tools/uia-probe` is Rust.
+  on macOS; nothing more on Windows and Linux, where `tools/uia-probe` and `tools/atspi-probe` are Rust.
 
 ### Commands
 

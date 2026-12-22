@@ -29,7 +29,7 @@ if ! command -v minisign >/dev/null 2>&1; then
         echo "minisign is missing: checking the pinned SHA-256 alone (TRC_LIBGHOSTTY_HASH_ONLY)" >&2
         signatures=0
     else
-        echo "minisign is required (brew install minisign)" >&2
+        echo "minisign is required (brew install minisign, or your distribution's package)" >&2
         exit 1
     fi
 fi

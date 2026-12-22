@@ -36,16 +36,12 @@ export function brandingSteps(current: BundleBranding, productName: string): rea
 
 /**
  * Brands the development Electron.app that `electron .`, the e2e tests and the test build run (D-35). It runs after
- * `pnpm install` and leaves release builds alone: electron-builder names and signs those itself. On the desktop OSes
- * the app runs on so far, macOS and Windows (E6), it first resolves the development Electron, which downloads its
- * binary: Electron has no install script and fetches it on first use, and `electron-vite dev` fails until it has (it
- * reads the `path.txt` that the download writes). Linux, a desktop from E7, skips the download, so CI's Linux install
- * fetches nothing it does not use. The branding itself is macOS-only.
+ * `pnpm install` and leaves release builds alone: electron-builder names and signs those itself. It first resolves the
+ * development Electron, which downloads its binary: Electron has no install script and fetches it on first use, and
+ * `electron-vite dev` fails until it has (it reads the `path.txt` that the download writes). The branding itself is
+ * macOS-only.
  */
 export function brandDevelopmentElectron(): void {
-    if (process.platform !== 'darwin' && process.platform !== 'win32') {
-        return;
-    }
     const executable = developmentElectron();
     if (process.platform !== 'darwin') {
         return;
