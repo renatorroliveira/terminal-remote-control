@@ -375,7 +375,7 @@ describe('TerminalView: Windows keys (A11Y-04.6, A11Y-05.3, P-86)', () => {
     });
 });
 
-describe('TerminalView: Alt+F4, which the OS closes the window with (keymap rule 4)', () => {
+describe('TerminalView: Alt+F4 and Alt+Space, which the OS acts on (keymap rule 4)', () => {
     it('leaves Alt+F4 to the window off macOS, so it closes the app from the terminal too, unless sent on purpose', () => {
         const { view, inputs } = mount({ isMac: false });
         view.surface.focus();
@@ -386,6 +386,17 @@ describe('TerminalView: Alt+F4, which the OS closes the window with (keymap rule
         view.sendNextKey();
         expect(key(view.surface, altF4).defaultPrevented).toBe(true);
         expect(inputs).toEqual(['\u001bOS', '\u001b[1;4S', '\u001b[1;3S']);
+    });
+
+    it('leaves Alt+Space to the window off macOS, so it opens the window menu from the terminal too, unless sent on purpose', () => {
+        const { view, inputs } = mount({ isMac: false });
+        view.surface.focus();
+        const altSpace = { key: ' ', code: 'Space', altKey: true };
+        expect(key(view.surface, altSpace).defaultPrevented).toBe(false);
+        expect(inputs).toEqual([]);
+        view.sendNextKey();
+        expect(key(view.surface, altSpace).defaultPrevented).toBe(true);
+        expect(inputs).toEqual(['\u001b ']);
     });
 
     it('sends Option+F4 to the program on macOS, where it closes nothing', () => {
