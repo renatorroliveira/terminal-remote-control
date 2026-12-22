@@ -280,8 +280,8 @@ nothing that ran in it runs again, and variables you exported in the shell are g
 or on Windows leads off your drive letters, such as a folder on a network share or a link to one, it starts in your
 home folder and says so: a restore never looks at a folder outside your drive letters. Restarting or duplicating a
 session, or opening a new one in the open session's folder, does the same, as the folder comes from what the session
-reported. A session started before TRC 0.8.1 can't restart in such a folder, as it would not check it, so TRC says
-so instead; duplicate it. The saved scrollback is history you can read, select and copy, in review mode too; new output continues below
+reported. A session started before TRC 0.8.1 would not check its folder, so TRC restarts it only once it has
+stopped, and only in a folder on your drive letters; otherwise it says so, and you can duplicate the session instead. The saved scrollback is history you can read, select and copy, in review mode too; new output continues below
 the line.
 
 TRC says how many sessions each host restored, such as "devbox-1 restarted: 3 sessions restored", lists it in
