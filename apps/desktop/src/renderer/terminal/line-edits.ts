@@ -132,20 +132,21 @@ export class LineEdits {
     endComposition(text: string): SurfaceEdit {
         const composition = this.#composition;
         this.#composition = undefined;
-        if (composition === undefined || text === '') {
+        if (composition === undefined) {
             return PLAIN;
         }
         if (composition.settled !== undefined) {
-            return composition.settled;
+            // Giving up a composition leaves the text it was over alone, whoever selected that.
+            return text === '' ? PLAIN : composition.settled;
         }
         const { line, redrawn } = composition;
         const now = [...line.starts.keys()].map((row) => this.#rows.element(row)?.textContent ?? '').join('');
         const [head, tail] = [line.text.slice(0, line.cursor), line.text.slice(line.cursor)];
-        if (now === `${head}${text}${tail}`) {
-            return PLAIN;
-        }
         if (now === line.text) {
             return outsideTheLine(composition.text, this.#rows.text(), text);
+        }
+        if (now === `${head}${text}${tail}`) {
+            return PLAIN;
         }
         // An input method that means other text than the cursor's names it by its place, which a redraw changes.
         return redrawn || !now.endsWith(tail)
@@ -236,7 +237,7 @@ function outsideTheLine(before: string, after: string, text: string): SurfaceEdi
 
 /** Whether `after` is `before` with `text` put in somewhere. */
 function adds(before: string, after: string, text: string): boolean {
-    let at = after.indexOf(text);
+    let at = text === '' ? -1 : after.indexOf(text);
     while (at >= 0) {
         if (`${after.slice(0, at)}${after.slice(at + text.length)}` === before) {
             return true;

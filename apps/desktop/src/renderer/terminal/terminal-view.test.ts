@@ -58,6 +58,7 @@ function mount(overrides: Partial<TerminalViewOptions> = {}): Harness {
         inputNotReady: 'Session still opening — input not sent',
         inputElsewhere: 'Opened on another client — input not sent',
         editRefused: 'Edit not sent — only text at the cursor can change',
+        selectionRefused: 'Edit not sent — clear the selection to type',
         sizeSetElsewhere: 'Size set by another client.',
     });
     views.push(view);

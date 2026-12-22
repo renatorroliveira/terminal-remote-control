@@ -14,20 +14,6 @@ export interface CellSize {
 
 type DomPoint = readonly [Text, number];
 
-/**
- * Whether all the text there is, more than one word, is selected, as Edit > Select All does. An input method that
- * corrects a word selects no more than that; taking this for one would delete the user's whole line.
- */
-function selectsAll(surface: HTMLElement): boolean {
-    const selection = getSelection();
-    if (selection === null || selection.isCollapsed) {
-        return false;
-    }
-    const range = selection.getRangeAt(0);
-    const text = surface.textContent.trimEnd();
-    return range.toString().trimEnd() === text && (range.startContainer !== range.endContainer || text.includes(' '));
-}
-
 /** The secondary mouse button. */
 const SECONDARY = 2;
 
@@ -85,9 +71,7 @@ export class AtsSurface {
                 const row = rowOf(text);
                 return row === undefined ? undefined : { row, offset: inText };
             },
-            userSelected: () =>
-                (this.#userSelection !== undefined && this.#userSelection === currentSelection()) ||
-                selectsAll(this.#element),
+            userSelected: () => this.#userSelection !== undefined && this.#userSelection === currentSelection(),
         });
     }
 
@@ -126,6 +110,16 @@ export class AtsSurface {
                 this.#userSelection = currentSelection();
             }
         };
+        // Edit > Select All starts a selection at the surface itself, and makes it right after this event; the pointer starts
+        // one at text, and assistive technology and input methods select text with no such event.
+        const onSelectStart = (event: Event): void => {
+            if (event.target === this.#element) {
+                setTimeout(() => {
+                    this.#userSelection = currentSelection();
+                    this.#assistiveSelection = undefined;
+                });
+            }
+        };
         const onDoubleClick = (): void => {
             const selection = document.getSelection();
             if (selection !== null) {
@@ -137,6 +131,7 @@ export class AtsSurface {
         this.#element.addEventListener('pointerdown', onPointerDown);
         this.#element.addEventListener('dblclick', onDoubleClick);
         this.#element.addEventListener('contextmenu', onContextMenu);
+        this.#element.addEventListener('selectstart', onSelectStart);
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
         return () => {
@@ -145,6 +140,7 @@ export class AtsSurface {
             this.#element.removeEventListener('pointerdown', onPointerDown);
             this.#element.removeEventListener('dblclick', onDoubleClick);
             this.#element.removeEventListener('contextmenu', onContextMenu);
+            this.#element.removeEventListener('selectstart', onSelectStart);
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerUp);
         };

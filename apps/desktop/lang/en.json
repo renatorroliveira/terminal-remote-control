@@ -2389,6 +2389,10 @@
     "defaultMessage": "Review {session}, {host}",
     "description": "Name of review mode, the read-only text field holding the whole buffer."
   },
+  "terminal.selectionRefused": {
+    "defaultMessage": "Edit not sent — the selected text is not at the cursor. Clear the selection to type",
+    "description": "Shown when dictation or an input method would replace selected terminal text away from the cursor; nothing was sent."
+  },
   "terminal.sizeSetElsewhere": {
     "defaultMessage": "Size set by another client.",
     "description": "Added to the terminal description while another computer set the shared session’s size."

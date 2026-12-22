@@ -197,6 +197,12 @@ export const terminalMessages = defineMessages({
         description:
             'Shown when dictation, an input method or an on-screen keyboard changed terminal text away from the cursor; nothing was sent.',
     },
+    selectionRefused: {
+        id: 'terminal.selectionRefused',
+        defaultMessage: 'Edit not sent — the selected text is not at the cursor. Clear the selection to type',
+        description:
+            'Shown when dictation or an input method would replace selected terminal text away from the cursor; nothing was sent.',
+    },
 });
 
 /** A host or session row's accessible name. */

@@ -88,6 +88,8 @@ jobs:
             - run: brew install minisign
             - run: tools/fetch-libghostty.sh
             - run: node tools/build-daemon/build-daemon.ts --only darwin-universal
+            # The runners' own names are so long that bash's prompt, which the suite waits for, takes two rows.
+            - run: sudo hostname trc-mac
             - run: pnpm test:ax:mac
 
     windows:

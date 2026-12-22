@@ -21,4 +21,4 @@ export type TerminalNotice =
  * Why typing was not sent: the host is disconnected or reconnecting, the session is still opening or open on another
  * client, or an input method changed text the cursor is not at (A11Y-09.6).
  */
-export type InputRefusal = 'disconnected' | 'reconnecting' | 'opening' | 'elsewhere' | 'edit';
+export type InputRefusal = 'disconnected' | 'reconnecting' | 'opening' | 'elsewhere' | 'edit' | 'selection';

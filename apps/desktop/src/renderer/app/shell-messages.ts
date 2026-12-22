@@ -243,6 +243,7 @@ export const refusalMessages: Readonly<Record<InputRefusal, MessageDescriptor>> 
     opening: terminalAnnouncements.inputNotReady,
     elsewhere: terminalAnnouncements.inputElsewhere,
     edit: terminalMessages.editRefused,
+    selection: terminalMessages.selectionRefused,
 };
 
 /** Find and review mode (US-1.13, A11Y-03). */

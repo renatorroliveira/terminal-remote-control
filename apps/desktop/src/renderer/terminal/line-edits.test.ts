@@ -147,6 +147,28 @@ describe.each([
         expect(sent).toEqual([' ', 'dictated', '日']);
     });
 
+    it('sends the matching deletes for a composition that erases a word at the cursor, as in “delete that”', async () => {
+        const { view, sent } = await terminalShowing('$ say helo', inline);
+        await devTools().send('Input.imeSetComposition', {
+            text: 'helo',
+            selectionStart: 4,
+            selectionEnd: 4,
+            replacementStart: 6,
+            replacementEnd: 10,
+        });
+        await compose('');
+        await frames();
+        expect(sent).toEqual([DEL.repeat(4)]);
+        expect(view.surface.textContent).toContain('$ say helo');
+    });
+
+    it('replaces the whole of the only line when assistive technology selected it', async () => {
+        const { view, sent } = await terminalShowing('git comit', inline);
+        await select(view, 0, 0, 9);
+        await commit('git commit');
+        expect(sent).toEqual([`${DEL.repeat(9)}git commit`]);
+    });
+
     it.each([
         ['with output above', 'output\r\n$ git commit'],
         ['on a cleared screen', '$ git commit'],
@@ -250,6 +272,7 @@ describe.each([
         await select(view, row, start, start + 4);
         await commit('hello');
         expect(refused()).toBe(1);
+        expect(view.terminal.getSelection()).toBe('helo');
         await select(view, row, start, start + 4);
         await compose('hel');
         await commit('hello');

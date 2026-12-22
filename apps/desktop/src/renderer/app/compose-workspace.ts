@@ -119,6 +119,7 @@ export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
             inputNotReady: intl.formatMessage(terminalMessages.inputNotReady),
             inputElsewhere: intl.formatMessage(terminalMessages.inputElsewhere),
             editRefused: intl.formatMessage(terminalMessages.editRefused),
+            selectionRefused: intl.formatMessage(terminalMessages.selectionRefused),
             sizeSetElsewhere: intl.formatMessage(terminalMessages.sizeSetElsewhere),
             review: intl.formatMessage(terminalReviewMessage, {
                 session: sessionName(session),
