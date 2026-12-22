@@ -23,7 +23,9 @@ the shell menus and renaming, adds nothing here.
 
 ## Where the packages ran
 
-On 2026-12-22, x64 packages of the release candidate, by the scripts CI runs too (`tools/verify-artifact`):
+On 2026-12-22, x64 packages by the scripts CI runs too (`tools/verify-artifact`), built before the last fixes to the
+daemon's registration and to input methods, which changed no packaging file. CI and the release check their own builds on
+the Ubuntu, Fedora 45, openSUSE Leap and Gentoo rows, not on Ubuntu 22.04, Debian 13, Fedora 44 and Tumbleweed:
 
 | Package  | Installed, started by `verify:artifact` and removed | Installed, upgraded and removed                       |
 | -------- | --------------------------------------------------- | ----------------------------------------------------- |

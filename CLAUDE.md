@@ -8,9 +8,10 @@ E1 shipped as v0.2.0 (M1 was v0.1.0), E2 as v0.3.0, E3 as v0.4.0, E4 as v0.5.0
 and E5 as v0.6.0; 0.x releases are alpha builds, and 1.0.0 is the first official
 release (D-43). E6 ships in two releases: part 1, the Windows app against remote
 hosts (US-6.1), shipped as v0.7.0; part 2, local Windows sessions (US-6.2, US-6.3),
-shipped as v0.8.0, and the patch v0.8.1 fixed what the owner found in it.
-`docs/plans/epic-06-implementation-plan.md` records E6's stories and status,
-and the E1 to E5 plans sit beside it. Usage is in `USER_GUIDE.md`. The monorepo holds
+shipped as v0.8.0, and the patch v0.8.1 fixed what the owner found in it. E7, the
+Linux app with local Linux sessions (US-7.1 to US-7.3), is v0.9.0.
+`docs/plans/epic-07-implementation-plan.md` records E7's stories and status,
+and the E1 to E6 plans sit beside it. Usage is in `USER_GUIDE.md`. The monorepo holds
 the Electron app (`apps/desktop`), the protocol package (`packages/protocol`),
 the Rust crates (`crates/*`) and tooling (`tools/*`).
 
@@ -43,6 +44,8 @@ the Rust crates (`crates/*`) and tooling (`tools/*`).
   runs the single-host e2e specs on one. `tools/test-hosts/macos/down.sh` deletes the
   VM (`--purge` also the base image). The x86_64 slice runs under Rosetta with
   `cargo nextest run --target x86_64-apple-darwin --workspace` (P-63).
+- A macOS host from the Linux app (P-148): `gh workflow run mac-host.yml` runs the single-host e2e specs in an Ubuntu
+  VM on a GitHub Mac, which is the host.
 - NFR measurements: `pnpm test:nfr` (needs the test hosts and the daemons;
   launches the app in the background); `TRC_NFR_HOST=local` runs the
   connection-host measurements on This computer instead of `trc-ubuntu`, and

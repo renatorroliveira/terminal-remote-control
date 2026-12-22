@@ -863,7 +863,8 @@ host's details and in This computer's, removes them first.
 
 This computer, first in the sidebar, is the computer itself: its sessions run on it with no SSH, in your login shell
 unless you choose another, and work like any host's, from restore to sharing and command navigation. They have your
-desktop's environment, so graphical programs, your SSH agent and the session bus work in them.
+desktop's environment, so graphical programs, your SSH agent and the session bus work in them; a session that another
+computer's TRC restored after a restart, before TRC ran here, has it once you restart that session.
 
 - **Setup.** At first launch, and whenever its daemon is missing, TRC installs it in the TRC home, `~/.trc`, and
   registers it with your user's service manager, so it starts when you log in to the desktop and again if it crashes:

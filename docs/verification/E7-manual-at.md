@@ -29,7 +29,8 @@ yet.** What the automated checks read in their place is listed at the end, with 
 | 9   | A braille display follows the terminal           | Orca with BRLTTY                         |        |       |
 | 10  | The app that cannot run says why                 | Orca; the AppImage on Ubuntu 24.04       |        |       |
 | 11  | Review mode under the mouse on Windows           | NVDA mouse tracking, JAWS mouse echo     |        |       |
-| 12  | Shell menus and F2 on macOS and Windows          | VoiceOver, NVDA, JAWS, Narrator          |        |       |
+| 12  | The pointer under VoiceOver                      | VoiceOver on macOS                       |        |       |
+| 13  | Shell menus and F2 on macOS and Windows          | VoiceOver, Narrator, NVDA, JAWS          |        |       |
 
 ## 1. First launch and screen-reader mode (US-7.1.1, A11Y-10.2)
 
@@ -45,7 +46,9 @@ yet.** What the automated checks read in their place is listed at the end, with 
    and neither says the typed line again.
 3. Press Up, then Left several times, then Ctrl+Left. **Expect:** Orca reads each character, then the word.
    **Known:** Orca may read a line recalled with Up twice.
-4. Run `seq 1 200`. **Expect:** Ctrl stops the speech, and typing stays responsive while the app speaks.
+4. Run `sleep 2; echo ready` in a session at rest. **Expect:** Orca starts to speak `ready` within half a second of its
+   showing (NFR-04).
+5. Run `seq 1 200`. **Expect:** Ctrl stops the speech, and typing stays responsive while the app speaks.
 
 ## 3. Review mode, selection and copy (A11Y-03, A11Y-04)
 

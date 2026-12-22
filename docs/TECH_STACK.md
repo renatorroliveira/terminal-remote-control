@@ -1352,6 +1352,11 @@ docs/plans/               one implementation plan per epic
   **docker CLI** drives them (D-15). Both are development-only.
 - **Docker Desktop**, with its WSL 2 engine, runs the same Linux test hosts on
   Windows, driven by the same TypeScript tools (D-69). Development-only.
+- **lima** 2.3.0 also runs the other way round on GitHub: `mac-host.yml` starts
+  Ubuntu 24.04's cloud image of 2026-10-17 in a VM on an Intel Mac runner, where
+  the Linux app, on Node 24.23.0, takes that Mac as its host (P-148). The
+  workflow downloads all three and checks their pinned SHA-256; only that job
+  uses them.
 - **tart** runs the macOS test hosts as local VMs on Apple's Virtualization
   framework, from Homebrew's `openai/tools` tap with only its `softnet`
   formula trusted (D-52). Each VM is deleted after its run, and the base image
