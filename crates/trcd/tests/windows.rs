@@ -26,6 +26,18 @@ const SIZE: TerminalSize = TerminalSize { cols: 100, rows: 30 };
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
+/// Copies the program cargo just built, once nothing else holds it open: a virus scanner may, for a moment, as on
+/// GitHub's runners.
+fn copy_program(from: &Path, to: &Path) {
+    const SHARING_VIOLATION: i32 = 32;
+    let started = Instant::now();
+    while let Err(error) = std::fs::copy(from, to) {
+        let held = error.raw_os_error() == Some(SHARING_VIOLATION);
+        assert!(held && started.elapsed() < WAIT, "copying {}: {error}", from.display());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 /// A private install root under the temporary folder holding a copy of the built `trcd.exe`, with the pseudoconsole
 /// the app ships beside it when `TRC_TEST_CONPTY` names a folder holding it, as `pnpm rust:check` stages it (P-99).
 struct Installed {
@@ -49,7 +61,7 @@ impl Installed {
         let version_dir = root.join("versions").join("test");
         std::fs::create_dir_all(&version_dir).unwrap();
         let binary = version_dir.join("trcd.exe");
-        std::fs::copy(env!("CARGO_BIN_EXE_trcd"), &binary).unwrap();
+        copy_program(Path::new(env!("CARGO_BIN_EXE_trcd")), &binary);
         if let Some(staged) = std::env::var_os("TRC_TEST_CONPTY") {
             for (name, sha256) in trcd::bootstrap::COMPANIONS {
                 let copied = version_dir.join(name);
@@ -440,6 +452,8 @@ fn detach_and_sleep(marker: &Path) -> String {
 #[tokio::test]
 async fn stop_ends_a_program_that_outlives_the_close_request_once_the_grace_period_passed() {
     const GRACE: Duration = Duration::from_millis(1_500);
+    // `Add-Type` runs the C# compiler, which takes up to 20 s on a busy runner.
+    const DETACHING: Duration = Duration::from_secs(90);
     let installed = Installed::new();
     let _core = installed.start_core();
     let (mut client, _) = AppClient::greeted(&installed.run().core_socket()).await;
@@ -453,7 +467,7 @@ async fn stop_ends_a_program_that_outlives_the_close_request_once_the_grace_peri
     client.input(stream, &detach_and_sleep(&marker));
     let started = Instant::now();
     while !marker.exists() {
-        assert!(started.elapsed() < WAIT, "the session never detached");
+        assert!(started.elapsed() < DETACHING, "the session never detached");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let sent = Instant::now();
