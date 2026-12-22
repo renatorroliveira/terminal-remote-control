@@ -1,4 +1,4 @@
-# Key map (E1 macOS, E6 Windows)
+# Key map (E1 macOS, E6 Windows, E7 Linux)
 
 This document fixes the default app shortcuts on macOS and Windows and the rules every binding follows (A11Y-05). The
 defaults live in `apps/desktop/src/shared/keymap.ts`; these tables must match it.
@@ -128,3 +128,26 @@ The rules above hold on Windows with Windows' keys:
 | Select last command output | Ctrl+Shift+Up    | VS Code's select-to-previous-command shortcut                            |
 | Copy last command output   | Ctrl+Shift+Y     | Y for yank, a copy in vim and emacs                                      |
 | Open the settings          | Ctrl+,           | The Settings shortcut of VS Code and Windows Terminal (A11Y-10.3)        |
+
+## Linux rules (E7, P-126)
+
+Windows' rules hold on Linux, copy and paste included (P-86), with these differences:
+
+1. **Super is the desktop's**, as the Windows key is Windows'. No shortcut uses it.
+2. **Ctrl+Alt is the desktop's too**: GNOME and KDE switch workspaces and consoles with it, besides its use as AltGr.
+3. **Reserved**, as GNOME 50 and KDE Plasma 6 bind them by default: Alt+F1 (KDE's launcher, and GNOME's before 40),
+   Alt+F2 (the run dialog), Alt+F3 to Alt+F8 and Alt+F10 (the window menu, close, and moving, sizing and switching
+   windows), Alt+Tab and Alt+Esc with and without Shift, Alt+Shift+F2 and Alt+Shift+F6, and KDE's Ctrl+F1 to Ctrl+F4
+   (virtual desktops), Ctrl+F7, Ctrl+F9, Ctrl+F10 (window overviews) and Ctrl+F12 (the desktop). Also F10 and
+   Shift+F10, Ctrl+Shift+U (IBus' Unicode entry), and the copy and paste keys.
+4. **Copies** put LF line breaks on the clipboard.
+5. The **File** menu ends in Quit, as Linux desktops name it.
+
+## Linux defaults
+
+Every shortcut is Windows' but for these two:
+
+| Command              | Shortcut      | Why this chord                                                                            |
+| -------------------- | ------------- | ----------------------------------------------------------------------------------------- |
+| Accessibility help   | Ctrl+Shift+F1 | Alt+F1 opens KDE's launcher, Ctrl+F1 is its first desktop; neither desktop binds this one |
+| Review mode (toggle) | Ctrl+Shift+F2 | Beside accessibility help; Alt+F2 opens the run dialog on GNOME and KDE (A11Y-03.1)       |

@@ -18,12 +18,7 @@ import { BUTTON } from '../../ui/buttons';
 import type { Shell } from '../shell';
 import { commandMessages } from '../shell-messages';
 import styles from './SettingsView.module.css';
-import {
-    bindingProblemMessages,
-    settingLabelMessages,
-    shortcutMessages,
-    windowsBindingProblemMessages,
-} from './settings-messages';
+import { bindingProblemMessagesOn, settingLabelMessages, shortcutMessages } from './settings-messages';
 import type { SettingsStore } from './settings-store';
 import { shortcutRefusal } from './shortcut-refusal';
 
@@ -225,8 +220,7 @@ function refusalFor(
         return undefined;
     }
     if ('problem' in refusal) {
-        const messages = platform === 'windows' ? windowsBindingProblemMessages : bindingProblemMessages;
-        return intl.formatMessage(messages[refusal.problem]);
+        return intl.formatMessage(bindingProblemMessagesOn(platform)[refusal.problem]);
     }
     return intl.formatMessage(shortcutMessages.taken, {
         shortcut: displayChord(chord, platform),

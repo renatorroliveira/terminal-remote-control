@@ -31,6 +31,11 @@ export const helpMessages = defineMessages({
         defaultMessage: 'Screen reader quick start',
         description: 'Button on Windows that opens the user guide at its quick start with NVDA, JAWS or Narrator.',
     },
+    orca: {
+        id: 'help.orca',
+        defaultMessage: 'Orca quick start',
+        description: 'Button on Linux that opens the user guide at its Orca quick start.',
+    },
     close: { id: 'help.close', defaultMessage: 'Close', description: 'Button that closes the help dialog.' },
 });
 
@@ -40,6 +45,7 @@ export const QUICK_STARTS: Readonly<
 > = {
     mac: { section: 'voiceover', label: helpMessages.voiceOver },
     windows: { section: 'windows-screen-readers', label: helpMessages.windowsScreenReaders },
+    linux: { section: 'orca', label: helpMessages.orca },
 };
 
 /** The keys of each context that are not app commands, so they are not rebindable. */

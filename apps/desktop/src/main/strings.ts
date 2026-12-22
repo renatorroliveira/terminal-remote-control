@@ -45,6 +45,7 @@ export const MAIN_STRINGS = {
     accessibilityHelp: 'Accessibility Help',
     fileMenu: 'File',
     helpMenu: 'Help',
+    quit: 'Quit',
     exit: 'Exit',
     exitAndStopAll: 'Exit and Stop All Sessions…',
     about: 'About Terminal Remote Control',

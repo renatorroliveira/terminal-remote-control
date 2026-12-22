@@ -25,6 +25,7 @@ releases add.
 - [Files and folders](#files-and-folders)
 - [Troubleshooting](#troubleshooting)
 - [On Windows](#on-windows)
+- [On Linux](#on-linux)
 - [What's not there yet](#whats-not-there-yet)
 
 ## Requirements
@@ -800,6 +801,30 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 | ssh says your key file is unprotected                  | Windows OpenSSH refuses a key other accounts can read. Give your account alone access to it, from its Properties, Security, Advanced.         |
 | TRC says This computer's daemon won't start at sign-in | Turn TRC daemon on in Settings, Apps, Startup, then choose Restart daemon in This computer's details.                                         |
 | A session's programs ended when you signed out         | Windows ends them at sign-out. The sessions come back, each in a new shell, when TRC next connects to This computer.                          |
+
+## On Linux
+
+TRC runs on GNOME and KDE Plasma as it does on Windows, menus and shortcuts included. This part covers what differs.
+
+### Quick start with Orca
+
+1. Turn Orca on with Super+Alt+S, before or after TRC: TRC notices it within a second, turns on screen-reader mode and
+   says so.
+2. Press Ctrl+F6 until you hear "Sessions and hosts", then Tab to "New host". Type a host as you would after `ssh`,
+   and press Enter. TRC says each step of connecting.
+3. Press Ctrl+Shift+T for a new session. Focus moves to its terminal, a text entry, so Orca reads it by character,
+   word and line as you move.
+4. Type commands. TRC speaks new output as it arrives, and leaves out what you type; Ctrl+Shift+A mutes the
+   session's output.
+5. Ctrl+Shift+F2 opens review mode: the whole scrollback as text, read with the arrow keys and Orca's reading
+   commands. Escape returns to the terminal.
+6. Ctrl+Shift+F1 lists the shortcuts for where you are. Pressing Alt alone moves to the menu bar: File, Edit, View,
+   Terminal and Help.
+
+### Linux keys
+
+The shortcuts are those of [Windows](#windows-keys), but for two that GNOME and KDE take: accessibility help is
+Ctrl+Shift+F1 and review mode Ctrl+Shift+F2. TRC refuses a shortcut the desktop needs, and says why.
 
 ## What's not there yet
 

@@ -10,6 +10,7 @@ import {
     formatChord,
     type KeyInput,
     keymapPlatformOf,
+    LINUX_KEYMAP,
     menuAccelerator,
     parseChord,
     resolveKeymap,
@@ -167,6 +168,7 @@ describe('the Windows keymap (D-67, P-93)', () => {
         expect(problem('Ctrl+Alt+Enter')).toBe('control-alt');
         expect(problem('Cmd+E')).toBe('reserved');
         expect(problem('Alt+F4')).toBe('reserved');
+        expect(problem('Alt+Space')).toBe('reserved');
         expect(problem('Ctrl+Shift+C')).toBe('reserved');
         expect(problem('Shift+K')).toBe('no-modifier');
         expect(problem('Ctrl+Shift+R')).toBeUndefined();
@@ -185,10 +187,77 @@ describe('the Windows keymap (D-67, P-93)', () => {
 
     it('matches the Windows defaults docs/design/keymap.md documents', () => {
         const design = readFileSync(join(import.meta.dirname, '../../../../docs/design/keymap.md'), 'utf8');
-        const section = design.slice(design.indexOf('## Windows defaults'));
+        const section = design.slice(design.indexOf('## Windows defaults'), design.indexOf('## Linux rules'));
         const rows = [...section.matchAll(/\| ([A-Za-z+0-9[\]=,-]+) +\|/g)].map((match) => match[1]);
         for (const binding of Object.values(WINDOWS_KEYMAP)) {
             expect(rows).toContain(displayChord(chord(binding), windows));
+        }
+    });
+});
+
+describe('the Linux keymap (US-7.1.3, P-126)', () => {
+    const linux = 'linux' as const;
+
+    it('resolves every Linux default with no refusal or duplicate', () => {
+        const keymap = resolveKeymap({}, { platform: linux });
+        expect(keymap.refused).toEqual([]);
+        expect(keymap.platform).toBe(linux);
+        for (const [command, binding] of Object.entries(LINUX_KEYMAP)) {
+            expect(bindingProblem(chord(binding), linux), binding).toBeUndefined();
+            expect(keymap.chordFor(command as keyof typeof LINUX_KEYMAP)).toEqual(chord(binding));
+        }
+        expect(defaultKeymap(linux)).toBe(LINUX_KEYMAP);
+        expect(keymapPlatformOf('linux')).toBe(linux);
+    });
+
+    it("differs from Windows' keymap only where GNOME and KDE take the key", () => {
+        const { 'help.accessibility': help, 'review.toggle': review, ...shared } = LINUX_KEYMAP;
+        const { 'help.accessibility': _help, 'review.toggle': _review, ...windows } = WINDOWS_KEYMAP;
+        expect([help, review]).toEqual(['Ctrl+Shift+F1', 'Ctrl+Shift+F2']);
+        expect(shared).toEqual(windows);
+    });
+
+    it.each([
+        'Alt+F1',
+        'Alt+F2',
+        'Alt+F3',
+        'Alt+F4',
+        'Alt+F5',
+        'Alt+F6',
+        'Alt+F7',
+        'Alt+F8',
+        'Alt+F10',
+        'Alt+Space',
+        'Alt+Tab',
+        'Alt+Shift+Tab',
+        'Alt+Escape',
+        'Ctrl+F1',
+        'Ctrl+F4',
+        'Ctrl+F7',
+        'Ctrl+F12',
+        'Shift+F10',
+        'Ctrl+Shift+C',
+        'Ctrl+Shift+V',
+        'Ctrl+Shift+U',
+        'Cmd+E',
+    ])('refuses %s, which GNOME, KDE or the input method owns', (text) => {
+        expect(['reserved', 'option-types']).toContain(bindingProblem(chord(text), linux));
+    });
+
+    it("leaves the shell's control codes and Meta to it, and Ctrl+Alt to the desktop", () => {
+        expect(bindingProblem(chord('Ctrl+R'), linux)).toBe('control-code');
+        expect(bindingProblem(chord('Alt+B'), linux)).toBe('option-types');
+        expect(bindingProblem(chord('Ctrl+Alt+Up'), linux)).toBe('control-alt');
+        expect(displayChord(chord('Option+Shift+F9'), linux)).toBe('Alt+Shift+F9');
+        expect(menuAccelerator(chord('Ctrl+Shift+T'), linux)).toBe('Control+Shift+T');
+    });
+
+    it('matches the Linux defaults docs/design/keymap.md documents', () => {
+        const design = readFileSync(join(import.meta.dirname, '../../../../docs/design/keymap.md'), 'utf8');
+        const section = design.slice(design.indexOf('## Linux defaults'));
+        const rows = [...section.matchAll(/\| ([A-Za-z+0-9[\]=,-]+) +\|/g)].map((match) => match[1]);
+        for (const command of ['help.accessibility', 'review.toggle'] as const) {
+            expect(rows).toContain(displayChord(chord(LINUX_KEYMAP[command] ?? ''), linux));
         }
     });
 });

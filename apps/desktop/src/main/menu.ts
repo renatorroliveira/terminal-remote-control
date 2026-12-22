@@ -47,19 +47,21 @@ const THEME_CHOICES: readonly (readonly [ThemePreference, string] | 'separator')
  * The menu bar of the platform the options name. On macOS: the standard menus; Session with new, next, previous and
  * close session; Edit with Look Up and Speech; View with the command palette, notifications, the sidebar, regions, the
  * theme and zoom; Terminal with Tab focus mode, send next key, mute, list links and the text size; and Help with the
- * user guide and accessibility help. On Windows: File, Edit, View, Terminal and Help, with access keys, Settings and
- * Exit under File and About under Help (P-92). Each command shows its shortcut and runs in the renderer.
+ * user guide and accessibility help. On Windows and Linux: File, Edit, View, Terminal and Help, with access keys,
+ * Settings and Exit (Quit on Linux) under File and About under Help (P-92, P-126). Each command shows its shortcut and runs in the renderer.
  */
 export function menuTemplate(options: MenuOptions): MenuItemConstructorOptions[] {
-    return options.platform === 'windows' ? windowsMenuTemplate(options) : macMenuTemplate(options);
+    return options.platform === 'mac' ? macMenuTemplate(options) : windowMenuTemplate(options);
 }
 
 /**
- * The Windows menu bar (US-6.1.3, P-92): File with the session commands, Settings and Exit; Edit with Copy and Paste
+ * The menu bar in the window, on Windows and Linux (US-6.1.3, P-92, P-126): File with the session commands, Settings and
+ * Exit, which Linux desktops call Quit; Edit with Copy and Paste
  * on Ctrl+Shift+C and Ctrl+Shift+V (P-86) and the other edits without the Control keys the shell owns; View; Terminal;
  * and Help with the user guide, accessibility help and About. Each top menu has its access key.
  */
-export function windowsMenuTemplate(options: MenuOptions): MenuItemConstructorOptions[] {
+export function windowMenuTemplate(options: MenuOptions): MenuItemConstructorOptions[] {
+    const windows = options.platform === 'windows';
     return [
         {
             label: `&${MAIN_STRINGS.fileMenu}`,
@@ -68,8 +70,12 @@ export function windowsMenuTemplate(options: MenuOptions): MenuItemConstructorOp
                 { type: 'separator' },
                 command(options, 'settings.show', MAIN_STRINGS.settings),
                 { type: 'separator' },
-                command(options, 'app.quitAndStopAll', MAIN_STRINGS.exitAndStopAll),
-                { role: 'quit', label: MAIN_STRINGS.exit },
+                command(
+                    options,
+                    'app.quitAndStopAll',
+                    windows ? MAIN_STRINGS.exitAndStopAll : MAIN_STRINGS.quitAndStopAll,
+                ),
+                { role: 'quit', label: windows ? MAIN_STRINGS.exit : MAIN_STRINGS.quit },
             ],
         },
         {
@@ -211,13 +217,13 @@ export function terminalContextMenu(
     options: Pick<MenuOptions, 'keymap' | 'onCommand' | 'onLookUp' | 'platform'>,
     canCopy: boolean,
 ): MenuItemConstructorOptions[] {
-    const windows = options.platform === 'windows';
-    const lookUp: MenuItemConstructorOptions[] = windows
-        ? []
-        : [{ label: MAIN_STRINGS.lookUp, enabled: canCopy, click: () => options.onLookUp() }];
+    const mac = options.platform === 'mac';
+    const lookUp: MenuItemConstructorOptions[] = mac
+        ? [{ label: MAIN_STRINGS.lookUp, enabled: canCopy, click: () => options.onLookUp() }]
+        : [];
     return [
-        { role: 'copy', enabled: canCopy, ...(windows ? { accelerator: 'Ctrl+Shift+C' } : {}) },
-        { role: 'paste', ...(windows ? { accelerator: 'Ctrl+Shift+V' } : {}) },
+        { role: 'copy', enabled: canCopy, ...(mac ? {} : { accelerator: 'Ctrl+Shift+C' }) },
+        { role: 'paste', ...(mac ? {} : { accelerator: 'Ctrl+Shift+V' }) },
         { type: 'separator' },
         command(options, 'terminal.listLinks', MAIN_STRINGS.listLinks),
         ...lookUp,

@@ -61,8 +61,8 @@ export interface KeyInput {
 export type BindingProblem =
     'no-modifier' | 'control-code' | 'option-types' | 'screen-reader' | 'control-alt' | 'reserved';
 
-/** Whose shortcut conventions the keymap follows: macOS's, or Windows' (E6, D-67). */
-export type KeymapPlatform = 'mac' | 'windows';
+/** Whose shortcut conventions the keymap follows: macOS's, Windows' (E6, D-67), or those of Linux desktops (P-126). */
+export type KeymapPlatform = 'mac' | 'windows' | 'linux';
 
 /** A binding the user asked for that the keymap refused, so the command kept its default. */
 export interface RefusedBinding {
@@ -88,9 +88,12 @@ export const UNBOUND_KEYMAP: Keymap = {
     platform: 'mac',
 };
 
-/** The keymap platform of a Node or Electron `process.platform` value; Linux follows Windows' rules until E7. */
+/** The keymap platform of a Node or Electron `process.platform` value. */
 export function keymapPlatformOf(platform: string): KeymapPlatform {
-    return platform === 'darwin' ? 'mac' : 'windows';
+    if (platform === 'darwin') {
+        return 'mac';
+    }
+    return platform === 'win32' ? 'windows' : 'linux';
 }
 
 /** The default shortcuts on macOS (docs/design/keymap.md). Commands without one run from menus and the palette. */
@@ -161,9 +164,19 @@ export const WINDOWS_KEYMAP: Readonly<Partial<Record<CommandId, string>>> = {
     'settings.show': 'Ctrl+,',
 };
 
+/**
+ * The default shortcuts on Linux (docs/design/keymap.md, P-126): Windows' but for accessibility help and review mode,
+ * as GNOME and KDE take Alt+F1 and Alt+F2, and KDE Control with F1 to F4.
+ */
+export const LINUX_KEYMAP: Readonly<Partial<Record<CommandId, string>>> = {
+    ...WINDOWS_KEYMAP,
+    'help.accessibility': 'Ctrl+Shift+F1',
+    'review.toggle': 'Ctrl+Shift+F2',
+};
+
 /** The default shortcuts on `platform`. */
 export function defaultKeymap(platform: KeymapPlatform): Readonly<Partial<Record<CommandId, string>>> {
-    return platform === 'windows' ? WINDOWS_KEYMAP : DEFAULT_KEYMAP;
+    return { mac: DEFAULT_KEYMAP, windows: WINDOWS_KEYMAP, linux: LINUX_KEYMAP }[platform];
 }
 
 /** Reads a chord such as `Shift+Cmd+P`; modifiers come in any order, as `Ctrl`, `Control`, `Option`, `Alt`, `Cmd`. */
@@ -189,7 +202,7 @@ export function formatChord(chord: Chord): string {
     return [...modifiers, chord.key].join('+');
 }
 
-/** A chord as `platform` names its keys: as {@link formatChord} on macOS, and `Ctrl+Alt+Shift+Key` on Windows. */
+/** A chord as `platform` names its keys: as {@link formatChord} on macOS, and `Ctrl+Alt+Shift+Key` elsewhere. */
 export function displayChord(chord: Chord, platform: KeymapPlatform): string {
     if (platform === 'mac') {
         return formatChord(chord);
@@ -211,7 +224,7 @@ export function chordFromKey(input: KeyInput): Chord | undefined {
 
 /**
  * The Electron accelerator a menu item shows for a chord, only for a chord the terminal never gets: on macOS one with
- * Command, and on Windows one with Control and a printable key but no Alt, which the key encoder leaves alone, while
+ * Command, and elsewhere one with Control and a printable key but no Alt, which the key encoder leaves alone, while
  * named and function keys stay with the renderer and "send next key" (docs/design/keymap.md, rule 7).
  */
 export function menuAccelerator(chord: Chord, platform: KeymapPlatform = 'mac'): string | undefined {
@@ -228,7 +241,7 @@ export function menuAccelerator(chord: Chord, platform: KeymapPlatform = 'mac'):
 
 /** Why a chord cannot be a shortcut on `platform`, or nothing when it can (docs/design/keymap.md, rules 2 to 4). */
 export function bindingProblem(chord: Chord, platform: KeymapPlatform = 'mac'): BindingProblem | undefined {
-    return platform === 'windows' ? windowsBindingProblem(chord) : macBindingProblem(chord);
+    return platform === 'mac' ? macBindingProblem(chord) : pcBindingProblem(chord, RESERVED_BY[platform]);
 }
 
 function macBindingProblem(chord: Chord): BindingProblem | undefined {
@@ -249,11 +262,11 @@ function macBindingProblem(chord: Chord): BindingProblem | undefined {
 }
 
 /**
- * Windows' rules: a modifier or a function key; never the Windows key; never Control with Alt; Control with a letter,
+ * Windows' and Linux's rules: a modifier or a function key; never the Windows (Super) key; never Control with Alt; Control with a letter,
  * digit, bracket, backslash, slash or Space alone, and Control+Shift with 2, 6 or minus (`@`, `^`, `_`), are the
  * shell's control codes; Alt with a printable key is the shell's Meta and the menus' access key; and the reserved keys.
  */
-function windowsBindingProblem(chord: Chord): BindingProblem | undefined {
+function pcBindingProblem(chord: Chord, reserved: ReadonlySet<string>): BindingProblem | undefined {
     if (chord.cmd) {
         return 'reserved';
     }
@@ -263,11 +276,11 @@ function windowsBindingProblem(chord: Chord): BindingProblem | undefined {
     if (chord.ctrl && chord.option) {
         return 'control-alt';
     }
-    return windowsKeyProblem(chord) ?? (WINDOWS_RESERVED.has(formatChord(chord)) ? 'reserved' : undefined);
+    return shellKeyProblem(chord) ?? (reserved.has(formatChord(chord)) ? 'reserved' : undefined);
 }
 
 /** Whether Ctrl or Alt with this key is the shell's: a control code, or Meta with a printable key. */
-function windowsKeyProblem(chord: Chord): BindingProblem | undefined {
+function shellKeyProblem(chord: Chord): BindingProblem | undefined {
     if (chord.ctrl && (chord.shift ? SHIFTED_CONTROL_CODE_KEYS : CONTROL_CODE_KEYS).test(chord.key)) {
         return 'control-code';
     }
@@ -393,6 +406,7 @@ const PRINTABLE_KEY = /^([A-Z0-9[\]\\/,.;'`=-]|Space)$/;
  */
 const WINDOWS_RESERVED: ReadonlySet<string> = new Set([
     'Option+F4',
+    'Option+Space',
     'Option+Tab',
     'Option+Shift+Tab',
     'Option+Escape',
@@ -405,6 +419,22 @@ const WINDOWS_RESERVED: ReadonlySet<string> = new Set([
     'Ctrl+Shift+C',
     'Ctrl+Shift+V',
 ]);
+/**
+ * What GNOME 50 and KDE Plasma 6 bind by default and the rules above don't already refuse: window and task switching,
+ * window moving and sizing, the launchers, KDE's virtual desktops and window overviews; then the menu keys, IBus'
+ * Unicode entry, and the strict copy and paste keys (P-86).
+ */
+const LINUX_RESERVED: ReadonlySet<string> = new Set([
+    ...['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F10', 'Tab', 'Escape', 'Space'].map((key) => `Option+${key}`),
+    ...['F2', 'F6', 'Tab', 'Escape'].map((key) => `Option+Shift+${key}`),
+    ...['F1', 'F2', 'F3', 'F4', 'F7', 'F9', 'F10', 'F12'].map((key) => `Ctrl+${key}`),
+    'F10',
+    'Shift+F10',
+    'Ctrl+Shift+U',
+    'Ctrl+Shift+C',
+    'Ctrl+Shift+V',
+]);
+const RESERVED_BY = { windows: WINDOWS_RESERVED, linux: LINUX_RESERVED } as const;
 const RESERVED: ReadonlySet<string> = new Set([
     'Cmd+Tab',
     'Shift+Cmd+Tab',

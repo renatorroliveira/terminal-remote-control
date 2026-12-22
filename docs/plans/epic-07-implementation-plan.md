@@ -194,7 +194,11 @@ release.
 
 ## 7. Status
 
-| Story           | Status      | Commit |
-| --------------- | ----------- | ------ |
-| ST-94           | Done        |        |
-| ST-95 to ST-111 | Not started |        |
+| Story           | Status                                                                                 | Commit |
+| --------------- | -------------------------------------------------------------------------------------- | ------ |
+| ST-94           | Done                                                                                   |        |
+| ST-95           | In progress: X11 and Orca done; Wayland, magnifier bounds and display preferences left |        |
+| ST-96           | In progress                                                                            |        |
+| ST-97           | Done                                                                                   |        |
+| ST-98           | In progress: bus, detection and pointer reading done                                   |        |
+| ST-99 to ST-111 | Not started                                                                            |        |

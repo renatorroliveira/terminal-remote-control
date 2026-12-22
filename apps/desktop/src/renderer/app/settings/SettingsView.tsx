@@ -36,7 +36,7 @@ export function SettingsView({ shell, settings, workspace }: SettingsViewProps) 
     const available = SETTING_ENTRIES.filter(
         (entry) =>
             (entry.id !== 'screenReaderMode' || shell.screenReaderMode !== undefined) &&
-            (entry.id !== 'ctrlCCopies' || shell.keymap.platform === 'windows'),
+            (entry.id !== 'ctrlCCopies' || shell.keymap.platform !== 'mac'),
     );
     const shown = settingsMatching(available, query, intl);
     const groups = query.trim() === '' ? [section] : SETTING_GROUPS;

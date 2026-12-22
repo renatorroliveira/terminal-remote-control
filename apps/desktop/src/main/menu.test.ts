@@ -296,3 +296,24 @@ describe('terminalContextMenu (A11Y-11.11, US-1.12)', () => {
         expect(commands).toEqual(['terminal.listLinks', 'terminal.clearScrollback']);
     });
 });
+
+describe('the Linux menu bar (US-7.1.4, P-126)', () => {
+    const linux = (): MenuOptions => ({
+        ...options(),
+        platform: 'linux',
+        keymap: resolveKeymap({}, { platform: 'linux' }),
+    });
+
+    it("has Windows' menus, with Quit as Linux desktops name it", () => {
+        expect(labels(menuTemplate(linux()))).toEqual(['&File', '&Edit', '&View', '&Terminal', '&Help']);
+        const file = labels(submenu(menuTemplate(linux()), '&File'));
+        expect(file.slice(-2)).toEqual(['Quit and Stop All Sessions…', 'Quit']);
+    });
+
+    it('copies and pastes with Ctrl+Shift+C and Ctrl+Shift+V in the terminal, and has no Look Up', () => {
+        const items = terminalContextMenu(linux(), true);
+        expect(items[0]).toMatchObject({ role: 'copy', accelerator: 'Ctrl+Shift+C' });
+        expect(items[1]).toMatchObject({ role: 'paste', accelerator: 'Ctrl+Shift+V' });
+        expect(items.map((item) => item.label)).not.toContain('Look Up');
+    });
+});

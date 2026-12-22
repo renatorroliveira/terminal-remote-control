@@ -1,6 +1,7 @@
 import type { SessionInfo } from '@trc/protocol';
 import { createIntl } from 'react-intl';
-import type { Settings } from '../../shared/settings';
+import { displayChord, type KeymapPlatform } from '../../shared/keymap';
+import { keymapFor, type Settings } from '../../shared/settings';
 import type { HostClient } from '../connection/host-client';
 import { DEFAULT_LOCALE, messagesFor } from '../i18n/locale';
 import { thisComputerMessage } from '../sessions/host-messages';
@@ -37,7 +38,8 @@ export interface ComposedWorkspace {
 /** What composing the workspace needs. */
 export interface WorkspaceSources {
     readonly client: HostClient;
-    readonly isMac: boolean;
+    /** Whose shortcuts and terminal keys apply. */
+    readonly platform: KeymapPlatform;
     /** How This computer writes file paths, which its terminals detect as links (US-1.12.3). */
     readonly localPaths?: PathStyle;
     readonly assistiveTechnology: () => boolean;
@@ -75,6 +77,12 @@ export interface SpeechSources {
     readonly isMuted: (key: SessionKey) => boolean;
 }
 
+/** The accessibility help shortcut in force, in words a screen reader says key by key: "Alt F1", not "Alt+F1". */
+export function helpKeys({ platform, settings }: Pick<WorkspaceSources, 'platform' | 'settings'>): string {
+    const chord = keymapFor(settings(), platform).chordFor('help.accessibility');
+    return chord === undefined ? '' : displayChord(chord, platform).replaceAll('+', ' ');
+}
+
 /** Builds the workspace over a connection-host client, naming each terminal after its session and host. */
 export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
     const intl = createIntl({ locale: DEFAULT_LOCALE, messages: messagesFor(DEFAULT_LOCALE) });
@@ -83,7 +91,7 @@ export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
         workspace?.store.getState().hosts.find((host) => host.id === hostId)?.destination ?? hostId;
     const terminals = new TerminalRegistry({
         transport: sources.client,
-        isMac: sources.isMac,
+        isMac: sources.platform === 'mac',
         ...(sources.localPaths === undefined ? {} : { localPaths: sources.localPaths }),
         assistiveTechnology: sources.assistiveTechnology,
         palette: sources.palette,
@@ -92,7 +100,7 @@ export function composeWorkspace(sources: WorkspaceSources): ComposedWorkspace {
                 session: sessionName(session),
                 host: destination(hostId),
             }),
-            hint: intl.formatMessage(terminalHintMessage, { keys: sources.isMac ? 'Option F1' : 'Alt F1' }),
+            hint: intl.formatMessage(terminalHintMessage, { keys: helpKeys(sources) }),
             outputBelow: intl.formatMessage(terminalMessages.outputBelow),
             disconnected: intl.formatMessage(terminalDisconnectedMessage, {
                 session: sessionName(session),

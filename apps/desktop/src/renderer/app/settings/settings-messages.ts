@@ -1,4 +1,5 @@
-import { defineMessage, defineMessages } from 'react-intl';
+import { defineMessage, defineMessages, type MessageDescriptor } from 'react-intl';
+import type { BindingProblem, KeymapPlatform } from '../../../shared/keymap';
 
 /** The settings page itself (A11Y-10.3). */
 export const settingsPageMessages = {
@@ -402,3 +403,28 @@ export const windowsBindingProblemMessages = defineMessages({
         description: 'Refused shortcut on Windows.',
     },
 });
+
+/** What differs from Windows on Linux, where the desktop owns the keys (docs/design/keymap.md, P-126). */
+const linuxBindingProblemMessages = defineMessages({
+    'control-alt': {
+        id: 'shortcuts.problem.linux.controlAlt',
+        defaultMessage: 'Ctrl with Alt types characters on many keyboards, and the desktop uses it.',
+        description: 'Refused shortcut on Linux.',
+    },
+    reserved: {
+        id: 'shortcuts.problem.linux.reserved',
+        defaultMessage: 'The desktop, a screen reader or a menu already uses that shortcut.',
+        description: 'Refused shortcut on Linux.',
+    },
+});
+
+/** Why a shortcut cannot be used on `platform`. */
+export function bindingProblemMessagesOn(
+    platform: KeymapPlatform,
+): Readonly<Record<BindingProblem, MessageDescriptor>> {
+    return {
+        mac: bindingProblemMessages,
+        windows: windowsBindingProblemMessages,
+        linux: { ...windowsBindingProblemMessages, ...linuxBindingProblemMessages },
+    }[platform];
+}

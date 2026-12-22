@@ -68,7 +68,7 @@ if (container !== null) {
         composed?.terminals.dispose();
         composed = composeWorkspace({
             client: new HostClient(port),
-            isMac: window.trc.platform === 'darwin',
+            platform: keymapPlatformOf(window.trc.platform),
             localPaths: window.trc.platform === 'win32' ? 'windows' : 'posix',
             assistiveTechnology: () => assistiveTechnology.active,
             palette,

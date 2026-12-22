@@ -144,7 +144,8 @@ export const sessionDisconnectedMessage = defineMessage({
 export const terminalHintMessage = defineMessage<{ keys: string }>({
     id: 'terminal.hint',
     defaultMessage: '{keys}: accessibility help.',
-    description: 'Hint read after the terminal name; keys is Option F1 on macOS and Alt F1 on Windows.',
+    description:
+        'Hint read after the terminal name; keys is the shortcut in force, such as Option F1 on macOS and Alt F1 on Windows.',
 });
 
 /** The terminal's notices (A11Y-01.1). */

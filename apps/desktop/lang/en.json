@@ -1017,6 +1017,10 @@
     "defaultMessage": "Keys",
     "description": "Column header in the help tables."
   },
+  "help.orca": {
+    "defaultMessage": "Orca quick start",
+    "description": "Button on Linux that opens the user guide at its Orca quick start."
+  },
   "help.review": {
     "defaultMessage": "In review mode",
     "description": "Help section title."
@@ -2045,6 +2049,14 @@
     "defaultMessage": "The terminal uses Control with that key.",
     "description": "Refused shortcut."
   },
+  "shortcuts.problem.linux.controlAlt": {
+    "defaultMessage": "Ctrl with Alt types characters on many keyboards, and the desktop uses it.",
+    "description": "Refused shortcut on Linux."
+  },
+  "shortcuts.problem.linux.reserved": {
+    "defaultMessage": "The desktop, a screen reader or a menu already uses that shortcut.",
+    "description": "Refused shortcut on Linux."
+  },
   "shortcuts.problem.noModifier": {
     "defaultMessage": "A shortcut needs Control, Option or Command, or a function key.",
     "description": "Refused shortcut."
@@ -2291,7 +2303,7 @@
   },
   "terminal.hint": {
     "defaultMessage": "{keys}: accessibility help.",
-    "description": "Hint read after the terminal name; keys is Option F1 on macOS and Alt F1 on Windows."
+    "description": "Hint read after the terminal name; keys is the shortcut in force, such as Option F1 on macOS and Alt F1 on Windows."
   },
   "terminal.inputElsewhere": {
     "defaultMessage": "Opened on another client — input not sent",

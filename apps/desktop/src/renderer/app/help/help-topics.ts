@@ -19,8 +19,8 @@ export interface HelpSection {
 
 type Topic = CommandId | { readonly action: MessageDescriptor; readonly keys: string | MessageDescriptor };
 
-/** The Windows keys of the fixed entries that differ from macOS's (docs/design/keymap.md, P-86). */
-const WINDOWS_KEYS: Readonly<Record<string, string>> = {
+/** The Windows and Linux keys of the fixed entries that differ from macOS's (docs/design/keymap.md, P-86). */
+const PC_KEYS: Readonly<Record<string, string>> = {
     'Cmd+click': 'Ctrl+click',
     'Cmd+C': 'Ctrl+Shift+C, Ctrl+Insert',
     'Cmd+V': 'Ctrl+Shift+V, Shift+Insert',
@@ -105,7 +105,7 @@ export function helpSections(context: HelpContext, keymap: Keymap, intl: IntlSha
 function entryFor(topic: Topic, keymap: Keymap, intl: IntlShape): readonly HelpEntry[] {
     if (typeof topic !== 'string') {
         const text = typeof topic.keys === 'string' ? topic.keys : intl.formatMessage(topic.keys);
-        const keys = keymap.platform === 'windows' ? (WINDOWS_KEYS[text] ?? text) : text;
+        const keys = keymap.platform === 'mac' ? text : (PC_KEYS[text] ?? text);
         return [{ action: intl.formatMessage(topic.action), keys }];
     }
     const chord = keymap.chordFor(topic);

@@ -2663,6 +2663,12 @@
       "value": "Keys"
     }
   ],
+  "help.orca": [
+    {
+      "type": 0,
+      "value": "Orca quick start"
+    }
+  ],
   "help.review": [
     {
       "type": 0,
@@ -4774,6 +4780,18 @@
     {
       "type": 0,
       "value": "The terminal uses Control with that key."
+    }
+  ],
+  "shortcuts.problem.linux.controlAlt": [
+    {
+      "type": 0,
+      "value": "Ctrl with Alt types characters on many keyboards, and the desktop uses it."
+    }
+  ],
+  "shortcuts.problem.linux.reserved": [
+    {
+      "type": 0,
+      "value": "The desktop, a screen reader or a menu already uses that shortcut."
     }
   ],
   "shortcuts.problem.noModifier": [
