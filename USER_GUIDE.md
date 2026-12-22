@@ -238,7 +238,8 @@ The Sessions list is a tree: each connected host, then its sessions. It is one s
   Session settings… (the two
   switches above), Stop, Restart (same shell, folder and environment; the scrollback stays), Duplicate (same shell
   and folder), Move up, Move down, and Close, which asks first because it deletes the session and its scrollback,
-  on the host's disk too. Command+W, or Ctrl+Shift+W on Windows (Session > Close session…), closes the open session
+  on the host's disk too. Command+W, or Ctrl+Shift+W on Windows (Session > Close session… on a Mac, File > Close session… on Windows),
+  closes the open session
   the same way, whether it runs or has ended. You can also drag a session up or down its host's list. The command palette lists the open
   session's actions too.
 - **Ending a session.** Type `exit`, or end its program. A session that exits cleanly (code 0) leaves the list,
@@ -269,7 +270,7 @@ stays open and says which.
 
 ### After a restart
 
-The daemon saves each session's scrollback to disk on the host as it arrives, in a folder only you can read under
+The daemon saves each session's scrollback to disk on the host as it arrives, in a folder no other user can read under
 the install location (`~/.trc/sessions`), within 5 seconds of the screen (NFR-08). When a restart of the host, a
 logout that ends your processes, or a crash of the daemon's own process for a session ends a session's processes
 while it was running, the daemon brings the session back the next time TRC connects: the same shell, name, size,
@@ -277,8 +278,9 @@ place in the list and environment, in the folder it was last in, below its saved
 "Session restored after restart on 2026-11-16 09:30:00 UTC. Previous processes ended." Only the shell starts;
 nothing that ran in it runs again, and variables you exported in the shell are gone. If its folder no longer exists,
 or on Windows leads off your drive letters, such as a folder on a network share or a link to one, it starts in your
-home folder and says so: a restore never looks at a folder outside your drive letters. Restarting a session does the
-same. The saved scrollback is history you can read, select and copy, in review mode too; new output continues below
+home folder and says so: a restore never looks at a folder outside your drive letters. Restarting or duplicating a
+session, or opening a new one in the open session's folder, does the same, as the folder comes from what the session
+reported. The saved scrollback is history you can read, select and copy, in review mode too; new output continues below
 the line.
 
 TRC says how many sessions each host restored, such as "devbox-1 restarted: 3 sessions restored", lists it in
@@ -403,7 +405,7 @@ already marks its commands, as iTerm2's integration makes it, works too.
 PowerShell 7 (`pwsh`), on Windows and on hosts, and Windows PowerShell 5.1 run TRC's script after your profile. TRC
 passes it on the command line rather than as a file, so it runs under every execution policy, Windows' default,
 Restricted, included, and changes none. TRC also marks where each command starts, with PSReadLine or without it, as
-when PowerShell 7.5 or earlier leaves PSReadLine out because a screen reader is running. Under the AllSigned policy,
+when Windows PowerShell 5.1 or PowerShell 7.5 or earlier leaves PSReadLine out because a screen reader is running. Under the AllSigned policy,
 PowerShell 7 itself asks whether to run Microsoft's signed module files, PSReadLine's as it starts and others as it
 first loads them; that question comes from PowerShell, as in any terminal, and TRC answers nothing for you.
 
@@ -571,7 +573,7 @@ On your Mac, TRC keeps its settings in the TRC home, `~/.trc`:
 | `sessions.json`    | Each host's sessions as TRC last listed them (name, title, shell, order and state, and the restore each was last opened after), so they show at once at the next launch. No title is kept for a session that saves nothing to disk. TRC rewrites it; the host's own list always wins |
 | `accept_urls.json` | The link prefixes you trust, as a JSON list such as `["https://github.com/myteam/"]`. A prefix matches up to a `/`, `?` or `#`, so `https://github.com` never matches `https://github.com.evil.example`                                                                              |
 
-These files are readable only by you. Edit `config.json` while the app is closed; a value TRC can't use falls back
+No other user can read these files. Edit `config.json` while the app is closed; a value TRC can't use falls back
 to its default.
 
 To use another folder, set `TRC_HOME` when you start the app. A leading `~` means your home folder, and a relative
@@ -586,7 +588,7 @@ terminal output, keystrokes, environment values or keys.
 
 On each host, and for This computer in the TRC home, the daemon lives in `~/.trc`: its binaries under `versions/`,
 its socket under `run/`, its logs, each session's record and saved scrollback under `sessions/`, and the shell
-integration scripts under `shell-integration/`, readable only by you. On a Mac where it runs as a LaunchAgent, its plist is `~/Library/LaunchAgents/dev.trc.trcd-<hash>.plist`.
+integration scripts under `shell-integration/`, which no other user can read. On a Mac where it runs as a LaunchAgent, its plist is `~/Library/LaunchAgents/dev.trc.trcd-<hash>.plist`.
 
 ### Removing TRC by hand
 
@@ -711,8 +713,8 @@ sessions, removes it from your startup apps and deletes what it wrote; Connect i
 The shortcuts that use Command on a Mac use Ctrl+Shift on Windows, as Windows Terminal's do. The terminal keeps Ctrl
 and Alt with a letter for the program: Alt with a letter is the shell's Meta key, such as Alt+B and Alt+F in bash,
 so in the terminal it never opens a menu. Ctrl+W stays the shell's delete-word and vim's window key, which is why
-closing a session takes Ctrl+Shift+W, as closing a tab does in Windows Terminal. Alt+F4 closes the window, from the
-terminal too. TRC binds no Ctrl+Alt chord, which types characters with AltGr on many keyboards and is Magnifier's,
+closing a session takes Ctrl+Shift+W, as closing a tab does in Windows Terminal. Alt+F4 closes the window and Alt+Space opens its
+window menu, from the terminal too; Send next key sends either to the program instead. TRC binds no Ctrl+Alt chord, which types characters with AltGr on many keyboards and is Magnifier's,
 nor the Windows key.
 
 | Action                                       | Keys                                      |

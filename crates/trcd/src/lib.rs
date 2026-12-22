@@ -1,5 +1,5 @@
 //! `trcd`: the per-user daemon. One binary with the `core`, `holder` and `bridge` subcommands on every OS, the
-//! app's SSH helpers and user-only folders on Windows (D-66, D-68), and on Windows the local `bootstrap` that installs
+//! app's SSH helpers and private folders on Windows (D-66, D-68), and on Windows the local `bootstrap` that installs
 //! the daemon on This computer (US-6.2).
 
 pub mod accept_backoff;

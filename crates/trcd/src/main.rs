@@ -151,7 +151,8 @@ mod platform {
     /// Exit status when the install is not trustworthy (`EX_CONFIG`, SEC-04.4).
     const EXIT_UNTRUSTED_INSTALL: u8 = 78;
 
-    /// Gives `path` a user-only ACL and marks it not content indexed, unless it already is private (D-68).
+    /// Gives `path` an ACL for the user and the system alone and marks it not content indexed, unless it already is
+    /// private (D-68).
     pub fn private_dir(path: &Path) -> ExitCode {
         match trcd::windows_acl::ensure_private(path) {
             Ok(_) => ExitCode::SUCCESS,

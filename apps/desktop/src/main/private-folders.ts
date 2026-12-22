@@ -10,7 +10,7 @@ export interface PrivateFolderOptions {
     readonly platform: NodeJS.Platform;
     /** The bundled `trcd.exe`, on Windows. */
     readonly trcd: string;
-    /** The user's profile folder, which a user-only ACL must never replace. */
+    /** The user's profile folder, which a private folder's ACL must never replace. */
     readonly profile: string;
     readonly run?: RunProgram;
 }
@@ -26,7 +26,8 @@ const HELPER_TIMEOUT_MS = 10_000;
 
 /**
  * Makes each named folder private to the user (SEC-02, SEC-05): created with mode 0700, and on Windows, where modes
- * do not apply, given a protected ACL that grants only the user, inherited by every file inside, and marked not
+ * do not apply, given a protected ACL that grants only the user and the system, which is Windows itself, inherited
+ * by every file inside, and marked not
  * content indexed, by the bundled `trcd.exe` (D-68). It runs at every launch, so a folder whose ACL changed is put
  * back; `trcd.exe` leaves one that is still private alone. Links are resolved first, so a junction's target is what
  * becomes private. A folder that holds more than TRC's state, such as the profile or a drive root that `TRC_HOME`

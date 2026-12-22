@@ -596,7 +596,8 @@ path cannot be used to plant code.
 
 #### SEC-05 — Session data at rest
 
-Scrollback and session data stored on disk MUST be readable only by the user.
+Scrollback and session data stored on disk MUST be readable only by the user, and on Windows by the system, which
+is Windows itself (SEC-05.1).
 
 1. Scrollback and session metadata are stored in per-user directories readable
    only by the user (0700/0600; on Windows, access control lists that grant
@@ -946,7 +947,10 @@ Acceptance criteria:
 4. Close: stops the session if running and removes it and its scrollback, after
    a confirmation that names what will be deleted.
 5. Duplicate: new session on the same host, with the same shell and current
-   working directory.
+   working directory. The session reported that directory, and terminal output
+   can forge it, so on Windows one off the drive letters gives way to the home
+   directory, with a line that says why, as in US-3.1.7; so does a new session
+   in the open session's folder (SEC-06; review, E6).
 6. Reorder by "Move up" and "Move down" commands as well as by dragging.
 7. A session whose process exits with code 0 closes on its own and leaves the
    list. Sessions that exited with another code or a signal stay in the list

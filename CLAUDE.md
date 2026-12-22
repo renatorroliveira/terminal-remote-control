@@ -187,7 +187,7 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   code must take both forms, and compare Windows folders without regard to case.
 - Windows 11 build 26300 refuses to rename a folder inside one whose protected
   DACL leaves out SYSTEM, so private folders grant the user and SYSTEM (D-68);
-  CI's runners don't show it, so `windows_acl`'s rename test guards it.
+  CI's runners don't show it, so there only the DACL account test guards it.
 - The terminal cancels every key it encodes, which keeps it from Windows too: a
   key the OS acts on, such as Alt+F4, must leave in `leavesToBrowser`.
 

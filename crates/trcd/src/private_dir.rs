@@ -82,7 +82,7 @@ pub fn verify_private_dir(path: &Path, user: &UserId) -> io::Result<()> {
     }
     if let Some(other) = security.other_with(u32::MAX, user, &[Sid::parse(LOCAL_SYSTEM)?]) {
         return Err(io::Error::other(format!(
-            "{shown} lets {other} in; it must be yours alone"
+            "{shown} lets {other} in; it must let in only you and the system"
         )));
     }
     Ok(())

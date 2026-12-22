@@ -2,7 +2,7 @@
 //! SID and to the system's (`NT AUTHORITY\SYSTEM`) alone, inherited by everything inside, and the not-content-indexed
 //! attribute, so Windows Search keeps no copy of state files or scrollback. The system is Windows itself, which reaches
 //! every file anyway; Windows 11 build 26300 refuses to rename a folder whose DACL leaves it out, which broke the local
-//! install in 0.8.0 (E6 plan). `trcd private-dir <folder>` applies it for the app.
+//! install of the 0.8.1 release candidate (E6 plan). `trcd private-dir <folder>` applies it for the app.
 
 use std::ffi::c_void;
 use std::io;

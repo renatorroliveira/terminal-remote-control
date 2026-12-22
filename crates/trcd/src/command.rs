@@ -33,7 +33,7 @@ pub enum Command {
     },
     /// Installs and reaches the daemon on This computer on Windows, as `bootstrap.sh` does over SSH (US-6.2.1).
     Bootstrap,
-    /// Gives a folder a user-only ACL on Windows (D-68).
+    /// Gives a folder an ACL for the user and the system alone on Windows (D-68).
     PrivateDir {
         /// The folder.
         path: PathBuf,
