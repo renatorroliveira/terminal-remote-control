@@ -14,7 +14,7 @@ export interface ReviewFieldOptions {
     readonly onClose: () => void;
     /** Output arrived while review mode was open: once, until the user goes to the end (A11Y-03.5). */
     readonly onNewOutput: () => void;
-    /** The user selected this text (P-130); not called for what find or a command selects. */
+    /** The user selected this text, or a command did for them (P-130); not called for what find selects. */
     readonly onSelected?: (text: string) => void;
     /** Whether the pointer needs the row under it as text of the page's own to be read, as on Windows (A11Y-13.4). */
     readonly lineUnderPointer?: boolean;
@@ -45,6 +45,8 @@ export class ReviewField {
     #start = 0;
     #offsets: readonly number[] = [];
     #noticed = false;
+    /** The selection last reported, while it lasts. */
+    #reported: string | undefined;
 
     /** A review field for `host`, reading the buffer with `read`. */
     constructor(host: HTMLElement, read: () => BufferText, options: ReviewFieldOptions) {
@@ -94,7 +96,7 @@ export class ReviewField {
 
     /** Selects columns `start` to `end` of a line, loading its page, as find does (A11Y-03.6). */
     select(line: number, start: number, end: number): void {
-        this.selectLines({ line, column: start }, { line, column: end });
+        this.#select({ line, column: start }, { line, column: end });
     }
 
     /**
@@ -102,13 +104,18 @@ export class ReviewField {
      * than a page ends at the page's end.
      */
     selectLines(anchor: ReviewPosition, focus: ReviewPosition): void {
-        this.#lines = this.#read().lines;
-        this.#showAround(anchor, focus);
+        this.#select(anchor, focus);
+        this.#report();
     }
 
     /** The line the caret is on, counted from the buffer's first line. */
     caretLine(): number {
         return this.#position(this.element.selectionStart).line;
+    }
+
+    #select(anchor: ReviewPosition, focus: ReviewPosition): void {
+        this.#lines = this.#read().lines;
+        this.#showAround(anchor, focus);
     }
 
     #listen(): void {
@@ -136,10 +143,21 @@ export class ReviewField {
     }
 
     #selected(): void {
+        if (document.activeElement === this.element) {
+            this.#report();
+        }
+    }
+
+    /** Reports the selection unless it is the one reported last: PRIMARY may hold another app's since (P-130). */
+    #report(): void {
         const { selectionStart, selectionEnd, value } = this.element;
-        if (document.activeElement === this.element && selectionStart < selectionEnd) {
+        const [start, end] = [this.#position(selectionStart), this.#position(selectionEnd)];
+        const selection =
+            selectionStart < selectionEnd ? `${start.line}:${start.column}/${end.line}:${end.column}` : undefined;
+        if (selection !== undefined && selection !== this.#reported) {
             this.#options.onSelected?.(value.slice(selectionStart, selectionEnd));
         }
+        this.#reported = selection;
     }
 
     #key(event: KeyboardEvent): void {

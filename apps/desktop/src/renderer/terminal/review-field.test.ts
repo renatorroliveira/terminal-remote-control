@@ -15,6 +15,7 @@ function setUp(count: number, cursorLine = count - 1) {
     const state = { lines: Array.from({ length: count }, (_, index) => `line ${index}`), cursorLine };
     const closed: number[] = [];
     const notices: number[] = [];
+    const selected: string[] = [];
     const host = document.createElement('div');
     document.body.append(host);
     const text = (): BufferText => ({
@@ -25,9 +26,10 @@ function setUp(count: number, cursorLine = count - 1) {
     const field = new ReviewField(host, text, {
         onClose: () => closed.push(1),
         onNewOutput: () => notices.push(1),
+        onSelected: (text) => selected.push(text),
     });
     fields.push(field);
-    return { field, state, closed, notices, host };
+    return { field, state, closed, notices, selected, host };
 }
 
 function caretLine(field: ReviewField): string {
@@ -101,6 +103,45 @@ describe('ReviewField: the whole buffer as a read-only text field (A11Y-03)', ()
         const line = REVIEW_PAGE_LINES * 2 + 7;
         field.select(line, 'line '.length, `line ${line}`.length);
         expect(field.element.value.slice(field.element.selectionStart, field.element.selectionEnd)).toBe(String(line));
+    });
+});
+
+describe('ReviewField: what the user selected (US-7.1.2, P-130)', () => {
+    function release(field: ReviewField, type: 'keyup' | 'mouseup'): void {
+        field.element.dispatchEvent(new Event(type, { bubbles: true }));
+    }
+
+    it('is reported once, not again when a key or a button is let go over it', () => {
+        const { field, selected } = setUp(3);
+        field.open('Review');
+        field.element.setSelectionRange(0, 4);
+        release(field, 'keyup');
+        release(field, 'keyup');
+        release(field, 'mouseup');
+        expect(selected).toEqual(['line']);
+        field.element.setSelectionRange(7, 11);
+        release(field, 'mouseup');
+        expect(selected).toEqual(['line', 'line']);
+    });
+
+    it('is reported anew once it was selected again', () => {
+        const { field, selected } = setUp(3);
+        field.open('Review');
+        for (const end of [4, 0, 4]) {
+            field.element.setSelectionRange(0, end);
+            release(field, 'mouseup');
+        }
+        expect(selected).toEqual(['line', 'line']);
+    });
+
+    it('includes what a command selected, wherever the focus is, but not what find did', () => {
+        const { field, selected } = setUp(3);
+        field.open('Review');
+        field.element.blur();
+        field.select(0, 0, 4);
+        expect(selected).toEqual([]);
+        field.selectLines({ line: 0, column: 0 }, { line: 1, column: 4 });
+        expect(selected).toEqual(['line 0\nline']);
     });
 });
 

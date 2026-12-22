@@ -3,6 +3,8 @@ const ECHO_TIMEOUT_MS = 2_000;
 /** The most typed characters kept waiting for their echo. */
 const MOST_PENDING = 4_096;
 const ERASE_KEYS: ReadonlySet<string> = new Set(['\u007f', '\b']);
+/** The bytes of Delete, which removes text typed after the cursor, whose echo came long ago. */
+const DELETE_KEY = '\u001b[3~';
 const C0_END = 0x1f;
 const DELETE = 0x7f;
 const C1_END = 0x9f;
@@ -25,12 +27,12 @@ export class EchoFilter {
         this.#now = now;
     }
 
-    /** Records input sent to the process: printable text waits for its echo, and Backspace forgets the last character. */
-    typed(text: string): void {
-        if (ERASE_KEYS.has(text)) {
-            this.#typed.pop();
-            return;
-        }
+    /**
+     * Records input sent to the process: printable text waits for its echo, and Backspace forgets the last character. A
+     * correction is both, first the keys that delete, then its text (A11Y-09.6).
+     */
+    typed(input: string): void {
+        const text = this.#erased(input);
         if (hasControlCharacter(text)) {
             return;
         }
@@ -40,6 +42,20 @@ export class EchoFilter {
             this.#typed.push({ character, at });
         }
         this.#typed.splice(0, Math.max(0, this.#typed.length - MOST_PENDING));
+    }
+
+    /** Forgets what the deleting keys `input` starts with erase, and returns the rest. */
+    #erased(input: string): string {
+        let start = 0;
+        while (ERASE_KEYS.has(input.charAt(start)) || input.startsWith(DELETE_KEY, start)) {
+            if (ERASE_KEYS.has(input.charAt(start))) {
+                this.#typed.pop();
+                start += 1;
+            } else {
+                start += DELETE_KEY.length;
+            }
+        }
+        return input.slice(start);
     }
 
     /** How many typed characters wait for their echo. */

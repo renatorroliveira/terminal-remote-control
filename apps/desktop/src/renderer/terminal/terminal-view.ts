@@ -406,7 +406,11 @@ export class TerminalView {
 
     /** Selects the last command's output, in review mode while it is open (US-5.2.1, A11Y-04). */
     selectLastCommandOutput(): CommandOutput {
-        return this.#commands.selectLastOutput();
+        const output = this.#commands.selectLastOutput();
+        if (output.kind === 'output' && !this.reviewOpen) {
+            this.#primary?.changed();
+        }
+        return output;
     }
 
     /** Finds `query` in the buffer and selects the most recent match (US-1.13, A11Y-03.6). */
@@ -851,7 +855,8 @@ export class TerminalView {
             page: (direction: 'up' | 'down'): void => this.terminal.scrollPages(direction === 'up' ? -1 : 1),
             composed: (): void => {
                 this.#ats.resetRows();
-                this.#scheduler.request();
+                // At once: the next composition may start before a frame, over rows that would still be empty.
+                this.#ats.update();
             },
         };
     }

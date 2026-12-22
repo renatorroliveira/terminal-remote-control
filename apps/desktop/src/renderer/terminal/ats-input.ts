@@ -65,7 +65,9 @@ export function attachInput(target: InputTarget, sink: InputSink): () => void {
             sink.send(bytes);
         }
     };
+    let pressed: string | undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
+        pressed = typedCharacter(event);
         if (event.isComposing || MODIFIER_KEYS.has(event.key)) {
             return;
         }
@@ -92,7 +94,9 @@ export function attachInput(target: InputTarget, sink: InputSink): () => void {
             return;
         }
         const text = textOf(event);
-        make(changeOf(event.inputType, text ?? '', edits), text);
+        const typed = event.inputType === 'insertText' && text === pressed;
+        pressed = undefined;
+        make(typed ? { kind: 'plain' } : changeOf(event.inputType, text ?? '', edits), text);
     };
     const onCompositionStart = (): void => edits.startComposition();
     const onCompositionEnd = (event: CompositionEvent): void => {
@@ -152,6 +156,19 @@ function leavesToBrowser(event: KeyboardEvent, modes: InputModes, isMac: boolean
 function windowKey(event: KeyboardEvent): boolean {
     const altAlone = event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey;
     return altAlone && (event.key === 'F4' || event.code === 'Space');
+}
+
+/** What `keyCode` is while an input method has the key; nothing else tells. */
+const INPUT_METHOD_KEY = 229;
+
+/**
+ * The character a key press types by itself. Typing it never replaces selected text, whoever selected it, as in every
+ * terminal; an input method's text may.
+ */
+function typedCharacter(event: KeyboardEvent): string | undefined {
+    return !event.isComposing && event.keyCode !== INPUT_METHOD_KEY && [...event.key].length === 1
+        ? event.key
+        : undefined;
 }
 
 /** The parts of a key press the encoder reads, with whether AltGr is held, which Chromium reports separately. */

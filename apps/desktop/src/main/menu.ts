@@ -31,6 +31,8 @@ export interface MenuOptions {
     readonly onPageZoom: (zoom: PageZoom) => void;
     /** Turns full screen on or off (Windows, where F11 stays with the terminal). */
     readonly onFullScreen: () => void;
+    /** Quits the app (Windows and Linux, where the quit role would bring Ctrl+Q, a key the shell owns). */
+    readonly onQuit: () => void;
 }
 
 const THEME_CHOICES: readonly (readonly [ThemePreference, string] | 'separator')[] = [
@@ -75,7 +77,7 @@ export function windowMenuTemplate(options: MenuOptions): MenuItemConstructorOpt
                     'app.quitAndStopAll',
                     windows ? MAIN_STRINGS.exitAndStopAll : MAIN_STRINGS.quitAndStopAll,
                 ),
-                { role: 'quit', label: windows ? MAIN_STRINGS.exit : MAIN_STRINGS.quit },
+                { label: windows ? MAIN_STRINGS.exit : MAIN_STRINGS.quit, click: () => options.onQuit() },
             ],
         },
         {

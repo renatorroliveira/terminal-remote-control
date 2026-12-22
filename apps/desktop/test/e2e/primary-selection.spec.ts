@@ -16,6 +16,10 @@ function primary(app: ElectronApplication): Promise<string> {
     return app.evaluate(({ clipboard }) => clipboard.selection.readText());
 }
 
+function copied(app: ElectronApplication): Promise<string> {
+    return app.evaluate(({ clipboard }) => clipboard.readText());
+}
+
 function setPrimary(app: ElectronApplication, text: string): Promise<void> {
     return app.evaluate(({ clipboard }, wanted) => clipboard.selection.writeText(wanted), text);
 }
@@ -58,6 +62,20 @@ async function show(launched: TestHostApp, terminal: Locator, command: string, l
     await expect
         .poll(async () => (await rowTexts(terminal)).some((row) => last.test(row)), { timeout: 15_000 })
         .toBe(true);
+}
+
+/** Clicks the Menu button and picks `label` in Edit, without the native menu itself, which Playwright cannot reach. */
+async function pickFromMenuButton({ app, window }: TestHostApp, label: string): Promise<void> {
+    await app.evaluate(({ BrowserWindow, Menu }, wanted) => {
+        const original = Menu.prototype.popup;
+        Menu.prototype.popup = function pick(this: Electron.Menu): void {
+            Menu.prototype.popup = original;
+            const edit = this.items.find((item) => item.label === '&Edit')?.submenu;
+            const [window] = BrowserWindow.getAllWindows();
+            edit?.items.find((item) => item.label === wanted)?.click(undefined, window, window?.webContents);
+        };
+    }, label);
+    await window.getByRole('button', { name: 'Menu', exact: true }).click();
 }
 
 test.describe('the PRIMARY selection (US-7.1.2, A11Y-04.2, P-130)', () => {
@@ -111,6 +129,21 @@ test.describe('the PRIMARY selection (US-7.1.2, A11Y-04.2, P-130)', () => {
         await expect(dialog).toContainText('2 lines');
         await launched.window.keyboard.press('Escape');
         await expect(dialog).toBeHidden();
+    });
+
+    test('stays apart from the clipboard, which Copy and Paste in the Menu button use on the terminal (US-7.1.4)', async () => {
+        await show(launched, terminal, 'echo copied', /^copied$/);
+        const at = await cell(terminal, 0, 2);
+        await launched.window.mouse.dblclick(at.x, at.y);
+        await expect.poll(() => primary(launched.app)).toBe('copied');
+        await setPrimary(launched.app, 'primary-word');
+        await pickFromMenuButton(launched, 'Copy');
+        await expect.poll(() => copied(launched.app)).toBe('copied');
+        await launched.window.keyboard.type('echo ');
+        await pickFromMenuButton(launched, 'Paste');
+        await expect.poll(async () => (await rowTexts(terminal)).join('\n')).toMatch(/[$#] echo copied$/m);
+        await expect(terminal).toBeFocused();
+        await launched.window.keyboard.press('Control+U');
     });
 
     test('stays out of a program that takes the mouse, unless Shift is held', async () => {

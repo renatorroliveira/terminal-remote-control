@@ -33,6 +33,32 @@ describe('TitleStrip (US-7.1, A11Y-13.4, S10)', () => {
         ]);
     });
 
+    it('leaves focus where it was, so Paste and Copy act on that and not on the button (US-7.1.4)', async () => {
+        const { opened, menu } = await strip();
+        const field = page.getByRole('textbox', { name: 'Elsewhere' });
+        await field.click();
+        await menu.click();
+        expect(opened).toHaveLength(1);
+        await expect.element(field).toHaveFocus();
+        await userEvent.tab({ shift: true });
+        await expect.element(menu).toHaveFocus();
+        await userEvent.keyboard('{Enter}');
+        expect(opened).toHaveLength(2);
+        await expect.element(field).toHaveFocus();
+    });
+
+    it('keeps the button’s focus when nothing else had it, or what had it is gone', async () => {
+        const { opened, menu } = await strip();
+        const gone = document.createElement('input');
+        document.body.append(gone);
+        gone.focus();
+        gone.remove();
+        (menu.element() as HTMLElement).focus();
+        await userEvent.keyboard('{Enter}');
+        expect(opened).toHaveLength(1);
+        await expect.element(menu).toHaveFocus();
+    });
+
     it('opens them on F10 wherever focus is, and leaves focus there', async () => {
         const { opened } = await strip();
         const field = page.getByRole('textbox', { name: 'Elsewhere' });

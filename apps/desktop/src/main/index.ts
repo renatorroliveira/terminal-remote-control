@@ -415,7 +415,7 @@ function installMenu(display: DisplayRelay, config: AppConfigFile, theme: ThemeP
 
 type MenuActions = Pick<
     MenuOptions,
-    'keymap' | 'platform' | 'onCommand' | 'onLookUp' | 'onEdit' | 'onPageZoom' | 'onFullScreen'
+    'keymap' | 'platform' | 'onCommand' | 'onLookUp' | 'onEdit' | 'onPageZoom' | 'onFullScreen' | 'onQuit'
 >;
 
 /** How much one Zoom In or Zoom Out changes Chromium's zoom level, as Electron's own zoom roles do. */
@@ -435,6 +435,7 @@ function menuActions(): MenuActions {
             contents?.setZoomLevel(zoom === 'reset' ? 0 : contents.getZoomLevel() + step);
         },
         onFullScreen: () => mainWindow?.setFullScreen(!mainWindow.isFullScreen()),
+        onQuit: () => app.quit(),
     };
 }
 

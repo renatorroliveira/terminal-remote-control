@@ -19,6 +19,7 @@ function options(): MenuOptions {
         onEdit: () => undefined,
         onPageZoom: () => undefined,
         onFullScreen: () => undefined,
+        onQuit: () => undefined,
     };
 }
 
@@ -232,7 +233,19 @@ describe('the Windows menus (US-6.1.3, P-92, D-67)', () => {
         expect(shortcuts).toContainEqual(['Close Session…', 'Control+Shift+W']);
         expect(shortcuts).toContainEqual(['Settings…', 'Control+,']);
         expect(shortcuts).toContainEqual(['Next Session', undefined]);
-        expect(file.at(-1)).toMatchObject({ role: 'quit', label: 'Exit' });
+        expect(file.at(-1)?.label).toBe('Exit');
+    });
+
+    it('quits from File with no shortcut of its own: Electron’s Ctrl+Q is a key the shell owns (P-86)', () => {
+        const quits: number[] = [];
+        for (const platform of ['windows', 'linux'] as const) {
+            const keymap = resolveKeymap({}, { platform });
+            const template = menuTemplate({ ...options(), platform, keymap, onQuit: () => quits.push(1) });
+            const quit = submenu(template, '&File').at(-1);
+            expect([quit?.role, quit?.accelerator]).toEqual([undefined, undefined]);
+            quit?.click?.(undefined as never, undefined, undefined as never);
+        }
+        expect(quits).toHaveLength(2);
     });
 
     it('copies and pastes with Ctrl+Shift+C and Ctrl+Shift+V, and takes no Control key the shell owns (P-86)', () => {

@@ -34,6 +34,8 @@ export interface EditedRows {
     readonly element: (row: number) => HTMLElement | undefined;
     /** The row and the text offset a point of the DOM is at. */
     readonly point: (node: Node, offset: number) => { readonly row: number; readonly offset: number } | undefined;
+    /** Whether the user made the surface's selection in the terminal, with the pointer, Find or a command. */
+    readonly userSelected: () => boolean;
 }
 
 interface CursorLine {
@@ -42,6 +44,8 @@ interface CursorLine {
     readonly cursor: number;
     /** Where each of its rows starts in the text. */
     readonly starts: ReadonlyMap<number, number>;
+    /** Whether nothing was selected when it was read. */
+    readonly collapsed: boolean;
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -74,10 +78,13 @@ export class LineEdits {
     }
 
     /**
-     * What inserting `text` in the surface does to the line: it replaces selected text beside the cursor, whoever
-     * selected it, and leaves what the user selected elsewhere in the terminal alone, as typing does.
+     * What inserting `text` in the surface does to the line: it replaces text beside the cursor that an input method or
+     * assistive technology selected. What the user selected in the terminal stays, wherever it is, as in every terminal.
      */
     insertion(text: string): SurfaceEdit {
+        if (this.#rows.userSelected()) {
+            return PLAIN;
+        }
         const change = this.#change(text);
         return change.kind === 'elsewhere' && this.#rows.terminal.hasSelection() ? PLAIN : change;
     }
@@ -91,7 +98,7 @@ export class LineEdits {
         return change;
     }
 
-    /** An input method starts composing, over the text it selected, if any. */
+    /** An input method starts composing, over the text it selected or found at the cursor, if any. */
     startComposition(): void {
         this.#composition = { line: this.#cursorLine(), plain: this.insertion('').kind === 'plain' && hasRange() };
     }
@@ -104,6 +111,10 @@ export class LineEdits {
             return PLAIN;
         }
         const { line } = composition;
+        if (line.cursor === 0 && line.collapsed) {
+            // Nothing before the cursor could change, and Chromium composes in the row above when this one is empty.
+            return PLAIN;
+        }
         const now = [...line.starts.keys()].map((row) => this.#rows.element(row)?.textContent ?? '').join('');
         const tail = line.text.slice(line.cursor);
         if (now === `${line.text.slice(0, line.cursor)}${text}${tail}`) {
@@ -166,7 +177,7 @@ export class LineEdits {
             text += element(row)?.textContent ?? '';
         }
         const column = columnToOffset(cellLine(buffer, cursorRow), buffer.cursorX, terminal.cols);
-        return { text, cursor: (starts.get(cursorRow) ?? 0) + column - this.#deleted, starts };
+        return { text, cursor: (starts.get(cursorRow) ?? 0) + column - this.#deleted, starts, collapsed: !hasRange() };
     }
 }
 

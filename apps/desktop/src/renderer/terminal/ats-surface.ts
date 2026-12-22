@@ -1,4 +1,4 @@
-import type { Terminal } from '@xterm/xterm';
+import type { IBufferRange, Terminal } from '@xterm/xterm';
 import type { BufferCell } from './buffer-lines';
 import { LineEdits } from './line-edits';
 import { SelectionAutoScroll } from './selection-autoscroll';
@@ -44,6 +44,10 @@ export class AtsSurface {
     readonly #rows = new Map<number, HTMLElement>();
     #cell: CellSize = { width: 0, height: 0 };
     #ownSelection: string | undefined;
+    /** The DOM selection the user made in the terminal, with the pointer, Find or a command, while it lasts. */
+    #userSelection: string | undefined;
+    /** The terminal selection that follows one assistive technology made in the DOM. */
+    #assistiveSelection: string | undefined;
     #pointerSelecting = false;
     /** What input methods do to the rows. */
     readonly edits: LineEdits;
@@ -62,6 +66,7 @@ export class AtsSurface {
                 const row = rowOf(text);
                 return row === undefined ? undefined : { row, offset: inText };
             },
+            userSelected: () => this.#userSelection !== undefined && this.#userSelection === currentSelection(),
         });
     }
 
@@ -90,6 +95,7 @@ export class AtsSurface {
             autoScroll.stop();
             if (this.#pointerSelecting) {
                 this.#pointerSelecting = false;
+                this.#userSelection = currentSelection();
                 scheduler.request();
             }
         };
@@ -97,6 +103,7 @@ export class AtsSurface {
             const selection = document.getSelection();
             if (selection !== null) {
                 trimTrailingSpace(selection);
+                this.#userSelection = currentSelection();
             }
         };
         document.addEventListener('selectionchange', onSelection);
@@ -173,12 +180,7 @@ export class AtsSurface {
         }
         const position = this.#terminal.getSelectionPosition();
         if (position !== undefined) {
-            const endRow = Math.min(position.end.y, position.start.y + SELECTION_CAP - 1);
-            const start = this.#domPoint(position.start.y, position.start.x);
-            const end = this.#domPoint(endRow, position.end.x);
-            if (start !== undefined && end !== undefined) {
-                this.#setDomSelection(start, end);
-            }
+            this.#showTerminalSelection(position);
             return;
         }
         const current = getSelection();
@@ -186,6 +188,17 @@ export class AtsSurface {
             return;
         }
         this.placeCaret();
+    }
+
+    #showTerminalSelection({ start, end }: IBufferRange): void {
+        const endRow = Math.min(end.y, start.y + SELECTION_CAP - 1);
+        const from = this.#domPoint(start.y, start.x);
+        const to = this.#domPoint(endRow, end.x);
+        if (from !== undefined && to !== undefined) {
+            this.#setDomSelection(from, to);
+            const assistive = this.#terminalSelection() === this.#assistiveSelection;
+            this.#userSelection = assistive ? undefined : currentSelection();
+        }
     }
 
     /** Collapses the DOM selection at the terminal cursor in one change. */
@@ -217,8 +230,16 @@ export class AtsSurface {
         const selection = getSelection();
         if (point !== undefined && selection?.anchorNode && this.#element.contains(selection.anchorNode)) {
             selection.extend(point[0], point[1]);
+            this.#userSelection = currentSelection();
             this.#mirrorRange(selection.getRangeAt(0));
         }
+    }
+
+    #terminalSelection(): string | undefined {
+        const position = this.#terminal.getSelectionPosition();
+        return position === undefined
+            ? undefined
+            : `${position.start.y}:${position.start.x}/${position.end.y}:${position.end.x}`;
     }
 
     #selectedRows(): { startRow: number; endRow: number } | undefined {
@@ -324,16 +345,13 @@ export class AtsSurface {
         if (selection === null || selection.anchorNode === null || !this.#element.contains(selection.anchorNode)) {
             return;
         }
-        const key = selectionKey(
-            selection.anchorNode,
-            selection.anchorOffset,
-            selection.focusNode,
-            selection.focusOffset,
-        );
+        const key = keyOf(selection);
         if (key === this.#ownSelection) {
             return;
         }
         this.#ownSelection = undefined;
+        const byUser = this.#pointerSelecting || key === this.#userSelection;
+        this.#userSelection = byUser ? key : undefined;
         if (selection.isCollapsed) {
             // While a program takes the mouse the pointer never selects here: focus alone collapsed the selection, as the
             // press that starts a Shift+drag in xterm does, whose selection must stay.
@@ -343,6 +361,7 @@ export class AtsSurface {
             return;
         }
         this.#mirrorRange(selection.getRangeAt(0));
+        this.#assistiveSelection = byUser ? undefined : this.#terminalSelection();
     }
 
     #mirrorRange(range: Range): void {
@@ -386,6 +405,16 @@ function inRowText(node: Node, offset: number): readonly [Node, number] {
 function rowOf(node: Node | null): number | undefined {
     const row = node?.parentElement?.dataset['row'];
     return row === undefined ? undefined : Number(row);
+}
+
+/** The DOM's selection as {@link selectionKey} names it, or undefined when it is empty. */
+function currentSelection(): string | undefined {
+    const selection = getSelection();
+    return selection === null || selection.isCollapsed ? undefined : keyOf(selection);
+}
+
+function keyOf(selection: Selection): string {
+    return selectionKey(selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset);
 }
 
 function selectionKey(anchor: Node | null, anchorOffset: number, focus: Node | null, focusOffset: number): string {

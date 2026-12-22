@@ -95,6 +95,22 @@ function beforeInput(target: HTMLElement, inputType: string, data: string | null
     return event;
 }
 
+describe('TerminalView: the PRIMARY selection (US-7.1.2, A11Y-04.2, P-130)', () => {
+    it('gets the last command’s output when that command selects it, in the terminal and in review mode', async () => {
+        const primary: string[] = [];
+        const { view } = mount({ onPrimarySelection: (text) => primary.push(text) });
+        await written(
+            view,
+            '\u001b]133;A\u0007$ \u001b]133;B\u0007ls\r\n\u001b]133;C\u0007one\r\ntwo\r\n\u001b]133;D;0\u0007\u001b]133;A\u0007$ ',
+        );
+        view.selectLastCommandOutput();
+        await expect.poll(() => primary).toEqual([`one${EOL}two`]);
+        view.toggleReview();
+        view.selectLastCommandOutput();
+        await expect.poll(() => primary).toEqual([`one${EOL}two`, 'one\ntwo']);
+    });
+});
+
 describe('TerminalView: the Accessible Text Surface (A11Y-01, A11Y-04, A11Y-06)', () => {
     it('is one named, multiline, editable text box over a canvas hidden from assistive technology', async () => {
         const { view, host } = mount();

@@ -51,6 +51,19 @@ describe('EchoFilter: the shell echo of typed characters is not spoken again (A1
         expect(filter.strip('ls')).toBe('');
     });
 
+    it('forgets the characters a correction deletes, and waits for the echo of its text (A11Y-09.6)', () => {
+        const { filter } = filterAt();
+        filter.typed('cat');
+        filter.typed('\u007f\u007f\u007fls');
+        expect(filter.strip('ls')).toBe('');
+        filter.typed('ab');
+        filter.typed('\u007f\u001b[3~\u001b[3~c');
+        expect(filter.strip('ac')).toBe('');
+        filter.typed('ab');
+        filter.typed('\u007f\u007f');
+        expect(filter.pending).toBe(0);
+    });
+
     it('matches whole characters, such as emoji and composed text', () => {
         const { filter } = filterAt();
         filter.typed('日本👍');

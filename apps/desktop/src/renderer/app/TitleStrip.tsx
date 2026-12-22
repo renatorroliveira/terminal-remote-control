@@ -16,12 +16,17 @@ export interface WindowFrame {
 /**
  * The strip at the top of a Linux window, which the app draws itself (A11Y-13.4, S10): the Menu button, which holds
  * every menu, and the app's name, by which the window is dragged. The name is the window's title already, so assistive
- * technology is not told it twice. F10 opens the menu too, except in the terminal, whose programs use it (A11Y-05).
+ * technology is not told it twice. F10 opens the menu too, except in the terminal, whose programs use it (A11Y-05). As a
+ * menu bar does, the button gives focus back to where it was as the menu opens, so Copy and Paste act there (US-7.1.4).
  */
 export function TitleStrip({ frame }: { readonly frame: WindowFrame }) {
     const intl = useIntl();
     const button = useRef<HTMLButtonElement>(null);
+    const before = useRef<HTMLElement>(null);
     const open = (byKeyboard: boolean): void => {
+        if (document.activeElement === button.current && before.current?.isConnected === true) {
+            before.current.focus();
+        }
         const box = button.current?.getBoundingClientRect();
         frame.openMenu({ x: box?.left ?? 0, y: box?.bottom ?? 0 }, byKeyboard);
     };
@@ -35,8 +40,17 @@ export function TitleStrip({ frame }: { readonly frame: WindowFrame }) {
                 latest.current(true);
             }
         };
+        const onFocus = (event: FocusEvent): void => {
+            if (event.target instanceof HTMLElement && event.target !== button.current) {
+                before.current = event.target;
+            }
+        };
         window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        document.addEventListener('focusin', onFocus);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('focusin', onFocus);
+        };
     }, []);
     return (
         <header className={styles['strip'] ?? ''}>
