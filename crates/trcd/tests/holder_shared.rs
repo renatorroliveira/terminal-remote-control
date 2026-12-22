@@ -213,6 +213,7 @@ async fn started() -> Core {
     core.command(&HolderCommand::Start {
         spec: Box::new(spec()),
         restore: None,
+        desktop: BTreeMap::new(),
     });
     core.until(|c| c.running).await;
     core

@@ -71,6 +71,7 @@ fn client_messages() -> Vec<(&'static str, ClientMessage)> {
                 max_proto: 1,
                 app_version: "0.1.0".into(),
                 caps: vec![],
+                desktop: None,
             },
         ),
         ("ping", ClientMessage::Ping { request_id: 1 }),
@@ -273,6 +274,7 @@ fn client_messages_v2() -> Vec<(&'static str, ClientMessage)> {
                     max_proto: 2,
                     app_version,
                     caps,
+                    desktop: None,
                 },
             ),
             other => (name, other),
@@ -394,6 +396,7 @@ fn client_messages_v3() -> Vec<(&'static str, ClientMessage)> {
                     max_proto: 3,
                     app_version,
                     caps,
+                    desktop: None,
                 },
             ),
             ClientMessage::Create { request_id, mut spec } => {
@@ -495,6 +498,17 @@ fn server_messages_v3() -> Vec<(&'static str, ServerMessage)> {
 }
 
 fn client_messages_v4() -> Vec<(&'static str, ClientMessage)> {
+    let desktop = [
+        ("WAYLAND_DISPLAY".to_owned(), "wayland-0".to_owned()),
+        ("XDG_RUNTIME_DIR".to_owned(), "/run/user/1000".to_owned()),
+    ];
+    let hello = ClientMessage::Hello {
+        min_proto: 1,
+        max_proto: 4,
+        app_version: "0.9.0".into(),
+        caps: vec![],
+        desktop: Some(desktop.into()),
+    };
     let off = SessionOptions {
         restore: true,
         save_scrollback: false,
@@ -510,6 +524,7 @@ fn client_messages_v4() -> Vec<(&'static str, ClientMessage)> {
                     max_proto: 4,
                     app_version,
                     caps,
+                    desktop: None,
                 },
             ),
             ClientMessage::Create { request_id, mut spec } => {
@@ -528,6 +543,7 @@ fn client_messages_v4() -> Vec<(&'static str, ClientMessage)> {
             ),
             other => (name, other),
         })
+        .chain([("hello-desktop", hello)])
         .collect()
 }
 

@@ -200,6 +200,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
         maxProto: u32,
         appVersion: z.string(),
         caps: z.array(z.string()),
+        desktop: z.record(z.string(), z.string()).exactOptional(),
     }),
     z.strictObject({ type: z.literal('ping'), requestId: u32 }),
     z.strictObject({ type: z.literal('listSessions'), requestId: u32 }),

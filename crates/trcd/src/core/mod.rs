@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod adopt;
+pub mod desktop;
 pub mod launch;
 pub mod process;
 pub mod profiles;

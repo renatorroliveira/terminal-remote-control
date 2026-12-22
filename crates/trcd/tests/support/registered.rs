@@ -39,6 +39,7 @@ pub async fn greeted(installed: &Installed) -> (AppClient, ServiceInfo) {
         max_proto: trc_protocol::PROTOCOL_VERSION,
         app_version: "test".into(),
         caps: vec![],
+        desktop: None,
     });
     let ServerMessage::Welcome { service, .. } = client
         .take(|message| matches!(message, ServerMessage::Welcome { .. }))

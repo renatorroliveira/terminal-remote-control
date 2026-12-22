@@ -65,6 +65,7 @@ impl Bridge {
             max_proto: 1,
             app_version: "test".into(),
             caps: vec![],
+            desktop: None,
         });
         self.receive(|m| matches!(m, ServerMessage::Welcome { .. }));
     }
@@ -186,6 +187,7 @@ fn delivers_the_reply_to_a_request_sent_just_before_its_input_closes() {
             max_proto: 1,
             app_version: "test".into(),
             caps: vec![],
+            desktop: None,
         });
         drop(bridge.stdin.take());
         bridge.receive(|m| matches!(m, ServerMessage::Welcome { .. }));

@@ -27,6 +27,7 @@ import type { ConnectionListener, HostConnectionLike } from '../port/router';
 import type { SshHelpers, SshLogLevel, TestSeam } from '../ssh/arguments';
 import type { HelperLine } from '../ssh/helper-lines';
 import { onLocalClock } from './daemon-details';
+import { desktopVariables } from './desktop-variables';
 import { fromBootstrap } from './failures';
 import { writeInputFrames } from './input-frames';
 import { type LifecycleEvent, reduceConnection } from './lifecycle';
@@ -350,6 +351,7 @@ export class HostConnection implements HostConnectionLike {
                 maxProto: PROTOCOL_VERSION,
                 appVersion: this.#runtime.appVersion,
                 caps: [],
+                ...this.#desktop(),
             }),
         );
         const answer = await answered;
@@ -374,6 +376,12 @@ export class HostConnection implements HostConnectionLike {
                 ? { kind: 'incompatible', minProto: answer.minProto, maxProto: answer.maxProto, details: '' }
                 : { kind: 'other', details: 'the daemon did not answer the handshake' },
         );
+    }
+
+    /** What the hello tells This computer's daemon about the desktop (US-7.2.2); nothing on any other host. */
+    #desktop(): { readonly desktop?: Record<string, string> } {
+        const desktop = this.#target.local === true ? desktopVariables(this.#runtime.env, process.platform) : undefined;
+        return desktop === undefined ? {} : { desktop: { ...desktop } };
     }
 
     #readFrames(process: Channel, remainder: Uint8Array): void {

@@ -131,6 +131,7 @@ async fn refuses_a_peer_of_another_user() {
         max_proto: 1,
         app_version: "root".into(),
         caps: vec![],
+        desktop: None,
     });
     client.until_closed().await;
     assert!(client.messages.is_empty(), "{:?}", client.messages);

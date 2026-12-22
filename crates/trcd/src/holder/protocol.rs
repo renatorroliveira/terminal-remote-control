@@ -86,6 +86,9 @@ pub enum HolderCommand {
         /// How to bring back a session whose processes ended, from its saved scrollback (holder protocol 3).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         restore: Option<Box<HolderRestore>>,
+        /// The desktop's variables (P-129), apart from the spec, which is saved to disk and reported to later cores.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        desktop: BTreeMap<String, String>,
     },
     /// Starts an attachment: what the client lacks, then live output, within the given credit.
     Attach {
@@ -124,7 +127,11 @@ pub enum HolderCommand {
         grace_ms: Option<u32>,
     },
     /// Stops the process if it runs, then starts the same shell again in the same terminal.
-    Restart,
+    Restart {
+        /// The desktop's variables now, which replace those the session started with; none leaves them.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        desktop: BTreeMap<String, String>,
+    },
     /// Stops the process if it runs, then exits the holder.
     Shutdown,
     /// Remembers the user's name for the session, so a restarted core can recover it.

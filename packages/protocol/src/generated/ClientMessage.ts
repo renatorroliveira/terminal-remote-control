@@ -24,7 +24,12 @@ appVersion: string,
 /**
  * Optional features the app supports.
  */
-caps: Array<string>, } | { "type": "ping", 
+caps: Array<string>, 
+/**
+ * The variables that let programs reach the desktop the app runs on, for the sessions of This computer on
+ * Linux (US-7.2.2). The daemon takes only those it names itself.
+ */
+desktop?: { [key in string]: string }, } | { "type": "ping", 
 /**
  * Correlates the reply.
  */

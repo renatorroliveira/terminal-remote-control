@@ -165,6 +165,7 @@ async fn request_restart(pipe: &Path) -> io::Result<()> {
             max_proto: PROTOCOL_VERSION,
             app_version: format!("trcd {}", env!("CARGO_PKG_VERSION")),
             caps: Vec::new(),
+            desktop: None,
         },
         ClientMessage::RestartDaemon { request_id: 1 },
     ];

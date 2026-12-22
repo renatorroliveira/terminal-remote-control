@@ -16,7 +16,9 @@ const resources = join(repository, 'apps/desktop/resources');
 const manifestFile = join(resources, 'daemon/manifest.json');
 const uid = process.getuid?.() ?? 0;
 const guiSession = process.platform === 'darwin' && spawnSync('launchctl', ['print', `gui/${uid}`]).status === 0;
-const ready = process.platform === 'darwin' && existsSync(join(resources, 'daemon/darwin-universal/trcd'));
+const linux = process.platform === 'linux';
+const bundled = linux ? `linux-${process.arch}` : 'darwin-universal';
+const ready = process.platform !== 'win32' && existsSync(join(resources, 'daemon', bundled, 'trcd'));
 const bases: string[] = [];
 const logs = mkdtempSync(join(tmpdir(), 'trc-local-logs-'));
 
@@ -43,7 +45,7 @@ function runtime(home: string): ConnectionRuntime {
         ssh: '/usr/bin/ssh',
         helpers: { askpass: join(resources, 'bin/askpass'), knownHosts: join(resources, 'bin/known-hosts') },
         seam: undefined,
-        env: process.env,
+        env: { ...process.env, WAYLAND_DISPLAY: 'wayland-of-the-test', TRC_SECRET: 'never-sent' },
         runDir: join(home, 'run'),
         appVersion: '0.5.0',
         bootstrapTemplate: readFileSync(join(resources, 'bin/bootstrap.sh'), 'utf8'),
@@ -56,6 +58,10 @@ function runtime(home: string): ConnectionRuntime {
 
 function isCreated(message: ServerMessage): boolean {
     return message.type === 'created';
+}
+
+function isAttached(message: ServerMessage): boolean {
+    return message.type === 'attached';
 }
 
 async function until(condition: () => boolean, timeoutMs = 60_000): Promise<void> {
@@ -83,8 +89,33 @@ describe.skipIf(!ready)('This computer (US-4.1, US-4.2, P-59)', () => {
         expect(await local.connection.removeDaemon(500)).toEqual({ kind: 'removed', kept: [] });
         expect(existsSync(local.plist)).toBe(false);
         expect(spawnSync('launchctl', ['print', `gui/${uid}/${local.label}`]).status).not.toBe(0);
-        expect(execFileSync('ps', ['-axo', 'comm='], { encoding: 'utf8' })).not.toContain(local.root);
+        const programs = execFileSync('ps', ['-axo', linux ? 'args=' : 'comm='], { encoding: 'utf8' });
+        expect(programs).not.toContain(local.root);
     });
+
+    it.skipIf(!linux)(
+        'gives sessions the desktop it runs on, and no other variable of the app (US-7.2.2)',
+        async () => {
+            const local = await connectLocal();
+            const seen = join(dirname(local.root), 'seen');
+            const env = { HOME: dirname(seen), BASH_ENV: null, PROMPT_COMMAND: null };
+            local.connection.send({ type: 'create', requestId: 1, spec: { env, size: { cols: 80, rows: 24 } } });
+            await until(() => local.messages.some(isCreated));
+            const created = local.messages.find(isCreated);
+            const session = created?.type === 'created' ? created.session.id : '';
+            local.connection.send({ type: 'attach', requestId: 2, session, mode: 'full' });
+            await until(() => local.messages.some(isAttached));
+            const attached = local.messages.find(isAttached);
+            const stream = attached?.type === 'attached' ? attached.stream : 0;
+            local.connection.input(
+                stream,
+                new TextEncoder().encode(`echo "[$WAYLAND_DISPLAY][$TRC_SECRET]" > '${seen}'\r`),
+            );
+            await until(() => existsSync(seen) && readFileSync(seen, 'utf8') !== '');
+            expect(readFileSync(seen, 'utf8')).toBe('[wayland-of-the-test][]\n');
+            await local.connection.removeDaemon(500);
+        },
+    );
 
     it.skipIf(!guiSession)(
         'boots its LaunchAgent out and deletes the plist when the install was deleted by hand',

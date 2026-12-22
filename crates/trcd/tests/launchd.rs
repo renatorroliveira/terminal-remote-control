@@ -153,6 +153,7 @@ async fn greeted(installed: &Installed) -> (AppClient, Option<ServiceManager>) {
         max_proto: trc_protocol::PROTOCOL_VERSION,
         app_version: "test".into(),
         caps: vec![],
+        desktop: None,
     });
     let welcome = client
         .take(|message| matches!(message, ServerMessage::Welcome { .. }))

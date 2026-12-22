@@ -191,6 +191,7 @@ async fn started_with_credit(program: &str, credit: u32) -> Client {
     client.command(&HolderCommand::Start {
         spec: Box::new(spec(program)),
         restore: None,
+        desktop: BTreeMap::new(),
     });
     client.command(&HolderCommand::Attach {
         credit,
@@ -242,7 +243,9 @@ async fn restarts_with_a_marker_and_keeps_the_scrollback() {
     client.input("echo before-restart\r");
     client.until(|c| c.text().contains("before-restart\r\n")).await;
     let first_pid = client.last().pid;
-    client.command(&HolderCommand::Restart);
+    client.command(&HolderCommand::Restart {
+        desktop: BTreeMap::new(),
+    });
     client.until(|c| c.text().contains("[Restarted at ")).await;
     client
         .until(|c| c.last().state == SessionState::Running && c.last().pid != first_pid)
@@ -266,7 +269,9 @@ async fn restarts_in_the_last_known_working_directory() {
     client.input("cd /usr && printf '\\033]7;file://localhost/usr\\033\\\\'\r");
     client.until(|c| c.last().cwd.as_deref() == Some("/usr")).await;
     let first_pid = client.last().pid;
-    client.command(&HolderCommand::Restart);
+    client.command(&HolderCommand::Restart {
+        desktop: BTreeMap::new(),
+    });
     client
         .until(|c| c.last().state == SessionState::Running && c.last().pid != first_pid)
         .await;
@@ -308,6 +313,7 @@ async fn reports_no_state_before_it_is_given_a_session() {
             exit: None,
             failure: None,
         })),
+        desktop: BTreeMap::new(),
     });
     client.until(|c| !c.statuses.is_empty()).await;
     assert_eq!(client.hellos, vec![(None, None)]);
@@ -333,7 +339,9 @@ async fn reports_no_command_a_restart_cut_short_and_at_most_one_a_second_us_5_3(
     client.input("printf '\\033]133;C\\007'\r");
     settle(&mut client).await;
     let first_pid = client.last().pid;
-    client.command(&HolderCommand::Restart);
+    client.command(&HolderCommand::Restart {
+        desktop: BTreeMap::new(),
+    });
     client
         .until(|c| c.last().state == SessionState::Running && c.last().pid != first_pid)
         .await;
@@ -447,6 +455,7 @@ async fn sends_a_title_change_within_the_status_tick_while_a_detached_session_fl
     client.command(&HolderCommand::Start {
         spec: Box::new(spec("/bin/sh")),
         restore: None,
+        desktop: BTreeMap::new(),
     });
     client
         .until(|c| c.statuses.last().is_some_and(|s| s.last_output_at.is_some()))

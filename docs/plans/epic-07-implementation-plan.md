@@ -196,11 +196,23 @@ release.
 
 ## 7. Status
 
-| Story           | Status                                                                                 | Commit |
-| --------------- | -------------------------------------------------------------------------------------- | ------ |
-| ST-94           | Done                                                                                   |        |
-| ST-95           | In progress: X11 and Orca done; Wayland, magnifier bounds and display preferences left |        |
-| ST-96           | In progress                                                                            |        |
-| ST-97           | Done                                                                                   |        |
-| ST-98           | In progress: bus, detection and pointer reading done                                   |        |
-| ST-99 to ST-111 | Not started                                                                            |        |
+| Story  | Status                                                                                 | Commit |
+| ------ | -------------------------------------------------------------------------------------- | ------ |
+| ST-94  | Done                                                                                   |        |
+| ST-95  | In progress: X11 and Orca done; Wayland, magnifier bounds and display preferences left |        |
+| ST-96  | In progress                                                                            |        |
+| ST-97  | Done                                                                                   |        |
+| ST-98  | In progress: bus, detection and pointer reading done                                   |        |
+| ST-99  | Not started                                                                            |        |
+| ST-100 | Not started                                                                            |        |
+| ST-101 | Done                                                                                   |        |
+| ST-102 | Done; the AppImage part is checked with the real package in ST-106                     |        |
+| ST-103 | Done; its end-to-end tests come with ST-108                                            |        |
+| ST-104 | Not started                                                                            |        |
+| ST-105 | Not started                                                                            |        |
+| ST-106 | Not started                                                                            |        |
+| ST-107 | Not started                                                                            |        |
+| ST-108 | Not started                                                                            |        |
+| ST-109 | Not started                                                                            |        |
+| ST-110 | Not started                                                                            |        |
+| ST-111 | Not started                                                                            |        |

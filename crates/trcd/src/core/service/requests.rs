@@ -1,5 +1,7 @@
 //! App requests: the handshake, the catalog, the session lifecycle and attachment (US-1.7, US-1.9, US-1.10).
 
+use std::collections::BTreeMap;
+
 use trc_protocol::frame::{Frame, FrameKind};
 use trc_protocol::{
     AttachMode, ClientMessage, CreateSessionSpec, DaemonDetails, ErrorCode, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
@@ -8,6 +10,7 @@ use trc_protocol::{
 
 use super::size::size_problem;
 use super::{ClientId, Core, CoreEvent, restart_guard};
+use crate::core::desktop::desktop_variables;
 use crate::core::profiles::detect_profiles;
 use crate::core::registry::SessionRecord;
 use crate::core::restore::restart_marker;
@@ -47,10 +50,17 @@ impl Core {
         match (serde_json::from_slice::<ClientMessage>(payload), greeted) {
             (
                 Ok(ClientMessage::Hello {
-                    min_proto, max_proto, ..
+                    min_proto,
+                    max_proto,
+                    desktop,
+                    ..
                 }),
                 false,
-            ) => self.on_hello(client, min_proto, max_proto),
+            ) => {
+                if self.on_hello(client, min_proto, max_proto) {
+                    self.on_app_ready(desktop);
+                }
+            }
             (Ok(message), true) => {
                 if let Some(reply) = self.on_request(client, message) {
                     self.reply(client, &reply);
@@ -67,7 +77,16 @@ impl Core {
         }
     }
 
-    fn on_hello(&mut self, client: ClientId, min_proto: u32, max_proto: u32) {
+    /// Takes the desktop's variables an app sent, and brings back the sessions that waited for the first app (P-129).
+    fn on_app_ready(&mut self, desktop: Option<BTreeMap<String, String>>) {
+        if let Some(sent) = desktop {
+            self.desktop = desktop_variables(sent);
+        }
+        self.bring_back_waiting();
+    }
+
+    /// Answers a hello, and says whether the app may go on.
+    fn on_hello(&mut self, client: ClientId, min_proto: u32, max_proto: u32) -> bool {
         let Some(proto) = negotiate((MIN_PROTOCOL_VERSION, PROTOCOL_VERSION), (min_proto, max_proto)) else {
             self.reply(
                 client,
@@ -77,7 +96,7 @@ impl Core {
                 },
             );
             self.clients.remove(&client);
-            return;
+            return false;
         };
         if let Some(link) = self.clients.get_mut(&client) {
             link.greeted = true;
@@ -95,6 +114,7 @@ impl Core {
             }),
         };
         self.reply(client, &welcome);
+        true
     }
 
     /// Answers a request; `None` when the answer comes later, as an attach to a protocol 2 holder's does.
@@ -364,7 +384,8 @@ impl Core {
             self.launch(session.clone(), spec, name, Some(restarted()));
             return ServerMessage::Done { request_id };
         }
-        self.command_session(request_id, session, &HolderCommand::Restart)
+        let desktop = self.desktop.clone();
+        self.command_session(request_id, session, &HolderCommand::Restart { desktop })
     }
 
     /// Closes a session; its record says so first, so a core that ends before the holder does deletes it anyway.

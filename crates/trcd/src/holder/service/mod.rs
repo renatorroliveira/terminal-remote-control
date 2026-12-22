@@ -3,6 +3,7 @@
 //! The session keeps running while no core is connected, and the holder never stops reading the PTY: output feeds the
 //! emulator and the output log, so every client gets an up-to-date snapshot or the output it missed (US-2.1.2, D-04).
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant as StdInstant};
@@ -47,6 +48,8 @@ const DEFAULT_COLORS: (Rgb, Rgb) = (Rgb(0xd4, 0xd4, 0xd4), Rgb(0x1e, 0x1e, 0x1e)
 /// One session's holder.
 pub struct Holder {
     spec: Option<HolderSpec>,
+    /// The desktop's variables, kept only here and in the shell's environment (P-129).
+    desktop: BTreeMap<String, Option<String>>,
     name: Option<String>,
     terminal: Option<GhosttyTerminal>,
     pty: Option<Pty>,
@@ -115,6 +118,7 @@ impl Holder {
     pub fn new() -> Self {
         Self {
             spec: None,
+            desktop: BTreeMap::new(),
             name: None,
             terminal: None,
             pty: None,
@@ -241,7 +245,10 @@ impl Holder {
             return;
         };
         match command {
-            HolderCommand::Start { spec, restore } => self.start(*spec, restore.map(|restore| *restore)),
+            HolderCommand::Start { spec, restore, desktop } => {
+                self.take_desktop(desktop);
+                self.start(*spec, restore.map(|restore| *restore));
+            }
             HolderCommand::Attach {
                 credit,
                 attachment,
@@ -252,7 +259,10 @@ impl Holder {
             HolderCommand::Refresh { attachment } => self.refresh(attachment),
             HolderCommand::Resize { size } => self.resize(size),
             HolderCommand::Stop { grace_ms } => self.stop(grace_ms, AfterExit::Report),
-            HolderCommand::Restart => self.restart(),
+            HolderCommand::Restart { desktop } => {
+                self.take_desktop(desktop);
+                self.restart();
+            }
             HolderCommand::Shutdown => self.shutdown(),
             HolderCommand::Name { name } => self.name = name,
             HolderCommand::SetOptions { options } => self.set_options(options),
@@ -329,7 +339,7 @@ impl Holder {
         let Some(spec) = &self.spec else {
             return;
         };
-        let (start, integration) = spawn_spec(spec, self.status.size);
+        let (start, integration) = spawn_spec(spec, &self.desktop, self.status.size);
         self.status.integration = Some(integration);
         match Pty::spawn(&start) {
             Ok((pty, output)) => {
@@ -421,6 +431,13 @@ impl Holder {
                 next: 0,
             });
             self.escalate();
+        }
+    }
+
+    /// Takes the desktop's variables for the next shell; an empty set leaves those it has.
+    fn take_desktop(&mut self, desktop: BTreeMap<String, String>) {
+        if !desktop.is_empty() {
+            self.desktop = desktop.into_iter().map(|(name, value)| (name, Some(value))).collect();
         }
     }
 
@@ -639,8 +656,13 @@ fn checked_folder(spec: &mut HolderSpec) -> Option<String> {
     Some(note)
 }
 
-/// How the session's shell starts, with shell integration unless it is off (US-5.1, P-73), and whether it has it.
-fn spawn_spec(spec: &HolderSpec, size: TerminalSize) -> (SpawnSpec, ShellIntegration) {
+/// How the session's shell starts, with shell integration unless it is off (US-5.1, P-73), and whether it has it. The
+/// profile's and the session's own variables replace the desktop's.
+fn spawn_spec(
+    spec: &HolderSpec,
+    desktop: &BTreeMap<String, Option<String>>,
+    size: TerminalSize,
+) -> (SpawnSpec, ShellIntegration) {
     let account = Account {
         home: spec.home.clone(),
         user: spec.user.clone(),
@@ -649,7 +671,11 @@ fn spawn_spec(spec: &HolderSpec, size: TerminalSize) -> (SpawnSpec, ShellIntegra
     let start = ShellStart {
         args: spec.profile.args.clone(),
         login: spec.profile.login,
-        env: session_environment(&account, env!("CARGO_PKG_VERSION"), &[&spec.profile.env, &spec.env]),
+        env: session_environment(
+            &account,
+            env!("CARGO_PKG_VERSION"),
+            &[desktop, &spec.profile.env, &spec.env],
+        ),
     };
     let (start, integration) = integrated_start(spec, start);
     let spawn = SpawnSpec {

@@ -243,6 +243,11 @@ pub enum ClientMessage {
         app_version: String,
         /// Optional features the app supports.
         caps: Vec<String>,
+        /// The variables that let programs reach the desktop the app runs on, for the sessions of This computer on
+        /// Linux (US-7.2.2). The daemon takes only those it names itself.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        desktop: Option<BTreeMap<String, String>>,
     },
     /// Liveness check (NFR-07).
     Ping {

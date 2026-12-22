@@ -171,6 +171,7 @@ impl AppClient {
             max_proto: PROTOCOL_VERSION,
             app_version: "test".into(),
             caps: vec![],
+            desktop: None,
         });
         let welcome = client.take(|m| matches!(m, ServerMessage::Welcome { .. })).await;
         (client, welcome)
@@ -650,7 +651,7 @@ async fn serve_old_holder(
                     return;
                 };
                 let command = serde_json::from_slice::<HolderCommand>(&frame.payload);
-                if frame.kind == FrameKind::Control && matches!(command, Ok(HolderCommand::Restart)) {
+                if frame.kind == FrameKind::Control && matches!(command, Ok(HolderCommand::Restart { .. })) {
                     let _ = restarts.send(());
                 }
             }
@@ -1140,6 +1141,7 @@ fn bridge_handshake(bootstrap: &mut Bootstrap) -> ServerMessage {
         max_proto: PROTOCOL_VERSION,
         app_version: "test".into(),
         caps: vec![],
+        desktop: None,
     };
     let payload = serde_json::to_vec(&hello).unwrap();
     bootstrap

@@ -97,6 +97,11 @@ pub struct Core {
     exiting: bool,
     /// When each session's holder last ended, so one that keeps ending is not brought back again.
     ended_holders: EndedHolders,
+    /// The desktop's variables an app on this computer last sent, for the sessions started from now on (P-129).
+    desktop: BTreeMap<String, String>,
+    /// On Linux, the saved sessions that come back only once the first app connects, with the desktop's variables it
+    /// sends (P-129); `None` from then on, and on other systems.
+    awaiting_app: Option<Vec<SessionMeta>>,
 }
 
 type ClientId = u64;
@@ -191,6 +196,8 @@ impl Core {
             removal_grace: None,
             exiting: false,
             ended_holders: EndedHolders::default(),
+            desktop: BTreeMap::new(),
+            awaiting_app: cfg!(target_os = "linux").then(Vec::new),
         }
     }
 
@@ -363,6 +370,7 @@ impl Core {
         link.pending.extend(control_frame(&HolderCommand::Start {
             spec: Box::new(spec),
             restore: restore.map(Box::new),
+            desktop: self.desktop.clone(),
         }));
         if name.is_some() {
             link.pending.extend(control_frame(&HolderCommand::Name { name }));

@@ -14,9 +14,11 @@ use crate::holder::protocol::{HolderCommand, HolderRestore, HolderSpec};
 use crate::time::now_millis;
 
 impl Core {
-    /// Writes a session's `meta.json` when what it keeps has changed since it was last written.
+    /// Writes a session's `meta.json` when what it keeps has changed since it was last written. That of a session
+    /// waiting for the first app stays as it is, so a core started later still knows when its processes ended.
     pub(super) fn persist(&mut self, session: &SessionId) {
-        let Some(record) = self.registry.get(session) else {
+        let waits = self.awaiting_app.iter().flatten().any(|meta| &meta.info.id == session);
+        let Some(record) = self.registry.get(session).filter(|_| !waits) else {
             return;
         };
         let meta = SessionMeta::of(
@@ -110,6 +112,21 @@ impl Core {
             return;
         };
         let meta = SessionMeta::of(&record.info, &record.spec, self.context.boot_id.as_deref(), false);
+        match &mut self.awaiting_app {
+            Some(waiting) => waiting.push(meta),
+            None => self.start_again(meta),
+        }
+    }
+
+    /// Brings back, once the first app has connected, the sessions that waited for it.
+    pub(super) fn bring_back_waiting(&mut self) {
+        for meta in self.awaiting_app.take().unwrap_or_default() {
+            self.start_again(meta);
+        }
+    }
+
+    /// Starts a new holder for a session listed already, from its record.
+    fn start_again(&mut self, meta: SessionMeta) {
         let Recovered { record, restore } = self.recovered(meta);
         let (id, spec, name) = (
             record.info.id.clone(),
@@ -127,8 +144,17 @@ impl Core {
         });
     }
 
-    /// Lists a session brought back from its record and starts its new holder.
+    /// Lists a session brought back from its record and starts its new holder, on Linux once the first app connects.
     fn bring_back(&mut self, meta: SessionMeta) -> SessionInfo {
+        if let Some(waiting) = &mut self.awaiting_app {
+            let record = SessionRecord {
+                info: meta.info.clone(),
+                spec: meta.spec.clone(),
+                closing: false,
+            };
+            waiting.push(meta);
+            return self.registry.insert(record);
+        }
         let Recovered { record, restore } = self.recovered(meta);
         let (id, spec, name) = (
             record.info.id.clone(),

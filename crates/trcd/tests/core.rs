@@ -97,6 +97,7 @@ async fn greets_with_the_version_and_the_binary_checksum() {
         max_proto: PROTOCOL_VERSION + 1,
         app_version: "0".into(),
         caps: vec![],
+        desktop: None,
     });
     let welcome = client.take(|m| matches!(m, ServerMessage::Welcome { .. })).await;
     let ServerMessage::Welcome {
@@ -135,6 +136,7 @@ async fn refuses_an_app_without_a_common_protocol_version() {
         max_proto: PROTOCOL_VERSION + 2,
         app_version: "9".into(),
         caps: vec![],
+        desktop: None,
     });
     let refusal = client.take(|m| matches!(m, ServerMessage::Incompatible { .. })).await;
     assert_eq!(

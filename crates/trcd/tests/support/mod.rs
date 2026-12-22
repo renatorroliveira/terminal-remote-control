@@ -266,6 +266,7 @@ impl AppClient {
             max_proto,
             app_version: "test".into(),
             caps: vec![],
+            desktop: None,
         });
         client
             .take(|message| matches!(message, ServerMessage::Welcome { .. }))

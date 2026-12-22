@@ -14,6 +14,7 @@ import { joinAccessibilityBus } from './accessibility-support';
 import { AppConfigFile, settingsOf } from './app-config';
 import { appIconPath } from './app-icon';
 import { contentTypeFor, resolveAppRequest } from './app-protocol';
+import { leaveAppImage } from './appimage-environment';
 import { backgroundWindowOptions, showInBackground } from './background-window';
 import { platformLineBreaks, writeHostClipboard } from './clipboard-writes';
 import { startConnectionHost } from './connection-host';
@@ -51,6 +52,7 @@ refuseRemoteDebugging(app.commandLine, { testBuild: __TRC_TEST_SEAM__ });
 disableNetworkSwitches(app.commandLine);
 tuneInputLatency(app.commandLine);
 const accessibilityBusJoined = joinAccessibilityBus(process.env, process.platform);
+leaveAppImage(process.env, process.execPath);
 
 const rendererRoot = join(import.meta.dirname, '../renderer');
 const resources = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources');
