@@ -283,3 +283,8 @@ The owner found these defects in 0.9.0 on 2026-12-22, and 0.9.1 fixes them (A11Y
 Four review rounds took the first fix to no critical or high finding, and two more did for the second. Shift+click,
 which does not extend a selection from where the user clicked (A11Y-04.1), was found on the way; 0.9.0 does the same,
 and it stays open for the owner.
+
+0.9.1 shipped as v0.9.1 (`d7b860e`) on 2026-12-22, from `0a0c76e` after CI and the accessibility suites passed on it on
+macOS, Windows and Linux. The release run's first attempt was refused a Mac runner and lost its arm64 packages job to a
+stalled Fedora download; restarting those jobs published it. The end-to-end specs that need the test hosts last ran
+before the second fix, as Docker could not start a container that day.
