@@ -831,33 +831,35 @@ Download the file for your computer from the
 file's checksum: with it in the same folder, `sha256sum --ignore-missing -c SHA256SUMS.txt` checks your download. 0.x
 releases are alpha builds and aren't signed.
 
-- **Ubuntu and Debian:** `sudo apt install ./TRC-<version>-linux-amd64.deb`, or `-arm64.deb` on arm64.
-- **Fedora:** `sudo dnf install --nogpgcheck ./TRC-<version>-linux-x86_64.rpm`, or `-aarch64.rpm` on arm64.
-- **openSUSE:** `sudo zypper install --allow-unsigned-rpm ./TRC-<version>-linux-x86_64.rpm`.
-- **Gentoo:** unpack `TRC-<version>-gentoo.tar.gz`, which holds a small Portage repository, into `/var/db/repos`, and
-  name it in `/etc/portage/repos.conf/trc.conf`:
-
-    ```ini
-    [trc]
-    location = /var/db/repos/trc-gentoo
-    auto-sync = no
-    ```
-
-    Then accept the testing keyword and install it:
+- **Ubuntu and Debian:** `sudo apt install ./terminal-remote-control-<version>-linux-amd64.deb`, or `-arm64.deb` on arm64.
+- **Fedora:** `sudo dnf install --nogpgcheck ./terminal-remote-control-<version>-linux-x86_64.rpm`, or `-aarch64.rpm` on arm64.
+- **openSUSE:** `sudo zypper install --allow-unsigned-rpm ./terminal-remote-control-<version>-linux-x86_64.rpm`.
+- **Gentoo:** add TRC's [overlay](https://github.com/renatorroliveira/terminal-remote-control-overlay), which each
+  release updates, accept the testing keyword and install it. `eselect repository` comes with
+  `app-eselect/eselect-repository`, and syncing needs `dev-vcs/git`. If you have TRC 0.9, remove it first, as described
+  below:
 
     ```sh
-    echo 'app-misc/trc-desktop-bin' | sudo tee /etc/portage/package.accept_keywords/trc
-    sudo emerge --ask app-misc/trc-desktop-bin
+    sudo eselect repository add terminal-remote-control-overlay git https://github.com/renatorroliveira/terminal-remote-control-overlay.git
+    sudo emaint sync -r terminal-remote-control-overlay
+    echo 'gui-terms/terminal-remote-control' | sudo tee /etc/portage/package.accept_keywords/terminal-remote-control
+    sudo emerge --ask gui-terms/terminal-remote-control
     ```
 
 - **Any other, or without root:** make the AppImage runnable and start it:
-  `chmod +x TRC-<version>-linux-x86_64.AppImage`, then `./TRC-<version>-linux-x86_64.AppImage`. It needs FUSE 3
+  `chmod +x terminal-remote-control-<version>-linux-x86_64.AppImage`, then `./terminal-remote-control-<version>-linux-x86_64.AppImage`. It needs FUSE 3
   (`fusermount3`), which most desktops have, and adds nothing to your app menu.
 
-The packages add Terminal Remote Control to the app menu and the command `trc-desktop`. To update, install the newer
-file the same way. To remove the app, remove the package `trc-desktop` (`app-misc/trc-desktop-bin` on Gentoo) or
-delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each
+The packages add Terminal Remote Control to the app menu and the command `terminal-remote-control-desktop`. To update,
+install the newer file the same way; on Gentoo, `emerge --sync` and your usual update of `@world` bring it. To remove
+the app, remove the package `terminal-remote-control` (`gui-terms/terminal-remote-control` on Gentoo) or delete the
+AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each
 host's details and in This computer's, removes them first.
+
+Before 0.10 the deb and rpm were called `trc-desktop`, as was the command. The new package replaces the old one, and your
+settings, hosts and sessions stay. On Gentoo, where TRC came as an archive with `app-misc/trc-desktop-bin`, remove
+that first with `sudo emerge --ask --depclean app-misc/trc-desktop-bin`, and delete `/etc/portage/repos.conf/trc.conf`,
+`/var/db/repos/trc-gentoo` and `/etc/portage/package.accept_keywords/trc`.
 
 ### This computer on Linux
 
@@ -959,15 +961,15 @@ removed too, `rm -r ~/.config/"Terminal Remote Control"` deletes its logs and Ch
 
 ### Troubleshooting on Linux
 
-| What happens                                                                                                         | What to do                                                                                                                                                                                      |
-| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Terminal Remote Control cannot run safely here"                                                                     | The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm instead.                                                                         |
-| The installed app does not start, and `trc-desktop` in a terminal says "No usable sandbox" or names `chrome-sandbox` | Unprivileged user namespaces are turned off for every program. An administrator can turn them on: `user.max_user_namespaces` above 0, and `kernel.unprivileged_userns_clone` 1 where it exists. |
-| The AppImage says "No suitable fusermount binary found"                                                              | Install FUSE 3 (`fuse3`), or the package for your distribution instead.                                                                                                                         |
-| TRC says nothing starts This computer's daemon at login                                                              | Your user has no systemd or OpenRC session, or it refused the daemon: OpenRC takes none from a folder whose path has spaces or special characters. Sessions come back when TRC next connects.   |
-| After an app older than 0.9 removed this computer's daemon from another computer, its service stays                  | Older apps do not know the service. Remove it as in [Files and folders on Linux](#files-and-folders-on-linux), or connect TRC here and choose Remove daemon.                                    |
-| Orca says nothing in TRC                                                                                             | Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login.                             |
-| A session's programs ended when you logged out                                                                       | systemd ends them unless your user has lingering on: `loginctl enable-linger`.                                                                                                                  |
+| What happens                                                                                                                             | What to do                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Terminal Remote Control cannot run safely here"                                                                                         | The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm instead.                                                                         |
+| The installed app does not start, and `terminal-remote-control-desktop` in a terminal says "No usable sandbox" or names `chrome-sandbox` | Unprivileged user namespaces are turned off for every program. An administrator can turn them on: `user.max_user_namespaces` above 0, and `kernel.unprivileged_userns_clone` 1 where it exists. |
+| The AppImage says "No suitable fusermount binary found"                                                                                  | Install FUSE 3 (`fuse3`), or the package for your distribution instead.                                                                                                                         |
+| TRC says nothing starts This computer's daemon at login                                                                                  | Your user has no systemd or OpenRC session, or it refused the daemon: OpenRC takes none from a folder whose path has spaces or special characters. Sessions come back when TRC next connects.   |
+| After an app older than 0.9 removed this computer's daemon from another computer, its service stays                                      | Older apps do not know the service. Remove it as in [Files and folders on Linux](#files-and-folders-on-linux), or connect TRC here and choose Remove daemon.                                    |
+| Orca says nothing in TRC                                                                                                                 | Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login.                             |
+| A session's programs ended when you logged out                                                                                           | systemd ends them unless your user has lingering on: `loginctl enable-linger`.                                                                                                                  |
 
 ## What's not there yet
 

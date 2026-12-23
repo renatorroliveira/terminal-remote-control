@@ -25,17 +25,18 @@ runs:
               TRC_VERIFY_LINUX_DAEMONS_ONLY: ${{ inputs.linux-daemons-only }}
           run: |
               sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
-              for package in apps/desktop/dist/TRC-*-linux-*.{deb,rpm,AppImage}; do
+              for package in apps/desktop/dist/terminal-remote-control-*-linux-*.{deb,rpm,AppImage}; do
                   pnpm verify:artifact "$package"
               done
-              sudo apt-get install -y ./apps/desktop/dist/TRC-*-linux-*.deb
-              pnpm verify:artifact /usr/bin/trc-desktop
-              sudo apt-get remove -y trc-desktop
-              for left in '/opt/Terminal Remote Control' /usr/bin/trc-desktop /etc/apparmor.d/trc-desktop; do
+              sudo apt-get install -y ./apps/desktop/dist/terminal-remote-control-*-linux-*.deb
+              command=terminal-remote-control-desktop
+              pnpm verify:artifact "/usr/bin/$command"
+              sudo apt-get remove -y terminal-remote-control
+              for left in '/opt/Terminal Remote Control' "/usr/bin/$command" "/etc/apparmor.d/$command"; do
                   if [ -e "$left" ] || [ -L "$left" ]; then echo "::error::removing the deb left $left"; exit 1; fi
               done
               sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-              pnpm verify:artifact apps/desktop/dist/TRC-*-linux-*.AppImage
+              pnpm verify:artifact apps/desktop/dist/terminal-remote-control-*-linux-*.AppImage
         - shell: bash
           env:
               FEDORA: fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c # 45
@@ -43,20 +44,22 @@ runs:
           run: |
               for image in "$FEDORA" "$OPENSUSE"; do
                   docker run --rm -v "$PWD:/repo:ro" "$image" /repo/tools/verify-artifact/rpm-install.sh \
-                      "/repo/$(ls apps/desktop/dist/TRC-*-linux-*.rpm)"
+                      "/repo/$(ls apps/desktop/dist/terminal-remote-control-*-linux-*.rpm)"
               done
-        # The release's own repository archive, for a version Portage takes, around this build's deb.
+        # The overlay as a release makes it, for a version Portage takes, around this build's deb.
         - if: inputs.arch == 'x64'
           shell: bash
           env:
               GENTOO: gentoo/stage3@sha256:e3b05ba50d622d05db17d8b87bcabcadb65878ed69af08a70004b1b82f0c2ddb # amd64-openrc-20261130
               PORTAGE: gentoo/portage@sha256:035ce0fe81910303eae523027ad71c4dba39bd73db4d7608193876ad935e65d2 # 20261130
           run: |
-              mkdir "$RUNNER_TEMP/gentoo"
+              mkdir "$RUNNER_TEMP/debs" "$RUNNER_TEMP/overlay"
               for arch in amd64 arm64; do
-                  cp apps/desktop/dist/TRC-*-linux-amd64.deb "$RUNNER_TEMP/gentoo/TRC-0.0.1-linux-$arch.deb"
+                  cp apps/desktop/dist/terminal-remote-control-*-linux-amd64.deb \
+                      "$RUNNER_TEMP/debs/terminal-remote-control-0.0.1-linux-$arch.deb"
               done
-              node tools/release/gentoo.ts 0.0.1 "$RUNNER_TEMP/gentoo"
+              node tools/release/gentoo.ts 0.0.1 "$RUNNER_TEMP/debs" "$RUNNER_TEMP/overlay"
               docker create --name portage-tree "$PORTAGE" /bin/true
-              docker run --rm --volumes-from portage-tree -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/gentoo:/debs:ro" "$GENTOO" \
-                  /repo/tools/verify-artifact/ebuild-install.sh /debs
+              docker run --rm --volumes-from portage-tree -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/debs:/debs:ro" \
+                  -v "$RUNNER_TEMP/overlay:/overlay:ro" "$GENTOO" \
+                  /repo/tools/verify-artifact/ebuild-install.sh /overlay /debs

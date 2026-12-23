@@ -10,7 +10,8 @@ release (D-43). E6 ships in two releases: part 1, the Windows app against remote
 hosts (US-6.1), shipped as v0.7.0; part 2, local Windows sessions (US-6.2, US-6.3),
 shipped as v0.8.0, and the patch v0.8.1 fixed what the owner found in it. E7, the
 Linux app with local Linux sessions (US-7.1 to US-7.3), shipped as v0.9.0, and the
-patch v0.9.1 fixed the text selections that assistive technology did not get.
+patch v0.9.1 fixed the text selections that assistive technology did not get. v0.10.0
+renames the Linux packages and brings the Gentoo overlay (P-149, P-150).
 `docs/plans/epic-07-implementation-plan.md` records E7's stories and status,
 and the E1 to E6 plans sit beside it. Usage is in `USER_GUIDE.md`. The monorepo holds
 the Electron app (`apps/desktop`), the protocol package (`packages/protocol`),
@@ -89,12 +90,13 @@ the Rust crates (`crates/*`) and tooling (`tools/*`).
   `apps/desktop/dist`: ad-hoc signed arm64 and x64 dmg and zip on macOS, an
   unsigned per-user NSIS installer and zip on Windows, and an AppImage, a deb and
   an rpm (which needs `rpmbuild`) on Linux (`--x64` or `--arm64`). `pnpm verify:artifact` checks each; the ebuild is in
-  `packaging/gentoo`.
+  `packaging/gentoo`, and each release writes it to the overlay repository, `terminal-remote-control-overlay` (P-149).
+  The Linux packages are called `terminal-remote-control` and their command `terminal-remote-control-desktop` (P-150).
 - Releases run entirely in GitHub Actions (`.github/workflows/release.yml`,
   P-21, D-42): `pnpm release <major|minor|patch> [--dry-run]` starts it with
   `gh` and watches it; it commits the version as `github-actions[bot]`, builds,
   runs `pnpm verify:artifact` on each architecture's runner, then tags, pushes
-  and publishes. CI (`.github/workflows/ci.yml`) builds and unit-tests every
+  and publishes, and updates the Gentoo overlay. CI (`.github/workflows/ci.yml`) builds and unit-tests every
   push and PR, and the release commit.
 - `pnpm install` also brands the development Electron.app (name, icon,
   ad-hoc re-signature) through `tools/dev-electron` (D-35), so menus and the

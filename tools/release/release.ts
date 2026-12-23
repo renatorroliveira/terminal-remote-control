@@ -13,12 +13,19 @@ export interface ListedRun {
     readonly createdAt: string;
 }
 
+/** How a release run ended, and its publish and overlay jobs: GitHub's word for it, or '' for a job that never ran. */
+export interface RunConclusions {
+    readonly run: string;
+    readonly publish: string;
+    readonly overlay: string;
+}
+
 const WORKFLOW = 'release.yml';
 const CLOCK_SKEW_MS = 10_000;
 
 /**
  * Dispatches the workflow from `main`, follows the caller's newest run created no more than 10 s before the dispatch
- * (to allow for clock skew), and fails when it did not release.
+ * (to allow for clock skew), and fails when it did not release or did not update the Gentoo overlay.
  */
 export async function release(options: ReleaseOptions): Promise<void> {
     run('gh', ['auth', 'status']);
@@ -36,8 +43,8 @@ export async function release(options: ReleaseOptions): Promise<void> {
         `dry-run=${options.dryRun}`,
     ]);
     const started = await ownRun(user, since);
-    run('gh', ['run', 'watch', started, '--exit-status']);
-    const problem = unpublished(options, publishConclusion(started));
+    run('gh', ['run', 'watch', started]);
+    const problem = runProblem(options, runConclusions(started));
     if (problem !== undefined) {
         throw new Error(problem);
     }
@@ -49,13 +56,28 @@ export function startedRun(runs: readonly ListedRun[], since: number): string | 
     return found === undefined ? undefined : String(found.databaseId);
 }
 
-/** Why a finished run did not release, from its publish job's conclusion; undefined when it did or was a dry run. */
-export function unpublished(options: ReleaseOptions, conclusion: string): string | undefined {
-    if (options.dryRun || conclusion === 'success') {
-        return undefined;
+/**
+ * What went wrong with a finished run, and what to do about it; undefined when it released and updated the overlay, or
+ * was a dry run that passed. Once the publish job has started, a version may be out, and another run would release the
+ * next one, so only the failed job may run again.
+ */
+export function runProblem(options: ReleaseOptions, ended: RunConclusions): string | undefined {
+    if (ended.publish === 'success') {
+        return ended.overlay === 'success'
+            ? undefined
+            : `the version is released, but the Gentoo overlay job ${outcome(ended.overlay)}: re-run that job from the run's page`;
     }
-    const outcome = conclusion === '' ? 'never ran' : `ended ${conclusion}`;
-    return `the release run finished, but its publish job ${outcome}, so nothing was released`;
+    if (options.dryRun) {
+        return ended.run === 'success' ? undefined : `the dry run ${outcome(ended.run)}`;
+    }
+    if (ended.publish === '' || ended.publish === 'skipped') {
+        return `the release run ${outcome(ended.run)} without publishing, so nothing was released`;
+    }
+    return `the publish job ${outcome(ended.publish)}, maybe part way: re-run that job from the run's page`;
+}
+
+function outcome(conclusion: string): string {
+    return conclusion === '' ? 'never ran' : `ended ${conclusion}`;
 }
 
 async function ownRun(user: string, since: number): Promise<string> {
@@ -83,16 +105,12 @@ async function ownRun(user: string, since: number): Promise<string> {
     throw new Error(`the ${WORKFLOW} run did not start within a minute`);
 }
 
-function publishConclusion(runId: string): string {
-    return capture('gh', [
-        'run',
-        'view',
-        runId,
-        '--json',
-        'jobs',
-        '--jq',
-        '[.jobs[] | select(.name == "publish") | .conclusion][0] // ""',
-    ]);
+function runConclusions(runId: string): RunConclusions {
+    const job = (name: string): string => `([.jobs[] | select(.name == "${name}") | .conclusion][0] // "")`;
+    const wanted = `{run: .conclusion, publish: ${job('publish')}, overlay: ${job('Gentoo overlay')}}`;
+    return JSON.parse(
+        capture('gh', ['run', 'view', runId, '--json', 'conclusion,jobs', '--jq', wanted]),
+    ) as RunConclusions;
 }
 
 if (import.meta.main) {

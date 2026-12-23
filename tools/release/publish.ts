@@ -12,7 +12,6 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { releaseAssets, sha256Sums } from './assets.ts';
-import { writeGentooRepository } from './gentoo.ts';
 import { releaseTitle } from './notes.ts';
 import { capture, commitVersion, run, setVersion, VERSION_FILES } from './repository.ts';
 import { devVersion } from './versions.ts';
@@ -49,7 +48,7 @@ export interface ReleaseInput {
     readonly version: string;
     /** The release notes file. */
     readonly notes: string;
-    /** Every file the release carries: the packages, the Gentoo repository and `SHA256SUMS.txt`. */
+    /** Every file the release carries: the packages and `SHA256SUMS.txt`. */
     readonly assets: readonly string[];
     /** The text of `SHA256SUMS.txt`. */
     readonly sums: string;
@@ -202,8 +201,7 @@ function releaseInput(version: string, notes: string, packages: string): Release
     if (base === undefined || repository === undefined) {
         throw new Error('GITHUB_SHA and GITHUB_REPOSITORY must be set');
     }
-    const names = releaseAssets(readdirSync(packages), version);
-    const files = [...names, writeGentooRepository(version, packages)].map((name) => join(packages, name));
+    const files = releaseAssets(readdirSync(packages), version).map((name) => join(packages, name));
     const sums = sha256Sums(
         files.map((path) => ({
             name: basename(path),

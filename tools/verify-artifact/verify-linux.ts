@@ -5,13 +5,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { DAEMON_PLATFORMS, expectedFuses, fuseProblems, manifestProblems, seamProblems } from './checks.ts';
-import { appImageLeaks, DESKTOP_ID, desktopEntryProblems, elfMachine } from './linux-checks.ts';
+import { appImageLeaks, DESKTOP_ID, desktopEntryProblems, EXECUTABLE, elfMachine } from './linux-checks.ts';
 import { bundleText, daemonFiles, fuseStates, run } from './package-files.ts';
 import { LAUNCH_TIMEOUT_MS, processTree, rendererStarted, SETTLE_MS, sockets } from './unix-launch.ts';
 import { asarPackageVersion } from './windows-checks.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const EXECUTABLE = 'trc-desktop';
 const INSTALLED = '/opt/Terminal Remote Control';
 /** Where the package's install script finds the profile Ubuntu 24.04 and later ask for (P-124). */
 const APPARMOR_PROFILE = 'resources/apparmor-profile';

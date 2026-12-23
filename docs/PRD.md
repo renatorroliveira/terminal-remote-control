@@ -2,9 +2,9 @@
 
 | Field        | Value                           |
 | ------------ | ------------------------------- |
-| Status       | Draft v0.22                     |
+| Status       | Draft v0.23                     |
 | Owner        | Renato Oliveira                 |
-| Last updated | 2026-12-21                      |
+| Last updated | 2026-12-23                      |
 | Scope        | P0 in seven epics, then GA (E8) |
 | Name         | Terminal Remote Control (TRC)   |
 
@@ -1509,7 +1509,7 @@ Acceptance criteria:
    (A11Y-03, A11Y-10).
 4. Copy and paste follow Linux conventions (A11Y-04, US-1.12).
 5. The app comes as an AppImage, a deb and an rpm for x64 and arm64, and as a
-   Gentoo ebuild. No package runs the app without Chromium's sandbox: where the
+   Gentoo ebuild in an overlay each release updates. No package runs the app without Chromium's sandbox: where the
    system blocks it, the app says so and names the package that works.
 
 #### US-7.2 — Local Linux sessions

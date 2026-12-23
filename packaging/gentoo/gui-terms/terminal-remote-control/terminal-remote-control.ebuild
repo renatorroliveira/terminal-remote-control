@@ -8,8 +8,8 @@ inherit chromium-2 desktop unpacker xdg
 DESCRIPTION="Accessible terminal sessions that live on your hosts"
 HOMEPAGE="https://github.com/renatorroliveira/terminal-remote-control"
 SRC_URI="
-	amd64? ( ${HOMEPAGE}/releases/download/v${PV}/TRC-${PV}-linux-amd64.deb )
-	arm64? ( ${HOMEPAGE}/releases/download/v${PV}/TRC-${PV}-linux-arm64.deb )
+	amd64? ( ${HOMEPAGE}/releases/download/v${PV}/${P}-linux-amd64.deb )
+	arm64? ( ${HOMEPAGE}/releases/download/v${PV}/${P}-linux-arm64.deb )
 "
 S="${WORKDIR}"
 
@@ -19,7 +19,9 @@ SLOT="0"
 KEYWORDS="-* ~amd64 ~arm64"
 RESTRICT="mirror strip"
 
+# The blocker is this package's name before 0.10.0, which installs the same desktop entry.
 RDEPEND="
+	!app-misc/trc-desktop-bin
 	>=app-accessibility/at-spi2-core-2.46.0:2
 	app-misc/ca-certificates
 	dev-libs/expat
@@ -61,11 +63,11 @@ src_install() {
 	local app="opt/Terminal Remote Control"
 	insinto /opt/${PN}
 	doins -r "${app}"/.
-	fperms 0755 /opt/${PN}/{trc-desktop,chrome-sandbox,chrome_crashpad_handler}
+	fperms 0755 /opt/${PN}/{${PN}-desktop,chrome-sandbox,chrome_crashpad_handler}
 	fperms 0755 /opt/${PN}/resources/bin/{askpass,known-hosts}
-	dosym -r /opt/${PN}/trc-desktop /usr/bin/trc-desktop
+	dosym -r /opt/${PN}/${PN}-desktop /usr/bin/${PN}-desktop
 
-	sed -e "s|^Exec=.*|Exec=/usr/bin/trc-desktop %U|" \
+	sed -e "s|^Exec=.*|Exec=/usr/bin/${PN}-desktop %U|" \
 		usr/share/applications/dev.trc.desktop.desktop > "${T}"/dev.trc.desktop.desktop || die
 	domenu "${T}"/dev.trc.desktop.desktop
 	insinto /usr/share/icons

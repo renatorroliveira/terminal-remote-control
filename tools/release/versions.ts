@@ -23,6 +23,11 @@ export function bumpVersion(version: string, bump: Bump): string {
     }
 }
 
+/** Whether `version` is a release's, such as `0.10.0`, and not a development build's. */
+export function isRelease(version: string): boolean {
+    return RELEASE.test(version);
+}
+
 /** The version `main` carries after `release` ships: the next minor, marked as a development build. */
 export function devVersion(release: string): string {
     return `${bumpVersion(release, 'minor')}-dev`;
@@ -34,7 +39,7 @@ export function devVersion(release: string): string {
  */
 export function checkReleaseVersion(release: string, current: string): void {
     const target = current.replace(/-dev$/, '');
-    if (compare(release, target) < 0) {
+    if (compareVersions(release, target) < 0) {
         throw new Error(`${release} is below ${current}, the version main carries; set main's version first`);
     }
 }
@@ -42,7 +47,10 @@ export function checkReleaseVersion(release: string, current: string): void {
 /** The highest release among git tags such as `v0.1.0`, or `0.0.0` before the first release. */
 export function lastRelease(tags: readonly string[]): string {
     const releases = tags.flatMap((tag) => RELEASE_TAG.exec(tag)?.[1] ?? []);
-    return releases.reduce((highest, candidate) => (compare(candidate, highest) > 0 ? candidate : highest), '0.0.0');
+    return releases.reduce(
+        (highest, candidate) => (compareVersions(candidate, highest) > 0 ? candidate : highest),
+        '0.0.0',
+    );
 }
 
 /** A package.json text with its `version` set, formatting kept. */
@@ -82,7 +90,8 @@ export function crateName(toml: string): string {
     return name;
 }
 
-function compare(left: string, right: string): number {
+/** Orders release versions by number, for `sort`: `0.9.2` before `0.10.0`. */
+export function compareVersions(left: string, right: string): number {
     const a = left.split('.').map(Number);
     const b = right.split('.').map(Number);
     return (a[0] ?? 0) - (b[0] ?? 0) || (a[1] ?? 0) - (b[1] ?? 0) || (a[2] ?? 0) - (b[2] ?? 0);

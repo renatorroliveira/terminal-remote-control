@@ -189,10 +189,12 @@ daemons against their manifest, and no listening sockets). The Windows installer
 same way on `windows-2025` and `windows-11-arm`, the installer also installed, for the current user only, and
 uninstalled. Only when all of that passes does it tag and push the
 release commit, publish the [GitHub Release](https://github.com/renatorroliveira/terminal-remote-control/releases)
-`TRC v<version>` with the notes, the eight packages and `SHA256SUMS.txt` (a draft until every file is up), and push
-the next `-dev` version. If `main` moved during the run, the push is refused and nothing is published. A version
+`TRC v<version>` with the notes, the packages and `SHA256SUMS.txt` (a draft until every file is up), and push
+the next `-dev` version. Last, it adds the version to the
+[Gentoo overlay](https://github.com/renatorroliveira/terminal-remote-control-overlay). If `main` moved during the run, the push is refused and nothing is published. A version
 below the one `main` carries is refused too. If the publish job fails part way, re-run it from the run's page: it
-skips each step that is already done (the tag, the release, the `-dev` version).
+skips each step that is already done (the tag, the release, the `-dev` version). The overlay's job can be re-run the
+same way.
 
 CI builds the project and runs the unit tests on every push to `main` and every pull request, on Linux, macOS and
 both Windows architectures. The integration, e2e and accessibility-tree suites need the local test hosts and, on

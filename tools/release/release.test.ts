@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { startedRun, unpublished } from './release.ts';
+import { runProblem, startedRun } from './release.ts';
 
 describe('the release trigger (P-21, D-42)', () => {
     it('follows the caller’s newest run created within the clock-skew window or later, and none before it', () => {
@@ -14,10 +14,31 @@ describe('the release trigger (P-21, D-42)', () => {
         expect(startedRun([], since)).toBeUndefined();
     });
 
-    it('fails a release run whose publish job did not succeed, but not a dry run', () => {
-        expect(unpublished({ bump: 'minor', dryRun: false }, 'success')).toBeUndefined();
-        expect(unpublished({ bump: 'minor', dryRun: false }, '')).toMatch(/publish job never ran/);
-        expect(unpublished({ bump: 'minor', dryRun: false }, 'skipped')).toMatch(/publish job ended skipped/);
-        expect(unpublished({ bump: 'minor', dryRun: true }, '')).toBeUndefined();
+    const real = { bump: 'minor', dryRun: false } as const;
+    const dry = { bump: 'minor', dryRun: true } as const;
+
+    it('passes a run that released and updated the overlay, and a dry run that did neither', () => {
+        expect(runProblem(real, { run: 'success', publish: 'success', overlay: 'success' })).toBeUndefined();
+        expect(runProblem(dry, { run: 'success', publish: 'skipped', overlay: 'skipped' })).toBeUndefined();
+    });
+
+    it('says that nothing was released when the publish job never ran', () => {
+        const nothing = /nothing was released/;
+        expect(runProblem(real, { run: 'failure', publish: 'skipped', overlay: 'skipped' })).toMatch(nothing);
+        expect(runProblem(real, { run: 'cancelled', publish: '', overlay: '' })).toMatch(nothing);
+        expect(runProblem(real, { run: 'success', publish: 'skipped', overlay: 'skipped' })).toMatch(nothing);
+        expect(runProblem(dry, { run: 'failure', publish: 'skipped', overlay: 'skipped' })).toMatch(/ended failure/);
+    });
+
+    it('asks for the failed job alone once a version may be out, as a new run would release another (P-149)', () => {
+        expect(runProblem(real, { run: 'failure', publish: 'failure', overlay: 'skipped' })).toMatch(
+            /publish job ended failure.*re-run that job/,
+        );
+        expect(runProblem(real, { run: 'failure', publish: 'success', overlay: 'failure' })).toMatch(
+            /released, but the Gentoo overlay job ended failure.*re-run that job/,
+        );
+        expect(runProblem(real, { run: 'cancelled', publish: 'success', overlay: '' })).toMatch(
+            /Gentoo overlay job never ran/,
+        );
     });
 });

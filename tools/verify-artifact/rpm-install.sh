@@ -6,6 +6,7 @@
 set -eu
 package=$1
 app='/opt/Terminal Remote Control'
+command=/usr/bin/terminal-remote-control-desktop
 
 fail() {
     echo "✗ $*" >&2
@@ -13,8 +14,8 @@ fail() {
 }
 
 check() {
-    [ "$(readlink -f /usr/bin/trc-desktop)" = "$app/trc-desktop" ] || fail "no trc-desktop command $1"
-    missing=$(ldd "$app/trc-desktop" | grep 'not found' || true)
+    [ "$(readlink -f "$command")" = "$app/terminal-remote-control-desktop" ] || fail "no $command $1"
+    missing=$(ldd "$app/terminal-remote-control-desktop" | grep 'not found' || true)
     [ -z "$missing" ] || fail "libraries missing $1: $missing"
     [ -f /usr/share/applications/dev.trc.desktop.desktop ] || fail "no desktop entry $1"
     # Docker lets no program make a user namespace, where electron-builder's own script would set this up as root's.
@@ -25,13 +26,15 @@ check() {
 if command -v dnf >/dev/null; then
     dnf install -y -q --nogpgcheck "$package"
 else
-    zypper --non-interactive --quiet --no-gpg-checks install --allow-unsigned-rpm "$package"
+    # The image has no `find`, which `check` needs.
+    zypper --non-interactive --quiet --no-gpg-checks install --allow-unsigned-rpm "$package" findutils
 fi
+command -v find >/dev/null || fail 'no find to look for set-user-ID files with'
 check 'after the install'
 rpm --upgrade --force --nosignature "$package"
 check 'after an upgrade'
-rpm --erase trc-desktop
-if [ -e "$app" ] || [ -L /usr/bin/trc-desktop ] || [ -e /etc/apparmor.d/trc-desktop ]; then
+rpm --erase terminal-remote-control
+if [ -e "$app" ] || [ -L "$command" ] || [ -e /etc/apparmor.d/terminal-remote-control-desktop ]; then
     fail 'removing the package left files behind'
 fi
 # shellcheck disable=SC1091

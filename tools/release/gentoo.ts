@@ -1,30 +1,24 @@
 /**
- * Makes the Gentoo repository a release attaches (P-134): `packaging/gentoo` with its ebuild named for the version and
- * a `Manifest` of the two debs the ebuild installs, so Portage checks what it downloads. Users unpack it and name the
- * folder in `/etc/portage/repos.conf` (USER_GUIDE.md). Run `node tools/release/gentoo.ts <version> <packages folder>`
- * to make one from packages at hand.
+ * Brings the Gentoo overlay to a release (P-149): `packaging/gentoo` with its ebuild named for the version, beside the
+ * version before it, and a `Manifest` of the debs both install, so Portage checks what it downloads. The release
+ * workflow runs it in a checkout of github.com/renatorroliveira/terminal-remote-control-overlay, which users add to
+ * Portage (USER_GUIDE.md). Run `node tools/release/gentoo.ts <version> <packages folder> <overlay folder>` to make one
+ * from packages at hand.
  */
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, run } from './repository.ts';
+import { ROOT } from './repository.ts';
+import { compareVersions, isRelease } from './versions.ts';
 
-const PACKAGE = 'app-misc/trc-desktop-bin';
-/** The folder the archive holds, and the name of the repository in it. */
-const REPOSITORY = 'trc-gentoo';
-
-/** The same files always make the same archive, so a publish that resumes finds the sums it published (GNU tar). */
-const REPRODUCIBLE = ['--owner=0', '--group=0', '--numeric-owner', '--sort=name', '--mtime=@0', '--mode=u=rwX,go=rX'];
+const NAME = 'terminal-remote-control';
+const PACKAGE = `gui-terms/${NAME}`;
+/** The versions the overlay offers: the newest, and the one before it to go back to. */
+const KEPT = 2;
 
 /** The debs the ebuild downloads, one per architecture. */
 export function gentooDistfiles(version: string): readonly string[] {
-    return ['amd64', 'arm64'].map((arch) => `TRC-${version}-linux-${arch}.deb`);
-}
-
-/** The archive's name among a release's packages. */
-export function gentooArchive(version: string): string {
-    return `TRC-${version}-gentoo.tar.gz`;
+    return ['amd64', 'arm64'].map((arch) => `${NAME}-${version}-linux-${arch}.deb`);
 }
 
 /** A `Manifest` line for a file the ebuild downloads: its size, BLAKE2B and SHA512, as GLEP 74 defines them. */
@@ -33,28 +27,49 @@ export function manifestLine(name: string, bytes: Buffer): string {
     return `DIST ${name} ${bytes.length} BLAKE2B ${digest('blake2b512')} SHA512 ${digest('sha512')}`;
 }
 
-/** Writes the archive for `version` into `packages`, the folder that holds the release's debs, and returns its name. */
-export function writeGentooRepository(version: string, packages: string): string {
-    const scratch = mkdtempSync(join(tmpdir(), 'trc-gentoo-'));
-    try {
-        const repository = join(scratch, REPOSITORY);
-        cpSync(join(ROOT, 'packaging/gentoo'), repository, { recursive: true });
-        const folder = join(repository, PACKAGE);
-        renameSync(join(folder, 'trc-desktop-bin.ebuild'), join(folder, `trc-desktop-bin-${version}.ebuild`));
-        const lines = gentooDistfiles(version).map((name) => manifestLine(name, readFileSync(join(packages, name))));
-        writeFileSync(join(folder, 'Manifest'), `${lines.join('\n')}\n`);
-        const archive = gentooArchive(version);
-        run('tar', ['-czf', join(packages, archive), ...REPRODUCIBLE, '-C', scratch, REPOSITORY]);
-        return archive;
-    } finally {
-        rmSync(scratch, { recursive: true, force: true });
+/**
+ * Adds `version` to the overlay in `overlay`, from its debs in the folder `packages`, and drops all but the newest two
+ * versions. Running it again for the same release changes nothing.
+ */
+export function updateOverlay(version: string, packages: string, overlay: string): void {
+    if (!isRelease(version)) {
+        throw new Error(`not a release version: ${JSON.stringify(version)}`);
     }
+    const added = gentooDistfiles(version).map((name) => manifestLine(name, readFileSync(join(packages, name))));
+    cpSync(join(ROOT, 'packaging/gentoo'), overlay, { recursive: true });
+    cpSync(join(ROOT, 'LICENSE'), join(overlay, 'LICENSE'));
+    const folder = join(overlay, PACKAGE);
+    renameSync(join(folder, `${NAME}.ebuild`), join(folder, ebuildName(version)));
+
+    const versions = offeredVersions(folder);
+    const kept = versions.slice(-KEPT);
+    for (const dropped of versions.slice(0, -KEPT)) {
+        rmSync(join(folder, ebuildName(dropped)));
+    }
+    const manifest = join(folder, 'Manifest');
+    const known = existsSync(manifest) ? readFileSync(manifest, 'utf8').split('\n') : [];
+    const lines = kept.flatMap((each) =>
+        each === version ? added : known.filter((line) => gentooDistfiles(each).includes(line.split(' ')[1] ?? '')),
+    );
+    writeFileSync(manifest, `${lines.join('\n')}\n`);
+}
+
+function ebuildName(version: string): string {
+    return `${NAME}-${version}.ebuild`;
+}
+
+/** The versions with an ebuild in `folder`, oldest first. */
+function offeredVersions(folder: string): readonly string[] {
+    return readdirSync(folder)
+        .filter((file) => file.startsWith(`${NAME}-`) && file.endsWith('.ebuild'))
+        .map((file) => file.slice(NAME.length + 1, -'.ebuild'.length))
+        .sort(compareVersions);
 }
 
 if (import.meta.main) {
-    const [version, packages] = process.argv.slice(2);
-    if (version === undefined || packages === undefined) {
-        throw new Error('usage: node tools/release/gentoo.ts <version> <packages folder>');
+    const [version, packages, overlay] = process.argv.slice(2);
+    if (version === undefined || packages === undefined || overlay === undefined) {
+        throw new Error('usage: node tools/release/gentoo.ts <version> <packages folder> <overlay folder>');
     }
-    process.stdout.write(`${writeGentooRepository(version, packages)}\n`);
+    updateOverlay(version, packages, overlay);
 }

@@ -427,21 +427,20 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 </ul>
 <p>Download the file for your computer from the <a href="https://github.com/renatorroliveira/terminal-remote-control/releases">Releases page</a>. <code>SHA256SUMS.txt</code> lists every file's checksum: with it in the same folder, <code>sha256sum --ignore-missing -c SHA256SUMS.txt</code> checks your download. 0.x releases are alpha builds and aren't signed.</p>
 <ul>
-<li><strong>Ubuntu and Debian:</strong> <code>sudo apt install ./TRC-&lt;version&gt;-linux-amd64.deb</code>, or <code>-arm64.deb</code> on arm64.</li>
-<li><strong>Fedora:</strong> <code>sudo dnf install --nogpgcheck ./TRC-&lt;version&gt;-linux-x86_64.rpm</code>, or <code>-aarch64.rpm</code> on arm64.</li>
-<li><strong>openSUSE:</strong> <code>sudo zypper install --allow-unsigned-rpm ./TRC-&lt;version&gt;-linux-x86_64.rpm</code>.</li>
-<li><p><strong>Gentoo:</strong> unpack <code>TRC-&lt;version&gt;-gentoo.tar.gz</code>, which holds a small Portage repository, into <code>/var/db/repos</code>, and name it in <code>/etc/portage/repos.conf/trc.conf</code>:</p>
-<pre><code class="language-ini">[trc]
-location = /var/db/repos/trc-gentoo
-auto-sync = no</code></pre>
-<p>Then accept the testing keyword and install it:</p>
-<pre><code class="language-sh">echo 'app-misc/trc-desktop-bin' | sudo tee /etc/portage/package.accept_keywords/trc
-sudo emerge --ask app-misc/trc-desktop-bin</code></pre></li>
+<li><strong>Ubuntu and Debian:</strong> <code>sudo apt install ./terminal-remote-control-&lt;version&gt;-linux-amd64.deb</code>, or <code>-arm64.deb</code> on arm64.</li>
+<li><strong>Fedora:</strong> <code>sudo dnf install --nogpgcheck ./terminal-remote-control-&lt;version&gt;-linux-x86_64.rpm</code>, or <code>-aarch64.rpm</code> on arm64.</li>
+<li><strong>openSUSE:</strong> <code>sudo zypper install --allow-unsigned-rpm ./terminal-remote-control-&lt;version&gt;-linux-x86_64.rpm</code>.</li>
+<li><p><strong>Gentoo:</strong> add TRC's <a href="https://github.com/renatorroliveira/terminal-remote-control-overlay">overlay</a>, which each release updates, accept the testing keyword and install it. <code>eselect repository</code> comes with <code>app-eselect/eselect-repository</code>, and syncing needs <code>dev-vcs/git</code>. If you have TRC 0.9, remove it first, as described below:</p>
+<pre><code class="language-sh">sudo eselect repository add terminal-remote-control-overlay git https://github.com/renatorroliveira/terminal-remote-control-overlay.git
+sudo emaint sync -r terminal-remote-control-overlay
+echo 'gui-terms/terminal-remote-control' | sudo tee /etc/portage/package.accept_keywords/terminal-remote-control
+sudo emerge --ask gui-terms/terminal-remote-control</code></pre></li>
 </ul>
 <ul>
-<li><strong>Any other, or without root:</strong> make the AppImage runnable and start it: <code>chmod +x TRC-&lt;version&gt;-linux-x86_64.AppImage</code>, then <code>./TRC-&lt;version&gt;-linux-x86_64.AppImage</code>. It needs FUSE 3 (<code>fusermount3</code>), which most desktops have, and adds nothing to your app menu.</li>
+<li><strong>Any other, or without root:</strong> make the AppImage runnable and start it: <code>chmod +x terminal-remote-control-&lt;version&gt;-linux-x86_64.AppImage</code>, then <code>./terminal-remote-control-&lt;version&gt;-linux-x86_64.AppImage</code>. It needs FUSE 3 (<code>fusermount3</code>), which most desktops have, and adds nothing to your app menu.</li>
 </ul>
-<p>The packages add Terminal Remote Control to the app menu and the command <code>trc-desktop</code>. To update, install the newer file the same way. To remove the app, remove the package <code>trc-desktop</code> (<code>app-misc/trc-desktop-bin</code> on Gentoo) or delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each host's details and in This computer's, removes them first.</p>
+<p>The packages add Terminal Remote Control to the app menu and the command <code>terminal-remote-control-desktop</code>. To update, install the newer file the same way; on Gentoo, <code>emerge --sync</code> and your usual update of <code>@world</code> bring it. To remove the app, remove the package <code>terminal-remote-control</code> (<code>gui-terms/terminal-remote-control</code> on Gentoo) or delete the AppImage. The daemons on your hosts and This computer's stay, with their sessions; Remove daemon, in each host's details and in This computer's, removes them first.</p>
+<p>Before 0.10 the deb and rpm were called <code>trc-desktop</code>, as was the command. The new package replaces the old one, and your settings, hosts and sessions stay. On Gentoo, where TRC came as an archive with <code>app-misc/trc-desktop-bin</code>, remove that first with <code>sudo emerge --ask --depclean app-misc/trc-desktop-bin</code>, and delete <code>/etc/portage/repos.conf/trc.conf</code>, <code>/var/db/repos/trc-gentoo</code> and <code>/etc/portage/package.accept_keywords/trc</code>.</p>
 <h3 id="this-computer-on-linux">This computer on Linux</h3>
 <p>This computer, first in the sidebar, is the computer itself: its sessions run on it with no SSH, in your login shell unless you choose another, and work like any host's, from restore to sharing and command navigation. They have your desktop's environment, so graphical programs, your SSH agent and the session bus work in them; a session that another computer's TRC restored after a restart, before TRC ran here, has it once you restart that session.</p>
 <ul>
@@ -488,7 +487,7 @@ done</code></pre>
 <thead><tr><th scope="col">What happens</th><th scope="col">What to do</th></tr></thead>
 <tbody>
 <tr><td>&quot;Terminal Remote Control cannot run safely here&quot;</td><td>The system keeps the AppImage from using its sandbox, as Ubuntu 24.04 and later do. Install the deb or the rpm instead.</td></tr>
-<tr><td>The installed app does not start, and <code>trc-desktop</code> in a terminal says &quot;No usable sandbox&quot; or names <code>chrome-sandbox</code></td><td>Unprivileged user namespaces are turned off for every program. An administrator can turn them on: <code>user.max_user_namespaces</code> above 0, and <code>kernel.unprivileged_userns_clone</code> 1 where it exists.</td></tr>
+<tr><td>The installed app does not start, and <code>terminal-remote-control-desktop</code> in a terminal says &quot;No usable sandbox&quot; or names <code>chrome-sandbox</code></td><td>Unprivileged user namespaces are turned off for every program. An administrator can turn them on: <code>user.max_user_namespaces</code> above 0, and <code>kernel.unprivileged_userns_clone</code> 1 where it exists.</td></tr>
 <tr><td>The AppImage says &quot;No suitable fusermount binary found&quot;</td><td>Install FUSE 3 (<code>fuse3</code>), or the package for your distribution instead.</td></tr>
 <tr><td>TRC says nothing starts This computer's daemon at login</td><td>Your user has no systemd or OpenRC session, or it refused the daemon: OpenRC takes none from a folder whose path has spaces or special characters. Sessions come back when TRC next connects.</td></tr>
 <tr><td>After an app older than 0.9 removed this computer's daemon from another computer, its service stays</td><td>Older apps do not know the service. Remove it as in <a href="#files-and-folders-on-linux">Files and folders on Linux</a>, or connect TRC here and choose Remove daemon.</td></tr>

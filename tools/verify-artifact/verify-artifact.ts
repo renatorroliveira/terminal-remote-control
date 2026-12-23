@@ -91,7 +91,7 @@ if (import.meta.main) {
     const [app] = process.argv.slice(2);
     if (app === undefined) {
         throw new Error(
-            'usage: pnpm verify:artifact <the .app on macOS; a zip, -setup.exe or app folder on Windows; an AppImage, deb, rpm or the installed trc-desktop on Linux>',
+            'usage: pnpm verify:artifact <the .app on macOS; a zip, -setup.exe or app folder on Windows; an AppImage, deb, rpm or the installed terminal-remote-control-desktop on Linux>',
         );
     }
     const verify =

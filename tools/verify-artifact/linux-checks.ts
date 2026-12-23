@@ -14,6 +14,8 @@ export function elfMachine(bytes: Buffer): LinuxArch | undefined {
 
 /** The app's identity on a Linux desktop (P-133). */
 export const DESKTOP_ID = 'dev.trc.desktop';
+/** The app's program, which also names its command, icon and AppArmor profile (P-150). */
+export const EXECUTABLE = 'terminal-remote-control-desktop';
 
 /**
  * What is wrong with a package's desktop entry (P-133): Wayland and X11 match a window to its entry by
@@ -23,7 +25,7 @@ export function desktopEntryProblems(entry: string | undefined, exec: string): r
     if (entry === undefined) {
         return [`the desktop entry ${DESKTOP_ID}.desktop is missing`];
     }
-    const wanted = [`StartupWMClass=${DESKTOP_ID}`, `Exec=${exec} %U`, 'Icon=trc-desktop', 'Terminal=false'];
+    const wanted = [`StartupWMClass=${DESKTOP_ID}`, `Exec=${exec} %U`, `Icon=${EXECUTABLE}`, 'Terminal=false'];
     const lines = entry.split('\n');
     return wanted.filter((line) => !lines.includes(line)).map((line) => `the desktop entry lacks ${line}`);
 }

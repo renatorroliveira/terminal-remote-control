@@ -3,8 +3,8 @@ name: release
 # Cuts a release entirely in GitHub Actions (P-21, D-42), from the Run workflow button or `pnpm release <bump>`. The
 # prepare job commits the version; CI, the daemons, the macOS packages and a smoke test on each architecture's own
 # runner, and the Windows and Linux packages built and verified on each architecture's own runner (P-87, P-118), all check
-# that commit; only then does the publish job tag, push and publish it. A dry run stops before
-# publish, and pushes nothing. Installs skip dependency lifecycle scripts wherever a job commits or pushes. A failed
+# that commit; only then does the publish job tag, push and publish it, and the overlay job offer it to Gentoo (P-149).
+# A dry run stops before publish, and pushes nothing. Installs skip dependency lifecycle scripts wherever a job commits or pushes. A failed
 # publish resumes when the job is re-run (tools/release/publish.ts).
 on:
     workflow_dispatch:
@@ -250,9 +250,9 @@ jobs:
               with:
                   name: packages-linux-${{ matrix.arch }}
                   path: |
-                      apps/desktop/dist/TRC-*-linux-*.AppImage
-                      apps/desktop/dist/TRC-*-linux-*.deb
-                      apps/desktop/dist/TRC-*-linux-*.rpm
+                      apps/desktop/dist/terminal-remote-control-*-linux-*.AppImage
+                      apps/desktop/dist/terminal-remote-control-*-linux-*.deb
+                      apps/desktop/dist/terminal-remote-control-*-linux-*.rpm
                   if-no-files-found: error
 
     publish:
@@ -283,3 +283,44 @@ jobs:
               env:
                   VERSION: ${{ needs.prepare.outputs.version }}
                   GH_TOKEN: ${{ github.token }}
+
+    overlay:
+        # The only job that reads the key to the overlay's repository: the environment gives it to runs from `main`
+        # alone, and nothing here installs a dependency. The debs are the published ones, so the job can be re-run by
+        # itself, and changes nothing once the overlay offers the release.
+        name: Gentoo overlay
+        needs: [prepare, publish]
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        environment: gentoo-overlay
+        env:
+            VERSION: ${{ needs.prepare.outputs.version }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: v${{ needs.prepare.outputs.version }}
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24
+            - run: |
+                  gh release download "v$VERSION" --dir "$RUNNER_TEMP/debs" --pattern '*-linux-*.deb' --pattern SHA256SUMS.txt
+                  cd "$RUNNER_TEMP/debs"
+                  sha256sum --ignore-missing --check SHA256SUMS.txt
+              env:
+                  GH_TOKEN: ${{ github.token }}
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ github.repository }}-overlay
+                  ssh-key: ${{ secrets.OVERLAY_DEPLOY_KEY }}
+                  path: overlay
+            - run: node tools/release/gentoo.ts "$VERSION" "$RUNNER_TEMP/debs" overlay
+            - working-directory: overlay
+              run: |
+                  git add --all
+                  if git diff --cached --quiet; then
+                      echo "the overlay already offers $VERSION"
+                      exit 0
+                  fi
+                  git commit --quiet --message "chore(release): offer terminal-remote-control $VERSION"
+                  git push origin HEAD:main

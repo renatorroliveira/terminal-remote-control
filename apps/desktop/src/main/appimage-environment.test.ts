@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { leaveAppImage } from './appimage-environment';
 
 const MOUNT = '/tmp/.mount_trc-deAbCdEf';
-const EXECUTABLE = `${MOUNT}/trc-desktop`;
+const EXECUTABLE = `${MOUNT}/terminal-remote-control-desktop`;
 const RUNTIME = { APPDIR: MOUNT, APPIMAGE: '/home/t/trc.AppImage', ARGV0: './trc.AppImage', OWD: '/home/t' };
 const ADDED = ':/usr/share/gnome:/usr/local/share/:/usr/share/';
 
@@ -37,10 +37,10 @@ describe('leaveAppImage (P-125)', () => {
 
     it('changes nothing when the app itself is not in an AppImage', () => {
         const env = { ...RUNTIME, PATH: `${MOUNT}:/usr/bin` };
-        leaveAppImage(env, '/opt/Terminal Remote Control/trc-desktop');
+        leaveAppImage(env, '/opt/Terminal Remote Control/terminal-remote-control-desktop');
         expect(env).toEqual({ ...RUNTIME, PATH: `${MOUNT}:/usr/bin` });
         const plain = { PATH: '/usr/bin' };
-        leaveAppImage(plain, '/usr/bin/trc-desktop');
+        leaveAppImage(plain, '/usr/bin/terminal-remote-control-desktop');
         expect(plain).toEqual({ PATH: '/usr/bin' });
     });
 });

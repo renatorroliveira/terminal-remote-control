@@ -1,15 +1,18 @@
 #!/bin/sh
-# Checks the ebuild where Gentoo would install it (P-134): run as root in a stage3 container with a Portage tree, given a
-# folder that holds the release's Gentoo repository archive and the debs it names, such as
+# Checks the ebuild where Gentoo would install it (P-149): run as root in a stage3 container with a Portage tree, given
+# the overlay `node tools/release/gentoo.ts` made and the folder of debs it made it from, such as
 #   docker create --name tree gentoo/portage
 #   docker run --rm --volumes-from tree -v "$PWD:/repo:ro" gentoo/stage3 \
-#       /repo/tools/verify-artifact/ebuild-install.sh /repo/<the folder>
+#       /repo/tools/verify-artifact/ebuild-install.sh /repo/<the overlay> /repo/<the debs>
 # Its dependencies resolve in that tree, its Manifest matches the debs, and it installs and uninstalls whole,
 # with no set-user-ID file. The dependencies themselves, a desktop's worth of packages, are not built.
 set -eu
-folder=$1
-package=app-misc/trc-desktop-bin
-app=/opt/trc-desktop-bin
+overlay=$1
+debs=$2
+name=terminal-remote-control
+package=gui-terms/$name
+app=/opt/$name
+command=/usr/bin/$name-desktop
 
 fail() {
     echo "✗ $*" >&2
@@ -17,11 +20,11 @@ fail() {
 }
 
 [ -d /var/db/repos/gentoo/profiles ] || fail 'no Portage tree in /var/db/repos/gentoo'
-tar -xzf "$folder"/TRC-*-gentoo.tar.gz -C /var/db/repos
+cp -r "$overlay" "/var/db/repos/$name-overlay"
 mkdir -p /etc/portage/repos.conf /etc/portage/package.accept_keywords /var/cache/distfiles
-printf '[trc]\nlocation = /var/db/repos/trc-gentoo\nauto-sync = no\n' >/etc/portage/repos.conf/trc.conf
-echo "$package" >/etc/portage/package.accept_keywords/trc
-cp "$folder"/TRC-*.deb /var/cache/distfiles/
+printf '[%s]\nlocation = /var/db/repos/%s\nauto-sync = no\n' "$name-overlay" "$name-overlay" >/etc/portage/repos.conf/$name.conf
+echo "$package" >/etc/portage/package.accept_keywords/$name
+cp "$debs"/$name-*.deb /var/cache/distfiles/
 
 # A container cannot nest Portage's own sandboxes.
 export FEATURES='-ipc-sandbox -network-sandbox -pid-sandbox -mount-sandbox -sandbox -usersandbox'
@@ -31,13 +34,13 @@ if grep -q 'there are no ebuilds to satisfy' /tmp/resolved; then
     fail "a dependency is not in the tree: $(grep -A 3 'no ebuilds' /tmp/resolved)"
 fi
 emerge --nodeps --quiet "$package" >/tmp/merged 2>&1 || fail "it does not install: $(tail -n 30 /tmp/merged)"
-[ "$(readlink -f /usr/bin/trc-desktop)" = "$app/trc-desktop" ] || fail 'no trc-desktop command'
-[ -x "$app/trc-desktop" ] || fail 'the program cannot run'
+[ "$(readlink -f "$command")" = "$app/$name-desktop" ] || fail "no $command"
+[ -x "$app/$name-desktop" ] || fail 'the program cannot run'
 [ -x "$app/resources/bin/askpass" ] || fail 'the ssh helper cannot run'
-grep -q '^Exec=/usr/bin/trc-desktop ' /usr/share/applications/dev.trc.desktop.desktop || fail 'no desktop entry'
+grep -q "^Exec=$command " /usr/share/applications/dev.trc.desktop.desktop || fail 'no desktop entry'
 [ -z "$(find "$app" -perm /6000)" ] || fail 'it holds a set-user-ID file'
 emerge --unmerge --quiet "$package" >/dev/null 2>&1 || fail 'it does not uninstall'
-if [ -e "$app" ] || [ -L /usr/bin/trc-desktop ]; then
+if [ -e "$app" ] || [ -L "$command" ]; then
     fail 'removing it left files behind'
 fi
 echo "✓ the ebuild resolves, installs and uninstalls on $(cat /etc/gentoo-release)"

@@ -11,7 +11,10 @@ const WINDOWS_PACKAGES: readonly ((arch: string) => string)[] = [
     (arch) => `win-${arch}-setup.exe`,
     (arch) => `win-${arch}.zip`,
 ];
-/** The Linux package names, each with its own format's word for the architecture (P-118). */
+/**
+ * The Linux package names after `terminal-remote-control-<version>-`, the name package managers know the app by, each with
+ * its own format's word for the architecture (P-118, P-150).
+ */
 const LINUX_PACKAGES: readonly ((arch: string) => string)[] = [
     (arch) => `linux-${arch === 'x64' ? 'x86_64' : 'arm64'}.AppImage`,
     (arch) => `linux-${arch === 'x64' ? 'amd64' : 'arm64'}.deb`,
@@ -23,9 +26,13 @@ const LINUX_PACKAGES: readonly ((arch: string) => string)[] = [
  * deb and rpm, each for arm64 and x64 (P-19, P-87, P-118). Fails when `files` lacks one, so a release never goes out incomplete.
  */
 export function releaseAssets(files: readonly string[], version: string): readonly string[] {
-    const named = (packages: readonly ((arch: string) => string)[]): readonly string[] =>
-        ARCHITECTURES.flatMap((arch) => packages.map((name) => `TRC-${version}-${name(arch)}`));
-    const expected = [...named(MAC_PACKAGES), ...named(WINDOWS_PACKAGES), ...named(LINUX_PACKAGES)];
+    const named = (product: string, packages: readonly ((arch: string) => string)[]): readonly string[] =>
+        ARCHITECTURES.flatMap((arch) => packages.map((name) => `${product}-${version}-${name(arch)}`));
+    const expected = [
+        ...named('TRC', MAC_PACKAGES),
+        ...named('TRC', WINDOWS_PACKAGES),
+        ...named('terminal-remote-control', LINUX_PACKAGES),
+    ];
     const missing = expected.filter((name) => !files.includes(name));
     if (missing.length > 0) {
         throw new Error(`missing release packages: ${missing.join(', ')}`);

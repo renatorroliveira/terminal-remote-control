@@ -71,7 +71,8 @@ toolsets:
     # The AppImage's static runtime, which needs no libfuse2 on the user's system, by electron-builder's own checksum.
     appimage: 1.0.3
 linux:
-    executableName: trc-desktop
+    # The command, the icon and the AppArmor profile are named for the program, the packages for the product (P-150).
+    executableName: terminal-remote-control-desktop
     syncDesktopName: true
     icon: resources/icons/png
     category: System;TerminalEmulator
@@ -89,9 +90,11 @@ linux:
         - AppImage
         - deb
         - rpm
-    artifactName: TRC-${version}-linux-${arch}.${ext}
+    artifactName: terminal-remote-control-${version}-linux-${arch}.${ext}
 deb:
-    packageName: trc-desktop
+    packageName: terminal-remote-control
+    # The package's name before 0.10.0, whose files these are.
+    fpm: [--conflicts=trc-desktop, --replaces=trc-desktop]
     packageCategory: utils
     afterInstall: resources/linux/after-install.sh
     afterRemove: resources/linux/after-remove.sh
@@ -108,12 +111,13 @@ deb:
         - xdg-utils
     recommends: []
 rpm:
-    packageName: trc-desktop
+    packageName: terminal-remote-control
     packageCategory: Applications/System
     afterInstall: resources/linux/after-install.sh
     afterRemove: resources/linux/after-remove.sh
-    # The folders the app's files are in belong to the package too, or removing it would leave them behind.
-    fpm: ['--directories=/opt/Terminal Remote Control']
+    # The folders the app's files are in belong to the package too, or removing it would leave them behind. The package
+    # replaces the one it was called before 0.10.0.
+    fpm: ['--directories=/opt/Terminal Remote Control', '--replaces=trc-desktop < 0.10.0']
     # Library names rather than packages, which each distribution names in its own way.
     depends:
         - libasound.so.2()(64bit)
