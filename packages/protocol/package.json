@@ -1,6 +1,6 @@
 {
     "name": "@trc/protocol",
-    "version": "0.9.1-dev",
+    "version": "0.9.1",
     "private": true,
     "type": "module",
     "exports": {
