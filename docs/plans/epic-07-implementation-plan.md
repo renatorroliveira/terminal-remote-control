@@ -270,3 +270,16 @@ another the daemon, the packages and CI:
 | 7     | audit       | 0/1/6/6         | H1 the Linux app was never run against a macOS host (P-148); it now passes all 24 single-host end-to-end tests on one (run 51136952220 at `64af7a5`), which also found the installer's slow copy on Macs (`58cc148`) |
 | 8     | daemon      | 0/0/0/0         | — (over the installer's fix for Macs, `58cc148`, which that run led to)                                                                                                                                              |
 | 8     | audit       | 0/0/2/4         | — (the two medium ones, P-129's limit and four workarounds with no upstream report, are for the owner)                                                                                                               |
+
+The owner found these defects in 0.9.0 on 2026-12-22, and 0.9.1 fixes them (A11Y-04.1, A11Y-04.3):
+
+- Text selected from or to a blank row was not read as selected on macOS, Windows or Linux: Speak Selection and Narrator
+  read from the top of the screen instead. An end of the selection lay in the row's empty text node, since 0.9.0's change
+  for GNOME Magnifier (`1228d9c`). In earlier releases too, a drag could not start on a blank row, and a command's output
+  that ended on one was not read (`066b758`).
+- After Select All assistive technology was told that the empty rows below the prompt were selected too, and on macOS and
+  Windows got a U+FFFC for each. Found by the first run of the new test there; 0.9.0 does the same.
+
+Four review rounds took the first fix to no critical or high finding, and two more did for the second. Shift+click,
+which does not extend a selection from where the user clicked (A11Y-04.1), was found on the way; 0.9.0 does the same,
+and it stays open for the owner.

@@ -36,6 +36,7 @@ Upstream states were checked on 2026-12-22. We have reported none of these ourse
 | [UI Automation has no caret range (Windows)](chromium/windows-no-textpattern2.md)                                                     | Accessibility | Windows  | Not searched                  |
 | [The first hit test can answer for what was there before](chromium/stale-first-hit-test.md)                                           | Accessibility | All      | Open                          |
 | [A selection that ends in an empty text node is no selection for assistive technology](chromium/selection-lost-in-empty-text.md)      | Accessibility | All      | Not reported                  |
+| [Select All covers the empty elements after the text for assistive technology](chromium/select-all-covers-empty-elements.md)          | Accessibility | All      | Not reported                  |
 | [Read-only text fields ignore the arrow keys and show no caret](chromium/read-only-fields-ignore-arrow-keys.md)                       | Accessibility | All      | Fixed, newer version          |
 | [EditContext gives assistive technology no caret position (macOS)](chromium/macos-editcontext-no-caret-bounds.md)                     | Accessibility | macOS    | Not reported                  |
 | [Line calls treat a rich text editor as one line (macOS)](chromium/macos-line-numbers-in-rich-editors.md)                             | Accessibility | macOS    | Open                          |

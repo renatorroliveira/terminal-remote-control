@@ -248,6 +248,25 @@ describe('AtsSurface: the empty screen below the text (A11Y-04.6)', () => {
         expect(row(4).getBoundingClientRect().height).toBe(0);
     });
 
+    it('is hidden from assistive technology, which Select All would otherwise give a placeholder for each row', async () => {
+        const { terminal, surface, element } = await shown('one', '', 'three');
+        const hidden = (): boolean[] => [...element.children].map((node) => node.ariaHidden === 'true');
+        expect(hidden()).toEqual([false, false, false, true, true, true, true, true]);
+        await new Promise<void>((done) => terminal.write('\r\n\r\nfive\u001b[7;1H', done));
+        surface.update();
+        expect(hidden()).toEqual([false, false, false, false, false, true, false, true]);
+    });
+
+    it('stays where a selection lies in it alone, or another row would be told as selected', async () => {
+        const { terminal, surface, element } = await shown('one', 'two', 'three', 'four');
+        terminal.select(0, 2, 44);
+        surface.update();
+        await new Promise<void>((done) => terminal.write('\u001b[3;1H\u001b[J\u001b[2;4H', done));
+        surface.update();
+        expect(terminal.hasSelection()).toBe(true);
+        expect([...element.children].some((node) => node.ariaHidden === 'true')).toBe(false);
+    });
+
     it('ends Select All at the last text', async () => {
         const { terminal, surface } = await shown('one', '', 'three');
         document.execCommand('selectAll');
@@ -289,7 +308,18 @@ describe('AtsSurface: clicking twice on a blank row (US-7.1.2, SEC-06)', () => {
         const { terminal, surface, element } = await shown('one');
         await new Promise<void>((done) => terminal.write('\u001b[5;1H', done));
         surface.update();
-        expect([press(element, 50, 2), press(element, 130, 2)]).toEqual([false, true]);
+        expect([press(element, 50, 2), press(element, 130, 2), press(element, 130, 1)]).toEqual([false, false, true]);
+    });
+
+    it('selects nothing below an empty cursor row either, whose line break is the nearest there', async () => {
+        const { element } = await shown('one', 'two', '', '', '');
+        expect([press(element, 130, 2), press(element, 130, 1)]).toEqual([false, true]);
+    });
+
+    it('selects nothing in the strip under the last row, where the surface is higher than the rows', async () => {
+        const { element } = await shown('one', 'two', '', '', '');
+        element.style.height = '168px';
+        expect(press(element, 165, 2)).toBe(false);
     });
 
     it('highlights no row in which there is nothing to copy, as after a triple click', async () => {

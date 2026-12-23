@@ -310,6 +310,10 @@ If you turn on a desktop setting for the user, not every app follows it yet. A p
 - If the app reports no selection, say so, and don't read from the top or the caret instead. Text may well be selected on the
   screen: an app can lose its selection for you alone when an end of it lies in an empty text node
   (**measured**; [details](known-issues/chromium/selection-lost-in-empty-text.md)).
+- Expect a selection to run past its last text. Select All also covers the empty elements after it, though the page's own
+  selection ends at the text. On macOS and in UI Automation each of them adds a U+FFFC to the selected text
+  (**measured**; [details](known-issues/chromium/select-all-covers-empty-elements.md)). Drop those that stand for an
+  element without a name or text.
 - Handle both live regions and `ariaNotify`, once each.
 - Under the mouse: hit test twice, get past the empty view, and have a second way for text fields.
 - A tree view may be exposed as a table. Some component libraries [use the role `treegrid`](https://github.com/adobe/react-spectrum/discussions/7266) for it, which
@@ -365,6 +369,7 @@ Use physical pixels on Windows and window coordinates on Linux, and test over an
 | [Setting `AXValue` on a tab crashes the app](https://github.com/electron/electron/issues/56395)                                       | Electron 44.9.0 and 45.8.1, macOS                                         | Open                                                                                                  |
 | [UI Automation tree empty after two stacked windows lost their renderers together](https://github.com/electron/electron/issues/56421) | Electron 45.6.1, Windows                                                  | Open                                                                                                  |
 | A selection that ends in an empty text node is reported as none                                                                       | Chromium, all platforms                                                   | [Not reported](known-issues/chromium/selection-lost-in-empty-text.md)                                 |
+| Select All covers the empty elements after the text                                                                                   | Chromium, all platforms                                                   | [Not reported](known-issues/chromium/select-all-covers-empty-elements.md)                             |
 | No caret position in editors built on EditContext                                                                                     | Chromium, macOS                                                           | [Not reported](known-issues/chromium/macos-editcontext-no-caret-bounds.md)                            |
 | No `TextPattern2`                                                                                                                     | Chromium, Windows                                                         | [Not implemented; we haven't searched for a report](known-issues/chromium/windows-no-textpattern2.md) |
 | Text being composed in an empty row lands in the row above, and part of it can stay                                                   | Chromium, all platforms                                                   | [Open since 2019](https://issues.chromium.org/issues/41466960), for the first half                    |

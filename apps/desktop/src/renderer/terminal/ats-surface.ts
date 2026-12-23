@@ -40,7 +40,8 @@ export interface AtsSurfaceOptions {
  * pointer went through it to the surface, which has no text there. The rows below the text hold none, or a drag there
  * would select line breaks, which a middle click pastes as Return. No caret and no end of a selection may lie in a blank
  * row's empty text node, as Chromium then tells assistive technology that nothing is selected (A11Y-04.1,
- * docs/known-issues/chromium).
+ * docs/known-issues/chromium). The rows below the text are hidden from it, as Chromium has Select All cover them too, and
+ * macOS and UI Automation then give a placeholder character for each.
  *
  * With `cursorRowInline`, for AT-SPI2, the cursor's row is inline and ends in a line break, so its text and the caret
  * are the focused surface's own. In a block of its own, as the other rows are, the caret would move in an element
@@ -219,11 +220,8 @@ export class AtsSurface {
         let previous: HTMLElement | undefined;
         for (const row of wanted) {
             const node = this.#rowNode(row, this.#cursorRowInline && row === cursorRow, reshape);
-            this.#setRowText(
-                node,
-                this.#rowText(row, row === cursorRow ? buffer.cursorX : undefined),
-                row <= last || row === cursorRow,
-            );
+            const within = row <= last || row === cursorRow;
+            this.#setRowText(node, this.#rowText(row, row === cursorRow ? buffer.cursorX : undefined), within);
             node.style.top = `${(row - buffer.viewportY) * this.#cell.height}px`;
             const expected = previous === undefined ? this.#element.firstChild : previous.nextSibling;
             if (expected !== node) {
@@ -231,9 +229,22 @@ export class AtsSurface {
             }
             previous = node;
         }
+        this.#hideRowsBelow(last, cursorRow);
         this.edits.synced();
         this.#knowOwnChanges();
         this.syncSelection();
+    }
+
+    /**
+     * Hides the empty rows below the text from assistive technology, but not while the selection lies in them alone:
+     * Chromium would move its ends out of a hidden row, to one that is not selected.
+     */
+    #hideRowsBelow(last: number, cursorRow: number): void {
+        const selected = this.#selectedRows();
+        const hides = selected === undefined || selected.startRow <= last;
+        for (const [row, node] of this.#rows) {
+            hideFromAssistiveTechnology(node, hides && row > last && row !== cursorRow);
+        }
     }
 
     /** Writes the terminal's selection into the DOM, or the caret at the cursor, unless the DOM leads right now. */
@@ -382,15 +393,18 @@ export class AtsSurface {
         }
     }
 
-    /** Whether a blank row above the end of the text or the cursor is at a point of the screen. */
+    /**
+     * Whether a double-click at a point of the screen would select line breaks alone: on a blank row above the end of the
+     * text or the cursor, and below that where the cursor's row is the nearest and blank.
+     */
     #isBlankAt(clientX: number, clientY: number): boolean {
-        const row = this.cellAt(clientX, clientY)?.row;
+        // The surface is a little higher than its rows.
+        const bottom = this.#element.getBoundingClientRect().top + this.#terminal.rows * this.#cell.height;
+        const row = this.cellAt(clientX, Math.min(clientY, bottom - 1))?.row;
         const { baseY, cursorY } = this.#terminal.buffer.active;
-        return (
-            row !== undefined &&
-            this.#rowText(row, undefined) === '' &&
-            row <= Math.max(this.#lastTextRow(), baseY + cursorY)
-        );
+        const end = Math.max(this.#lastTextRow(), baseY + cursorY);
+        const blank = (at: number): boolean => this.#rowText(at, undefined) === '';
+        return row !== undefined && blank(row) && (row <= end || blank(end));
     }
 
     /** The last row that is not blank. */
@@ -517,6 +531,13 @@ function listenTo(target: EventTarget, handlers: Handlers): () => void {
             target.removeEventListener(type, listener);
         }
     };
+}
+
+/** Hides an element from assistive technology, or shows it again, changing nothing that is already so. */
+function hideFromAssistiveTechnology(node: HTMLElement, hidden: boolean): void {
+    if ((node.ariaHidden === 'true') !== hidden) {
+        node.ariaHidden = hidden ? 'true' : null;
+    }
 }
 
 /** Whether a row is part of the surface's own text rather than a block in it. */

@@ -98,7 +98,8 @@ async function runShowing({ window, terminal }: AxApp, command: string, rows: re
 
 /**
  * Selects with the pointer down to a blank row, down from one and up to one, as output has between its paragraphs, each
- * time clearing the selection with a click as short as a trackpad's tap; then selects everything. `selected` gives what
+ * time clearing the selection with a click as short as a trackpad's tap; then selects everything, whose text must end at
+ * the prompt, without a U+FFFC for each empty row below it (docs/known-issues/chromium). `selected` gives what
  * assistive technology is told is selected, and throws when it cannot tell: the rows' text each time, nothing after a
  * click (A11Y-04.1, A11Y-04.3).
  */
