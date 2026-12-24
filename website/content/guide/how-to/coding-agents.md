@@ -16,7 +16,7 @@ Open Settings with Command-, (comma) on macOS, or Ctrl+, (comma) on Windows and 
 | Setting                                               | Value                                | Why                                                                                                                                                                        |
 | ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Announce a bell, under Background sessions            | On, the default                      | With a screen reader, TRC says when an agent in a session you don't have open rings the bell                                                                               |
-| Notify of a bell, under Background sessions           | On                                   | Your system shows it too, so you notice it from another app                                                                                                                |
+| Notify of a bell, under Background sessions           | On                                   | Your system shows it too, so you notice it from another app. The agent's session must not be the open one                                                                  |
 | Notify of a long command that finishes                | On, if you run agents as one command | A command that prints an answer and ends, such as `claude -p`, is a long command to TRC. It needs [shell integration](../commands.md)                                      |
 | New sessions start in, under Sessions                 | The open session's folder            | A second agent, or a shell beside the first, starts in the same project                                                                                                    |
 | Scrollback lines, under Sessions                      | More than 10,000 for long work       | You can read further back. It counts for sessions you create afterwards                                                                                                    |
@@ -61,7 +61,7 @@ visible for the magnifier to follow. Setting `prefersReducedMotion` to `true` in
 5. Go on with something else in another session. Press Command-T, or Ctrl+Shift+T, for a new one. The agent's session
    keeps running in the background, and TRC doesn't read it out.
 6. When the agent rings the bell, its row in the session list shows "bell", and your system shows a notification if you
-   turned that on. With a screen reader, TRC says "Session docs agent on devbox: bell.". Choose the notification, or press Command-P
+   turned that on. With a screen reader, TRC says "Session docs agent on devbox: bell." Choose the notification, or press Command-P
    (Ctrl+Shift+G), type part of the name and press Return (Enter).
 7. Read a long answer in review mode. Press Option-F2 on macOS, Alt+F2 on Windows or Ctrl+Shift+F2 on Linux. The text
    stays still while the agent goes on printing. Move with the arrow keys and select with Shift; copy with Command-C, or

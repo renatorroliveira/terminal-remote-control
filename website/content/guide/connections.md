@@ -5,7 +5,7 @@ weight: 40
 ---
 
 TRC keeps one connection to each host, through your system's OpenSSH client. Your sessions belong to the daemon on the
-host, not to the connection, so they keep running when it drops.
+host, not to the connection, so they keep running when it drops, except on [some Linux hosts](sessions.md#hosts-that-end-your-programs).
 
 ## When the app opens
 
@@ -38,7 +38,7 @@ itself: at once, then after 1, 2 and 4 seconds, then every 5 seconds for 5 minut
 computer wakes or its network changes, a host waiting to reconnect tries at once, and a connected host is checked within
 5 seconds.
 
-Your sessions keep running on the host the whole time. While TRC reconnects, the host's sessions show Reconnecting and
+Your sessions keep running on the host the whole time, except on [some Linux hosts](sessions.md#hosts-that-end-your-programs). While TRC reconnects, the host's sessions show Reconnecting and
 their terminals take no input: a key press is not sent and not kept for later, and TRC shows and says "Reconnecting —
 input not sent".
 

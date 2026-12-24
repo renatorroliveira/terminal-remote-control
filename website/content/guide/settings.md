@@ -104,11 +104,11 @@ These are about sessions that aren't open. "Notify" posts a notification from ma
 
 Each of these has one choice for every host you added, and one for This computer.
 
-| Setting                                   | Default                | What it does                                                                                                 |
-| ----------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Default shell                             | The host's own default | What a new session starts in when you don't choose a shell. Connect a host to choose among the shells it has |
-| Programs may write the clipboard (OSC 52) | Off                    | Lets the host's programs put text on your clipboard. TRC says each time one does. Programs can never read it |
-| Shell integration                         | On                     | Marks each prompt and command in bash, zsh, fish and PowerShell. A change applies when a shell next starts   |
+| Setting                                   | Default                | What it does                                                                                                                                             |
+| ----------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default shell                             | The host's own default | What a new session starts in when you don't choose a shell. Connect a host to choose among the shells it has                                             |
+| Programs may write the clipboard (OSC 52) | Off                    | Lets the host's programs put text on your clipboard. A screen reader says each time one does; nothing on the screen shows it. Programs can never read it |
+| Shell integration                         | On                     | Marks each prompt and command in bash, zsh, fish and PowerShell. A change applies when a shell next starts                                               |
 
 The host's own default is your login shell, or on Windows PowerShell 7 when it is installed and Windows PowerShell
 otherwise. If the shell you chose is gone from the host, TRC starts its own default and says so.

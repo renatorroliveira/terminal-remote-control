@@ -66,7 +66,8 @@ are the ones worth knowing, with their section in brackets.
 | Notify of a long command that finishes (Background sessions)          | On, if you work in other apps meanwhile       | Posts a macOS notification for a session you don't have open, and keeps it in the Notifications list              |
 | Theme (Appearance)                                                    | A high contrast theme, if you have some sight | [Low vision on a Mac](low-vision-macos.md) has more about seeing the terminal                                     |
 
-**Leave alone:** Ask before pasting more than one line. It stops text you haven't heard from running at once.
+**Leave alone:** Ask before pasting more than one line. It shows you several lines before they go in. One line
+that ends with a line break goes in without asking, and some shells run it at once.
 
 [Settings](../settings.md) describes all of them.
 
@@ -109,7 +110,8 @@ palette, Shift-Command-P, also has "New session on" with the name of each connec
 4. To silence a session that talks too much, press Shift-Command-A. Press it again to hear it.
 
 TRC can't tell that a program is asking for a password, so VoiceOver may speak its letters as you type them. Use
-headphones, or set While typing speak to Nothing first.
+headphones, or set While typing speak to Nothing first, in your activity for TRC if you made one. Try it with a word that is
+no secret, and set it back afterwards.
 
 ### Read the screen line by line
 

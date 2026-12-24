@@ -55,7 +55,8 @@ the ones worth knowing, with their section in brackets.
 | Notify of a long command that finishes (Background sessions)          | On, if you work in other apps meanwhile       | Posts a Windows notification for a session you don't have open                                         |
 | Theme (Appearance)                                                    | A high contrast theme, if you have some sight | [Low vision on Windows](low-vision-windows.md) has more about seeing the terminal, and about Magnifier |
 
-**Leave alone:** Ask before pasting more than one line. It stops text you haven't heard from running at once.
+**Leave alone:** Ask before pasting more than one line. It shows you several lines before they go in. One line
+that ends with a line break goes in without asking, and some shells run it at once.
 
 [Settings](../settings.md) describes all of them.
 
@@ -98,7 +99,8 @@ command palette, Ctrl+Shift+P, also has "New session on" with the name of each c
 4. To silence a session that talks too much, press Ctrl+Shift+A. Press it again to hear it.
 
 TRC can't tell that a program is asking for a password, so Narrator may speak its letters as you type them. Use
-headphones, or turn speech off first with Narrator+Shift+S, and press it again afterwards. Narrator+2 is not enough: it turns
+headphones, or turn speech off first with Narrator+Shift+S, which Narrator has since April 2026, and press it again
+afterwards. Try it with a word that is no secret: if you hear it, use headphones. Narrator+2 is not enough: it turns
 the letters off, and Narrator can still speak whole words.
 
 ### Read the screen line by line

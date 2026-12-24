@@ -85,7 +85,7 @@ Open Settings with Command-, on macOS or Ctrl+, on Windows and Linux.
 
 | Setting                                                         | Value                                     | Why                                                                                                                       |
 | --------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Notify of a long command that finishes, in Background sessions  | On                                        | You see it while you work in another app. It is off at first                                                              |
+| Notify of a long command that finishes, in Background sessions  | On                                        | You see it while you work in another app, for a session that isn't open. It is off at first                               |
 | Notify of a session that ends, in Background sessions           | On                                        | The same                                                                                                                  |
 | Notify of a bell, in Background sessions                        | On, if your programs ring it for a reason | Some ring it at every Tab that finds nothing                                                                              |
 | Seconds before a command counts as long, in Background sessions | 10, or more                               | Raise it if you get too many                                                                                              |

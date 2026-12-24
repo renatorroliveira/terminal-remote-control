@@ -7,7 +7,10 @@ weight: 1
 Terminal Remote Control (TRC) runs terminal sessions on your own Mac, Windows or Linux computer and on your Linux and
 macOS hosts, and shows them in one accessible window, on macOS, Windows or Linux. The sessions belong to a small daemon,
 `trcd`, that the app installs for your user on each computer, so a session keeps running when you quit the app or lose
-the network.
+the network, except on [some Linux hosts](sessions.md#hosts-that-end-your-programs).
+
+Where this guide says that TRC "says" something, a screen reader speaks it. Most of it shows on the screen too, and
+[How to use it without sound](how-to/without-sound.md#what-trc-only-tells-a-screen-reader) lists what doesn't.
 
 If TRC is new to you, start with [Install and update](install.md), then [This computer](this-computer.md) for sessions
 on your own computer, or [Hosts](hosts.md) to reach others. The reference pages each cover one part of the app. [How to

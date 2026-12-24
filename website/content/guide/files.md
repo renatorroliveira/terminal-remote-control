@@ -136,6 +136,9 @@ Remove daemon from host, in the details of a host or of This computer, does all 
 app's own files. [Remove the app](install.md#remove-the-app) says how to remove the app. Use the steps below where the
 app isn't there. They end the daemon's sessions and delete their saved scrollback.
 
+**Quit TRC first,** on every computer that uses this one. While the app runs, it takes the end of the daemon for a lost
+connection, connects again and installs the daemon again.
+
 **Look before you delete.** Remove daemon from host deletes only what TRC made. The commands below delete whole folders,
 with anything of yours in them. They are safe in `~/.trc`, unless you put files there. If you moved the install location
 or `TRC_HOME` to a folder that holds other things, such as your home folder or a project, don't run them there. Delete
@@ -151,7 +154,8 @@ only these, by hand:
 
 ### Remove the daemon on macOS
 
-On This computer or a Mac host, boot the LaunchAgent out and delete its plist:
+On This computer or a Mac host, boot the LaunchAgent out and delete its plist. If you use several TRC homes, this does it
+for all of them:
 
 ```sh
 for plist in ~/Library/LaunchAgents/dev.trc.trcd-*.plist; do
@@ -164,7 +168,7 @@ Then [end what is left and delete its folders](#delete-the-daemon-on-macos-and-l
 
 ### Remove the daemon on Linux
 
-On This computer with systemd:
+These commands, too, are for every TRC home of your account. On This computer with systemd:
 
 ```sh
 for unit in ~/.config/systemd/user/trcd-login-*.service; do
@@ -194,29 +198,31 @@ Then end what is left and delete its folders.
 
 ### Delete the daemon on macOS and Linux
 
-If you moved the install location, read [Look before you delete](#removing-trc-by-hand), then use it instead of `~/.trc`.
+This is for bash, zsh and sh. If you moved the install location, read [Look before you delete](#removing-trc-by-hand),
+then put its full path between the quotes of the first line.
 
-1. End the daemon and its sessions:
+```sh
+trc="$HOME/.trc"
+(cd -P "${trc:?}" && pkill -f "$PWD/versions/")
+sleep 2
+for item in versions sessions shell-integration logs run install.lock; do
+    rm -rf "${trc:?}/$item"
+done
+rmdir "$trc"
+```
 
-    ```sh
-    (cd -P ~/.trc && pkill -f "$PWD/versions/")
-    ```
+The second line ends the daemon and its sessions, and the loop deletes what TRC wrote. The last line deletes the folder
+itself only when nothing else is left there. On your own computer, your settings are, so it says that the folder isn't
+empty.
 
-2. Delete what TRC wrote:
-
-    ```sh
-    rm -rf ~/.trc/versions ~/.trc/sessions ~/.trc/shell-integration ~/.trc/logs ~/.trc/run ~/.trc/install.lock
-    ```
-
-3. Delete the folder itself with `rmdir ~/.trc`, if nothing else is left there. On your own computer, your settings are.
-4. If there is a folder `/tmp/trc-<your user ID>`, delete it too.
+If there is a folder `/tmp/trc-<your user ID>`, delete it too.
 
 ### Remove the daemon on Windows
 
 In PowerShell, this removes the daemon, its startup entry and its sessions' files. If `TRC_HOME` names another folder,
 read [Look before you delete](#removing-trc-by-hand), then change the first line to that folder's full path. The commands
-remove the startup entry of every TRC home of your account; the app adds one again when it next uses This computer. A
-program a session started may keep running; end it in Task Manager.
+remove the startup entry of every TRC home of your account; the app adds one again when it next starts that home's
+daemon. A program a session started may keep running; end it in Task Manager.
 
 ```powershell
 $trc = "$env:USERPROFILE\.trc"
@@ -231,9 +237,13 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 
 ### Delete the app's own files
 
-Remove the daemon first, as above, since it keeps running when you quit TRC. Then quit TRC, and delete the TRC home and the
-folder with its logs and Chromium's data, both in the [table above](#on-your-computer). If `TRC_HOME` names a folder that
-holds other things, delete only the files that table lists. On Linux, for example:
+Quit TRC, then remove the daemon as above, since it keeps running without the app. Then delete the TRC home and the folder
+with its logs and Chromium's data, both in the [table above](#on-your-computer).
+
+If `TRC_HOME` names a folder that holds other things, don't delete that folder. Delete only `config.json`, `hosts.json`,
+`sessions.json` and `accept_urls.json` in it, and copies of them such as `hosts.unusable-1.json`.
+
+On Linux, for example:
 
 ```sh
 rm -r ~/.trc ~/.config/"Terminal Remote Control"

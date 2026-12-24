@@ -79,7 +79,7 @@ your profile as they are, so what it keeps there isn't limited to your account.
 
 TRC runs once for each user. Starting it while it runs brings its window to the front, restored if it was minimized, and
 does nothing else: the new launch's option and `TRC_HOME` are ignored. Quit TRC first to use them. Your sessions keep
-running meanwhile.
+running meanwhile, except on [some Linux hosts](sessions.md#hosts-that-end-your-programs).
 
 ## When it does not start on Linux
 

@@ -63,11 +63,11 @@ Properties, Security, Advanced. Windows' OpenSSH refuses a key other accounts ca
 
 ## A connection drops
 
-| What happens                                               | What to do                                                                                                                                          |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Reconnecting — input not sent" while you type             | Nothing: TRC [reconnects by itself](connections.md#when-a-connection-drops), and your session keeps running. Type again once it says "Reconnected". |
-| A host stays Reconnecting                                  | The host's button tries again now. A screen reader reads why the last try failed with it. Stop reconnecting, in the host's actions, ends the tries. |
-| A host isn't connected at launch and says "Daemon removed" | You removed its daemon. Connect the host, which installs it again.                                                                                  |
+| What happens                                               | What to do                                                                                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Reconnecting — input not sent" while you type             | Nothing: TRC [reconnects by itself](connections.md#when-a-connection-drops), and your session keeps running, except on [some Linux hosts](sessions.md#hosts-that-end-your-programs). Type again once it says "Reconnected". |
+| A host stays Reconnecting                                  | The host's button tries again now. A screen reader reads why the last try failed with it. Stop reconnecting, in the host's actions, ends the tries.                                                                         |
+| A host isn't connected at launch and says "Daemon removed" | You removed its daemon. Connect the host, which installs it again.                                                                                                                                                          |
 
 ## This computer
 
@@ -90,7 +90,7 @@ Properties, Security, Advanced. Windows' OpenSSH refuses a key other accounts ca
 | A session shows "Failed to start" after it came back       | Its daemon process ended 3 times within 10 minutes. Choose Restart to start it again below its saved scrollback.                                           |
 | A session disappeared when you typed `exit`                | Sessions that exit cleanly leave the list. Turn off "Close sessions that exit cleanly" in [Settings](settings.md), under Sessions, to keep them.           |
 | "Opened on another client — input not sent"                | The session started before the host's daemon was updated from 0.2.0, and serves one computer at a time. Open it again to take it back, or start a new one. |
-| Previous command and Next command do nothing               | TRC says why. The session needs [shell integration](commands.md).                                                                                          |
+| Previous command and Next command do nothing               | With a screen reader, TRC says why. The session needs [shell integration](commands.md).                                                                    |
 | A fix in a new version doesn't reach an old session        | A session runs in the version it was started with. Close it and start a new one.                                                                           |
 
 ## Screen readers and magnifiers

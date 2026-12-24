@@ -87,8 +87,8 @@ computers](how-to/two-computers.md) walks through it.
 - **Size.** The session's size follows the computer you used last. When the other computer sets it, your terminal shows
   the session at that size, and the status bar and the terminal's description say "Size set by another client". Focus
   the terminal or type to take the size back.
-- **Typing.** When the other computer types into the session you have open, TRC says "Input from another client" once,
-  until it stops typing for a few seconds.
+- **Typing.** When the other computer types into the session you have open, a screen reader says "Input from
+  another client" once, until it stops typing for a few seconds. Nothing on the screen shows it.
 - **Old sessions.** A session started before you updated the host's daemon from 0.2.0 serves one computer at a time
   until you close it. When another computer opens it, your terminal says "Opened on another client — input not sent".
   Open the session again to take it back.

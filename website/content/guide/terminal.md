@@ -70,7 +70,8 @@ characters in the text reach them as a visible `␛`, so pasted text can't act a
 
 Programs can't read your clipboard, and by default they can't write it either. To let a host's programs write it, for
 example tmux or Neovim copying over OSC 52, turn on that host's switch under "Programs may write the clipboard (OSC 52)"
-in [Settings](settings.md#hosts). TRC then says each time a program puts text on the clipboard.
+in [Settings](settings.md#hosts). With a screen reader, TRC then says each time a
+program puts text on the clipboard. Nothing on the screen shows it.
 
 ## Selecting text
 
@@ -124,7 +125,7 @@ Review mode never sends keys to the program.
 - **New output.** Output that arrives while you read doesn't move you. TRC says "New output" once, with the key that
   goes to the end; going to the end brings the output in. TRC doesn't speak other output while review mode is open.
 - **Long selections.** A selection can span the whole scrollback, and copying takes all of it. Assistive technology sees
-  the part on the 500 lines around the caret, and TRC says so when you copy more.
+  the part on the 500 lines around the caret, and a screen reader says so when you copy more.
 - **Wrapped lines** read as one line.
 - **Full-screen programs,** such as vim or less, draw on a screen of their own. While one runs, review mode holds that
   screen, without the scrollback before it.
@@ -168,8 +169,8 @@ In [This computer](this-computer.md)'s sessions, TRC also finds file paths that 
 system assigns to the file. Paths in a host's sessions name files on that host, so TRC makes no links of them.
 
 A program on a host can still print a file link itself, as `ls --hyperlink` does. It names a file on that host, but on
-macOS and Linux TRC opens the file at the same path on your own computer, if there is one. Windows refuses a file link that
-names another computer.
+macOS and Linux TRC opens the file at the same path on your own computer, if there is one. On Windows, TRC refuses a file link
+that names another computer.
 
 A file link opens only a folder or a document, such as text, a PDF, an image, a video or source code. Anything else,
 such as a program, a script, a web page, an SVG or XML file, a shortcut or a type TRC doesn't list, could run if opened,

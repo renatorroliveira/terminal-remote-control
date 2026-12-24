@@ -78,7 +78,8 @@ in brackets. Sound cues matter more here than with other screen readers, until y
 | Notify of a long command that finishes (Background sessions)          | On                                            | Posts a Windows notification for a session you don't have open                                                 |
 | Theme (Appearance)                                                    | A high contrast theme, if you have some sight | [Low vision on Windows](low-vision-windows.md) has more about seeing the terminal                              |
 
-**Leave alone:** Ask before pasting more than one line. It stops text you haven't heard from running at once.
+**Leave alone:** Ask before pasting more than one line. It shows you several lines before they go in. One line
+that ends with a line break goes in without asking, and some shells run it at once.
 
 [Settings](../settings.md) describes all of them.
 
@@ -145,7 +146,8 @@ lines in review mode.
    short low tones play.
 2. To read it as text, press Ctrl+F6, which goes from the terminal to the first switch of the status bar. Press UP ARROW
    until you hear "Last command failed, exit code 2". If the arrow does nothing, turn the virtual cursor on with INSERT+Z.
-   Ctrl+Shift+F6 goes back to the terminal.
+   Ctrl+Shift+F6 goes back to the terminal; if you turned the virtual cursor on, press INSERT+Z again there, so that the
+   arrow keys reach the shell.
 3. If JAWS speaks announcements, Ctrl+Up Arrow in the terminal says the last command and whether it failed, and
    Ctrl+Shift+R reads its output again, up to its last 100 lines.
 

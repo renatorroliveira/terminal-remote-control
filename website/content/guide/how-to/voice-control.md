@@ -43,8 +43,8 @@ the last column under What to say are the ones to give it.
 A command of your own in Voice Control needs a name of two or more words. Choose one you would not say while dictating.
 To make one, macOS asks you to press its keys on a keyboard, so you may need someone to do that once.
 
-Voice Control may have phrases of its own for the keys you need. Apple's help doesn't list them, but lists that users
-made name "Press Return key" and "Press Escape key", and "Press Command" with a letter. Say "Show commands" to see those
+Voice Control may have phrases of its own for the keys you need. Apple's help doesn't list them. Lists made
+by users have "Press Return key", "Press Escape key", and "Press Command" with a letter. Say "Show commands" to see those
 your Mac has, before you make your own.
 
 ## Settings of Windows

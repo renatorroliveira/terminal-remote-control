@@ -64,7 +64,8 @@ ones worth knowing, with their section in brackets.
 | Notify of a long command that finishes (Background sessions)          | On, if you work in other apps meanwhile       | Posts a desktop notification for a session you don't have open                                                  |
 | Theme (Appearance)                                                    | A high contrast theme, if you have some sight | [Low vision on Linux](low-vision-linux.md) has more about seeing the terminal                                   |
 
-**Leave alone:** Ask before pasting more than one line. It stops text you haven't heard from running at once.
+**Leave alone:** Ask before pasting more than one line. It shows you several lines before they go in. One line
+that ends with a line break goes in without asking, and some shells run it at once.
 
 [Settings](../settings.md) describes all of them.
 

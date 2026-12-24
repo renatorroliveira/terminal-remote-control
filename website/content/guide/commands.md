@@ -35,7 +35,7 @@ command. TRC keeps the places of the last 300 commands of each session.
 - **Reading** speaks the last command's output, up to its last 100 lines. Select or copy it to read all of it.
 - **While a command still runs,** you get what it printed so far.
 - **While a full-screen program runs,** such as `vim`, reading and copying take the last command that finished. Moving
-  and selecting can't reach it then, and TRC says so.
+  and selecting can't reach it then, and a screen reader says so.
 - **Long output.** A selection of more than 5,000 lines is copied whole, though assistive technology sees its first
   5,000.
 

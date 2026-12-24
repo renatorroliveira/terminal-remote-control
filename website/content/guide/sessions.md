@@ -5,7 +5,8 @@ weight: 50
 ---
 
 A session is a shell on a host, with its own terminal and scrollback. It belongs to the host's daemon, so it keeps
-running when you quit TRC, when the app crashes, and when the connection drops.
+running when you quit TRC, when the app crashes, and when the connection drops. [Some Linux
+hosts](#hosts-that-end-your-programs) are the exception.
 
 ## The Sessions list
 
