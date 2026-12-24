@@ -23,7 +23,9 @@ const direct: EffectiveConfig = {
     certificateFiles: [],
     knownHostsFiles: [],
     hashKnownHosts: false,
+    hostKeyAlias: undefined,
     proxyJump: undefined,
+    proxyCommand: undefined,
 };
 
 describe('classifyFailure on the S4 corpus (US-1.3.1)', () => {
@@ -58,6 +60,62 @@ describe('classifyFailure on the S4 corpus (US-1.3.1)', () => {
         for (const name of ['key-rejected', 'cert-expired', 'no-agent-passphrase-key', 'agent-empty-passphrase-key']) {
             expect(classifyFailure(stderrOf(name), 'n0nce', direct)).toMatchObject({ kind: 'authentication' });
         }
+    });
+});
+
+describe('classifyFailure: whose host key it is (US-1.2.1, US-1.2.2)', () => {
+    const behind = { ...direct, hostname: 'behind', port: 22, proxyJump: 'trc-jump' };
+
+    /** What ssh prints about the key `host` presented, after the helper's line. */
+    function presented(host: string, problem: 'unknown' | 'changed'): string[] {
+        const line =
+            problem === 'unknown'
+                ? `No ED25519 host key is known for ${host} and you have requested strict checking.`
+                : `Host key for ${host} has changed and you have requested strict checking.`;
+        return [`n0nce HOSTKEY ${host} ssh-ed25519 AAAA SHA256:x`, line];
+    }
+
+    /** Whether the key is a jump host's, by an unknown and by a changed one, which must agree. */
+    function isJump(host: string, config: EffectiveConfig): boolean {
+        const unknown = classifyFailure(presented(host, 'unknown'), 'n0nce', config);
+        const changed = classifyFailure(presented(host, 'changed'), 'n0nce', config);
+        const flags = [
+            unknown.kind === 'host-key-unknown' ? unknown.key.jump : 'other',
+            changed.kind === 'host-key-changed' ? changed.jump : 'other',
+        ];
+        expect(flags[0]).toBe(flags[1]);
+        return flags[0] === true;
+    }
+
+    it('tells a jump host’s key from the target’s behind it, as ssh printed them', () => {
+        const jump = classifyFailure(stderrOf('jump-hostkey-unknown-jump'), 'n0nce', behind);
+        expect(jump).toMatchObject({ kind: 'host-key-unknown', key: { host: '[127.0.0.1]:2225', jump: true } });
+        const target = classifyFailure(stderrOf('jump-hostkey-unknown-target'), 'n0nce', behind);
+        expect(target.kind === 'host-key-unknown' && target.key).not.toHaveProperty('jump');
+    });
+
+    it('knows the target by the name ssh looks its key up by', () => {
+        expect(isJump('behind', behind)).toBe(false);
+        expect(isJump('Behind', behind)).toBe(false);
+        expect(isJump('[behind]:2222', { ...behind, port: 2222 })).toBe(false);
+        expect(isJump('its-key', { ...behind, port: 2222, hostKeyAlias: 'Its-Key' })).toBe(false);
+        expect(isJump('behind', { ...behind, hostKeyAlias: 'its-key' })).toBe(true);
+        expect(isJump('[behind]:2225', behind)).toBe(true);
+    });
+
+    it('counts a host a ProxyCommand goes through', () => {
+        expect(isJump('bastion', { ...direct, proxyCommand: 'ssh -W %h:%p bastion' })).toBe(true);
+        expect(isJump('[127.0.0.1]:2221', { ...direct, proxyCommand: 'nc %h %p' })).toBe(false);
+    });
+
+    it('claims no jump host where there is none, or where the names cannot be compared', () => {
+        expect(isJump('devbox', direct)).toBe(false);
+        expect(isJump('devbox', { ...behind, hostname: '' })).toBe(false);
+        const long = `${'a'.repeat(210)}.example`;
+        const cut = [`Host key for ${long.slice(0, 200)} has changed and you have requested strict checking.`];
+        const failure = classifyFailure(cut, 'n0nce', { ...behind, hostname: long });
+        expect(failure).toMatchObject({ kind: 'host-key-changed' });
+        expect(failure).not.toHaveProperty('jump');
     });
 });
 

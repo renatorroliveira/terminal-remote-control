@@ -263,6 +263,14 @@ export function isConnected(host: HostEntry): boolean {
 }
 
 /**
+ * Whether the app knows which sessions a host runs now: it is connected and has listed them. Otherwise its list is the
+ * last one, or none at all after the user disconnected it, and says nothing of what runs there (US-3.3.3).
+ */
+export function sessionsKnown(workspace: Workspace, host: HostEntry): boolean {
+    return isConnected(host) && workspace.sessions.has(host.id);
+}
+
+/**
  * The profile a new session on a host starts in when none is chosen: its default shell while the host has it, else the
  * first, which is its login shell, or Windows' default shell (US-7.3.3).
  */

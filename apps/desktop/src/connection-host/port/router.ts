@@ -126,11 +126,6 @@ export class ConnectionRouter {
                 this.#hosts.get(request.hostId)?.reconnector.disable();
                 existing?.close();
                 break;
-            case 'retry':
-                if (existing !== undefined) {
-                    this.#connect(request.hostId, existing);
-                }
-                break;
             case 'stop-retrying':
                 this.#stopRetrying(request.hostId, existing);
                 break;
@@ -298,7 +293,6 @@ const REQUEST_TYPES: ReadonlySet<string> = new Set<HostRequest['type']>([
     'accept-host-key',
     'reject-host-key',
     'disconnect',
-    'retry',
     'stop-retrying',
     'remove-daemon',
 ]);

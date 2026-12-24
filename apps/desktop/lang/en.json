@@ -440,7 +440,7 @@
     "description": "Context menu item."
   },
   "copy.capped": {
-    "defaultMessage": "Copied all {lines, number} lines. Assistive technology sees the first {cap, number}.",
+    "defaultMessage": "Copied all {lines, number} lines. Assistive technology sees {cap, number} of them.",
     "description": "Announced after a copy of more lines than the OS sees selected."
   },
   "details.close": {
@@ -646,15 +646,15 @@
     "description": "Reported when forgetting a host fails."
   },
   "failure.hostKeyChanged.problem": {
-    "defaultMessage": "The host key of {name} has changed. Someone may be intercepting the connection, or the host was reinstalled.",
-    "description": "What went wrong when a connection failed."
+    "defaultMessage": "{owner, select, jump {The host key of {host}, the jump host on the way to {name}, has changed. Someone may be intercepting the connection, or the jump host was reinstalled.} alias {The host key of {name} ({host}) has changed. Someone may be intercepting the connection, or the host was reinstalled.} other {The host key of {name} has changed. Someone may be intercepting the connection, or the host was reinstalled.}}",
+    "description": "What went wrong when a connection failed. An alias is a host the user’s SSH configuration names; its real name or address follows in parentheses."
   },
   "failure.hostKeyChanged.remedy": {
-    "defaultMessage": "Ask the host’s administrator for its new key fingerprint. Only if it matches, remove the old key with ssh-keygen -R {host}, then connect again.",
+    "defaultMessage": "{owner, select, jump {Ask the jump host’s administrator for its new key fingerprint.} other {Ask the host’s administrator for its new key fingerprint.}} Only if it matches, remove the old key with ssh-keygen -R {host}, then connect again.",
     "description": "How to fix a failed connection."
   },
   "failure.hostKeyNotKept.problem": {
-    "defaultMessage": "You trusted the host key of {name}, but {file} didn’t keep it, so ssh still doesn’t know the key.",
+    "defaultMessage": "{owner, select, jump {You trusted the host key of {host}, the jump host on the way to {name}, but {file} didn’t keep it, so ssh still doesn’t know the key.} alias {You trusted the host key of {name} ({host}), but {file} didn’t keep it, so ssh still doesn’t know the key.} other {You trusted the host key of {name}, but {file} didn’t keep it, so ssh still doesn’t know the key.}}",
     "description": "What went wrong when a connection failed."
   },
   "failure.hostKeyNotKept.remedy": {
@@ -662,7 +662,7 @@
     "description": "How to fix a failed connection."
   },
   "failure.hostKeyRejected.problem": {
-    "defaultMessage": "You didn’t trust the host key of {name}, so the app didn’t connect.",
+    "defaultMessage": "{owner, select, jump {You didn’t trust the host key of {host}, the jump host on the way to {name}, so the app didn’t connect.} alias {You didn’t trust the host key of {name} ({host}), so the app didn’t connect.} other {You didn’t trust the host key of {name}, so the app didn’t connect.}}",
     "description": "What went wrong when a connection failed."
   },
   "failure.hostKeyRejected.remedy": {
@@ -933,6 +933,10 @@
     "defaultMessage": "TRC removes {host} from your hosts and closes its connection. If you leave them, its sessions keep running on the host, and adding it again shows them. Otherwise TRC stops them, deletes the daemon and what it wrote in {root} on the host, and then forgets it.",
     "description": "Says what each way of forgetting a host deletes and what it keeps (US-3.3.4)."
   },
+  "forget.bodyNotConnected": {
+    "defaultMessage": "TRC removes {host} from your hosts. TRC isn’t connected to {host}, so it can’t tell which sessions run there. If you leave them, any sessions keep running on the host, and adding it again shows them. Otherwise TRC connects, stops all of them, deletes the daemon and what it wrote in {root} on the host, and then forgets it.",
+    "description": "Says what each way of forgetting a host deletes and what it keeps, for a host that is not connected (US-3.3.4)."
+  },
   "forget.cancel": {
     "defaultMessage": "Cancel",
     "description": "Button."
@@ -1190,7 +1194,7 @@
     "description": "Shown and announced while ssh waits for a FIDO security key touch."
   },
   "hostKey.explanation": {
-    "defaultMessage": "{host} presented a {type} key that your known_hosts file doesn’t have. Compare its fingerprint with one from the host’s administrator before you trust it.",
+    "defaultMessage": "{owner, select, jump {{machine}, the jump host on the way to {host}, presented a {type} key that your known_hosts file doesn’t have.} alias {{host} ({machine}) presented a {type} key that your known_hosts file doesn’t have.} other {{host} presented a {type} key that your known_hosts file doesn’t have.}} Compare its fingerprint with one from {owner, select, jump {the jump host’s} other {the host’s}} administrator before you trust it.",
     "description": "Dialog text."
   },
   "hostKey.fingerprint": {
@@ -1198,8 +1202,12 @@
     "description": "Label of the read-only field holding the fingerprint."
   },
   "hostKey.title": {
-    "defaultMessage": "Trust the host key of {host}?",
-    "description": "Dialog title."
+    "defaultMessage": "{owner, select, jump {Trust the host key of {machine}, the jump host on the way to {host}?} alias {Trust the host key of {host} ({machine})?} other {Trust the host key of {host}?}}",
+    "description": "Dialog title. An alias is a host the user’s SSH configuration names; its real name or address follows in parentheses."
+  },
+  "hostKey.trustWaits": {
+    "defaultMessage": "Available a second after the question appears, so a double click can’t trust a key unread.",
+    "description": "Why the Trust button is unavailable at first, for screen readers."
   },
   "installRoot.cancel": {
     "defaultMessage": "Cancel",
@@ -1541,6 +1549,10 @@
     "defaultMessage": "Stop all sessions and quit?",
     "description": "Title of the confirmation before stopping every session."
   },
+  "quit.stopAll.unlisted": {
+    "defaultMessage": "TRC isn’t connected to {hosts}, so it can’t stop sessions there: any that run keep running.",
+    "description": "Names the hosts TRC is not connected to and does not know the sessions of."
+  },
   "quit.stopAll.unreachable": {
     "defaultMessage": "Not connected, so its sessions keep running: {hosts}.",
     "description": "Names the hosts TRC cannot reach, whose sessions it cannot stop."
@@ -1557,6 +1569,10 @@
     "defaultMessage": "It deletes the daemon’s programs, every session’s saved scrollback and its logs from {root} on {host}; other files there stay. {host} then stays in the app, not connected, until you connect it, which installs the daemon again.",
     "description": "What removing the daemon deletes, and what happens to the host."
   },
+  "removeDaemon.lastSessions": {
+    "defaultMessage": "{count, plural, one {This one ran when TRC was last connected:} other {These # ran when TRC was last connected:}}",
+    "description": "Introduces the list of sessions a host that is not connected ran when the app last knew."
+  },
   "removeDaemon.sessions": {
     "defaultMessage": "{count, plural, =0 {No session runs there.} one {This session stops:} other {These # sessions stop:}}",
     "description": "Introduces the list of sessions that removing the daemon stops."
@@ -1564,6 +1580,10 @@
   "removeDaemon.title": {
     "defaultMessage": "Remove the daemon from {host}?",
     "description": "Title of the confirmation before removing a host’s daemon."
+  },
+  "removeDaemon.unknownSessions": {
+    "defaultMessage": "{connected, select, yes {TRC doesn’t have the list of sessions on {host} yet.} other {TRC isn’t connected to {host}, so it can’t tell which sessions run there.}} Removing the daemon stops all of them.",
+    "description": "Warns that removing the daemon stops sessions the app cannot list, as the host is not connected."
   },
   "rename.cancel": {
     "defaultMessage": "Cancel",
@@ -1672,6 +1692,10 @@
   "session.unspecified": {
     "defaultMessage": "Unknown state",
     "description": "Session state."
+  },
+  "sessionDialog.closed": {
+    "defaultMessage": "{why, select, ended {{session} on {host} ended and left the list, so its dialog closed.} disconnected {TRC disconnected from {host}, so the dialog about {session} closed.} other {{session} on {host} was closed, so its dialog closed too.}}",
+    "description": "Announced and listed when a dialog about a session closes by itself: the session ended, another client closed it, or its host disconnected."
   },
   "sessionSettings.cancel": {
     "defaultMessage": "Cancel",
@@ -1971,6 +1995,14 @@
   },
   "setting.shortcuts.description": {
     "defaultMessage": "Change a command’s shortcut, or reset it to the default.",
+    "description": "Setting description."
+  },
+  "setting.sidebarWidth": {
+    "defaultMessage": "Sidebar width, pixels",
+    "description": "Setting."
+  },
+  "setting.sidebarWidth.description": {
+    "defaultMessage": "From 300 to 800. You can also drag the sidebar’s edge. A window up to 800 pixels wide shows the sidebar as a panel of its own width.",
     "description": "Setting description."
   },
   "setting.stopGraceSeconds": {

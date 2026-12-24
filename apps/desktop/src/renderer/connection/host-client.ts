@@ -72,14 +72,12 @@ export class HostClient {
         port.onmessage = (event: MessageEvent<HostEvent>) => this.#receive(event.data);
     }
 
-    /** Connects a host, or retries a failed connection; from then on it reconnects by itself after a loss (US-2.2). */
+    /**
+     * Connects a host, or retries one that failed or waits to reconnect at once (US-2.2.3, US-2.2.4); from then on it
+     * reconnects by itself after a loss (US-2.2).
+     */
     connect(hostId: string, target: ConnectTarget, options: ConnectOptions = {}): void {
         this.#post({ type: 'connect', hostId, target, ...(options.restore === true ? { restore: true } : {}) });
-    }
-
-    /** Tries to reconnect a host now instead of at its next attempt (US-2.2.3). */
-    retry(hostId: string): void {
-        this.#post({ type: 'retry', hostId });
     }
 
     /** Stops a host reconnecting by itself until the user connects it again (US-2.2.3). */

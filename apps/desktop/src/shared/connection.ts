@@ -1,9 +1,15 @@
 import type { ClientMessage, DaemonDetails, ServerMessage, ServiceInfo } from '@trc/protocol';
 
-/** A host key ssh was presented, as the `known-hosts` helper reports it (`%H %t %K %f`, US-1.2). */
-export interface PresentedHostKey {
+/** The machine a host key belongs to. */
+export interface KeyHost {
     /** The host in known_hosts form, such as `[127.0.0.1]:2221` or `devbox-1`. */
     readonly host: string;
+    /** Set when it is a jump host on the way, not the host itself; never where that isn't certain (US-1.2.1). */
+    readonly jump?: true;
+}
+
+/** A host key ssh was presented, as the `known-hosts` helper reports it (`%H %t %K %f`, US-1.2). */
+export interface PresentedHostKey extends KeyHost {
     /** The key type, such as `ssh-ed25519`. */
     readonly type: string;
     /** The public key, base64. */
@@ -38,10 +44,10 @@ export type ConnectionFailure = ConnectionFailureKind & {
 export type ConnectionFailureKind =
     | { readonly kind: 'ssh-missing' }
     | { readonly kind: 'ssh-too-old'; readonly version: string }
-    | { readonly kind: 'host-key-changed'; readonly host: string }
-    | { readonly kind: 'host-key-rejected'; readonly host: string }
+    | ({ readonly kind: 'host-key-changed' } & KeyHost)
+    | ({ readonly kind: 'host-key-rejected' } & KeyHost)
     /** The user accepted the key, and ssh still doesn't know it: `file` did not keep it (US-1.2.1). */
-    | { readonly kind: 'host-key-not-kept'; readonly host: string; readonly file: string }
+    | ({ readonly kind: 'host-key-not-kept'; readonly file: string } & KeyHost)
     | { readonly kind: 'authentication'; readonly cause: AuthenticationCause }
     | { readonly kind: 'dns'; readonly host: string }
     | { readonly kind: 'unreachable'; readonly host: string; readonly port: number }
@@ -126,8 +132,6 @@ export type HostRequest =
     | { readonly type: 'accept-host-key'; readonly hostId: string; readonly fingerprint: string }
     | { readonly type: 'reject-host-key'; readonly hostId: string }
     | { readonly type: 'disconnect'; readonly hostId: string }
-    /** Tries to reconnect now, after a failure that waits for the user or while backing off (US-2.2.3, US-2.2.4). */
-    | { readonly type: 'retry'; readonly hostId: string }
     /** Stops reconnecting on its own until the user connects again (US-2.2.3). */
     | { readonly type: 'stop-retrying'; readonly hostId: string }
     /**

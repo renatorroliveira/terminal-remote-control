@@ -1,4 +1,4 @@
-import type { AuthenticationCause, NetworkCause } from '../../shared/connection';
+import type { AuthenticationCause, KeyHost, NetworkCause } from '../../shared/connection';
 import type { EffectiveConfig } from './client-checks';
 import type { PresentedHostKey } from './helper-lines';
 import { parseHelperLine, shownDetails } from './helper-lines';
@@ -9,7 +9,7 @@ export type SshFailure = SshFailureKind & { readonly details: string };
 /** The kinds of ssh failure. */
 export type SshFailureKind =
     | { readonly kind: 'host-key-unknown'; readonly key: PresentedHostKey }
-    | { readonly kind: 'host-key-changed'; readonly host: string; readonly key: PresentedHostKey | undefined }
+    | ({ readonly kind: 'host-key-changed'; readonly key: PresentedHostKey | undefined } & KeyHost)
     | { readonly kind: 'authentication' }
     | { readonly kind: 'dns'; readonly host: string }
     | { readonly kind: 'unreachable'; readonly host: string; readonly port: number }
@@ -57,17 +57,23 @@ const TIMED_OUT = /timed out/i;
  */
 const BANNER_FAILED = /^banner exchange: Connection to UNKNOWN port -1: (.+)$/;
 
+/** How much of a host's name ssh's messages hold. */
+const MAX_NAME_SHOWN = 200;
+const SSH_PORT = 22;
+
 const MATCHERS: readonly Matcher[] = [
-    (stderr, keys) => {
+    (stderr, keys, config) => {
         const host = firstMatch(stderr, CHANGED);
         return host === undefined
             ? undefined
-            : { kind: 'host-key-changed', host, key: keys.find((key) => key.host === host) };
+            : { kind: 'host-key-changed', ...keyHost(host, config), key: keys.find((key) => key.host === host) };
     },
-    (stderr, keys) => {
+    (stderr, keys, config) => {
         const host = firstMatch(stderr, UNKNOWN);
         const key = keys.findLast((presented) => presented.host === host);
-        return key === undefined ? undefined : { kind: 'host-key-unknown', key };
+        return key === undefined
+            ? undefined
+            : { kind: 'host-key-unknown', key: { ...key, ...keyHost(key.host, config) } };
     },
     (stderr) => (stderr.some((line) => DENIED.test(line)) ? { kind: 'authentication' } : undefined),
     (stderr, _keys, config) => {
@@ -163,6 +169,22 @@ function byAgent(agent: AgentState, loaded: AuthenticationCause): Authentication
         return agent;
     }
     return agent === 'empty' ? 'agent-empty' : loaded;
+}
+
+/**
+ * Whose key was presented as `host`: a jump host's when the connection goes through something and ssh looks the target's
+ * own key up by another name. It is the target's wherever that isn't certain: on a direct connection, or when the
+ * target's name is unknown or too long for ssh's messages.
+ */
+function keyHost(host: string, config: EffectiveConfig): KeyHost {
+    const direct = config.proxyJump === undefined && config.proxyCommand === undefined;
+    const target = config.hostKeyAlias ?? knownHostsName(config);
+    const comparable = config.hostname !== '' && target.length <= MAX_NAME_SHOWN;
+    return !direct && comparable && host.toLowerCase() !== target.toLowerCase() ? { host, jump: true } : { host };
+}
+
+function knownHostsName({ hostname, port }: EffectiveConfig): string {
+    return port === SSH_PORT ? hostname : `[${hostname}]:${port}`;
 }
 
 function viaJump(config: EffectiveConfig, elsewhere: boolean, cause: NetworkCause = 'dns'): SshFailureKind | undefined {

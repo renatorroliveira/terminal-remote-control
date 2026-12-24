@@ -1,4 +1,4 @@
-import type { AuthenticationCause, ConnectionFailure } from '../../shared/connection';
+import type { AuthenticationCause, ConnectionFailure, KeyHost } from '../../shared/connection';
 import type { BootstrapFailure } from '../bootstrap/driver';
 import type { SshFailure } from '../ssh/classify';
 
@@ -15,7 +15,7 @@ export function fromSsh(
         case 'authentication':
             return { kind: 'authentication', cause: cause ?? 'key-rejected', details };
         case 'host-key-changed':
-            return { kind: 'host-key-changed', host: failure.host, details };
+            return { kind: 'host-key-changed', ...keyHostOf(failure), details };
         case 'dns':
             return { kind: 'dns', host: failure.host, details };
         case 'unreachable':
@@ -26,6 +26,11 @@ export function fromSsh(
         case 'other':
             return { kind: 'other', details };
     }
+}
+
+/** The machine a presented key or a key failure names, for the failure that follows from it. */
+export function keyHostOf({ host, jump }: KeyHost): KeyHost {
+    return jump === true ? { host, jump } : { host };
 }
 
 /** The connection failure for a bootstrap that stopped; a closed channel is classified from ssh instead. */

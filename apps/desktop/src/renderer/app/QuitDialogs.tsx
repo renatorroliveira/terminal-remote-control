@@ -73,6 +73,11 @@ function StopAll({ quit, running }: QuitDialogsProps & Pick<Extract<QuitDialog, 
                         })}
                     </p>
                 )}
+                {running.unlisted !== undefined && (
+                    <p className={styles['text']}>
+                        {intl.formatMessage(stopAllMessages.unlisted, { hosts: intl.formatList(running.unlisted) })}
+                    </p>
+                )}
             </div>
             <div className={styles['actions']}>
                 <Button autoFocus className={BUTTON} onPress={() => quit.cancel()}>

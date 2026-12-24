@@ -63,11 +63,6 @@ export class FakeWorkspaceClient implements WorkspaceClient {
         this.calls.push(`connect ${hostId} ${target.destination}`);
     }
 
-    /** Records the retry. */
-    retry(hostId: string): void {
-        this.calls.push(`retry ${hostId}`);
-    }
-
     /** Records that the host stops retrying. */
     stopRetrying(hostId: string): void {
         this.calls.push(`stop-retrying ${hostId}`);

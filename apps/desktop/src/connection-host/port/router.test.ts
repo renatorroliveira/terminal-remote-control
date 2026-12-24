@@ -235,7 +235,7 @@ describe('ConnectionRouter: a moved install location (US-1.4.3)', () => {
         vi.advanceTimersByTime(5_000);
         expect(created[1]?.calls).toEqual(['connect', 'connect']);
         expect(created[0]?.calls).toEqual(['connect', 'close']);
-        router.handle({ type: 'retry', hostId: 'h1' });
+        router.handle({ type: 'connect', hostId: 'h1', target: moved });
         expect(created).toHaveLength(2);
     });
 });
@@ -380,7 +380,7 @@ describe('ConnectionRouter: retry now and stop retrying (US-2.2.3)', () => {
         created[0]?.report(lost);
         vi.advanceTimersByTime(0);
         created[0]?.report({ status: 'failed', failure: { kind: 'timeout', host: 'h', port: 22, details: '' } });
-        router.handle({ type: 'retry', hostId: 'h1' });
+        router.handle({ type: 'connect', hostId: 'h1', target });
         expect(created[0]?.calls).toEqual(['connect', 'connect', 'connect']);
         created[0]?.report({ status: 'failed', failure: { kind: 'timeout', host: 'h', port: 22, details: '' } });
         router.handle({ type: 'stop-retrying', hostId: 'h1' });

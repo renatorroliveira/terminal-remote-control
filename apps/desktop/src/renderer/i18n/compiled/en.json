@@ -1317,7 +1317,7 @@
     },
     {
       "type": 0,
-      "value": " lines. Assistive technology sees the first "
+      "value": " lines. Assistive technology sees "
     },
     {
       "type": 2,
@@ -1326,7 +1326,7 @@
     },
     {
       "type": 0,
-      "value": "."
+      "value": " of them."
     }
   ],
   "details.close": [
@@ -1791,22 +1791,102 @@
   ],
   "failure.hostKeyChanged.problem": [
     {
-      "type": 0,
-      "value": "The host key of "
-    },
-    {
-      "type": 1,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": " has changed. Someone may be intercepting the connection, or the host was reinstalled."
+      "type": 5,
+      "value": "owner",
+      "options": {
+        "jump": {
+          "value": [
+            {
+              "type": 0,
+              "value": "The host key of "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": ", the jump host on the way to "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": ", has changed. Someone may be intercepting the connection, or the jump host was reinstalled."
+            }
+          ]
+        },
+        "alias": {
+          "value": [
+            {
+              "type": 0,
+              "value": "The host key of "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": " ("
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": ") has changed. Someone may be intercepting the connection, or the host was reinstalled."
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "The host key of "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": " has changed. Someone may be intercepting the connection, or the host was reinstalled."
+            }
+          ]
+        }
+      }
     }
   ],
   "failure.hostKeyChanged.remedy": [
     {
+      "type": 5,
+      "value": "owner",
+      "options": {
+        "jump": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Ask the jump host’s administrator for its new key fingerprint."
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Ask the host’s administrator for its new key fingerprint."
+            }
+          ]
+        }
+      }
+    },
+    {
       "type": 0,
-      "value": "Ask the host’s administrator for its new key fingerprint. Only if it matches, remove the old key with ssh-keygen -R "
+      "value": " Only if it matches, remove the old key with ssh-keygen -R "
     },
     {
       "type": 1,
@@ -1819,24 +1899,98 @@
   ],
   "failure.hostKeyNotKept.problem": [
     {
-      "type": 0,
-      "value": "You trusted the host key of "
-    },
-    {
-      "type": 1,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": ", but "
-    },
-    {
-      "type": 1,
-      "value": "file"
-    },
-    {
-      "type": 0,
-      "value": " didn’t keep it, so ssh still doesn’t know the key."
+      "type": 5,
+      "value": "owner",
+      "options": {
+        "jump": {
+          "value": [
+            {
+              "type": 0,
+              "value": "You trusted the host key of "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": ", the jump host on the way to "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": ", but "
+            },
+            {
+              "type": 1,
+              "value": "file"
+            },
+            {
+              "type": 0,
+              "value": " didn’t keep it, so ssh still doesn’t know the key."
+            }
+          ]
+        },
+        "alias": {
+          "value": [
+            {
+              "type": 0,
+              "value": "You trusted the host key of "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": " ("
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": "), but "
+            },
+            {
+              "type": 1,
+              "value": "file"
+            },
+            {
+              "type": 0,
+              "value": " didn’t keep it, so ssh still doesn’t know the key."
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "You trusted the host key of "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": ", but "
+            },
+            {
+              "type": 1,
+              "value": "file"
+            },
+            {
+              "type": 0,
+              "value": " didn’t keep it, so ssh still doesn’t know the key."
+            }
+          ]
+        }
+      }
     }
   ],
   "failure.hostKeyNotKept.remedy": [
@@ -1855,16 +2009,74 @@
   ],
   "failure.hostKeyRejected.problem": [
     {
-      "type": 0,
-      "value": "You didn’t trust the host key of "
-    },
-    {
-      "type": 1,
-      "value": "name"
-    },
-    {
-      "type": 0,
-      "value": ", so the app didn’t connect."
+      "type": 5,
+      "value": "owner",
+      "options": {
+        "jump": {
+          "value": [
+            {
+              "type": 0,
+              "value": "You didn’t trust the host key of "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": ", the jump host on the way to "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": ", so the app didn’t connect."
+            }
+          ]
+        },
+        "alias": {
+          "value": [
+            {
+              "type": 0,
+              "value": "You didn’t trust the host key of "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": " ("
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": "), so the app didn’t connect."
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "You didn’t trust the host key of "
+            },
+            {
+              "type": 1,
+              "value": "name"
+            },
+            {
+              "type": 0,
+              "value": ", so the app didn’t connect."
+            }
+          ]
+        }
+      }
     }
   ],
   "failure.hostKeyRejected.remedy": [
@@ -2575,6 +2787,36 @@
       "value": " on the host, and then forgets it."
     }
   ],
+  "forget.bodyNotConnected": [
+    {
+      "type": 0,
+      "value": "TRC removes "
+    },
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": " from your hosts. TRC isn’t connected to "
+    },
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": ", so it can’t tell which sessions run there. If you leave them, any sessions keep running on the host, and adding it again shows them. Otherwise TRC connects, stops all of them, deletes the daemon and what it wrote in "
+    },
+    {
+      "type": 1,
+      "value": "root"
+    },
+    {
+      "type": 0,
+      "value": " on the host, and then forgets it."
+    }
+  ],
   "forget.cancel": [
     {
       "type": 0,
@@ -3069,20 +3311,116 @@
   ],
   "hostKey.explanation": [
     {
-      "type": 1,
-      "value": "host"
+      "type": 5,
+      "value": "owner",
+      "options": {
+        "jump": {
+          "value": [
+            {
+              "type": 1,
+              "value": "machine"
+            },
+            {
+              "type": 0,
+              "value": ", the jump host on the way to "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": ", presented a "
+            },
+            {
+              "type": 1,
+              "value": "type"
+            },
+            {
+              "type": 0,
+              "value": " key that your known_hosts file doesn’t have."
+            }
+          ]
+        },
+        "alias": {
+          "value": [
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": " ("
+            },
+            {
+              "type": 1,
+              "value": "machine"
+            },
+            {
+              "type": 0,
+              "value": ") presented a "
+            },
+            {
+              "type": 1,
+              "value": "type"
+            },
+            {
+              "type": 0,
+              "value": " key that your known_hosts file doesn’t have."
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": " presented a "
+            },
+            {
+              "type": 1,
+              "value": "type"
+            },
+            {
+              "type": 0,
+              "value": " key that your known_hosts file doesn’t have."
+            }
+          ]
+        }
+      }
     },
     {
       "type": 0,
-      "value": " presented a "
+      "value": " Compare its fingerprint with one from "
     },
     {
-      "type": 1,
-      "value": "type"
+      "type": 5,
+      "value": "owner",
+      "options": {
+        "jump": {
+          "value": [
+            {
+              "type": 0,
+              "value": "the jump host’s"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "the host’s"
+            }
+          ]
+        }
+      }
     },
     {
       "type": 0,
-      "value": " key that your known_hosts file doesn’t have. Compare its fingerprint with one from the host’s administrator before you trust it."
+      "value": " administrator before you trust it."
     }
   ],
   "hostKey.fingerprint": [
@@ -3093,16 +3431,80 @@
   ],
   "hostKey.title": [
     {
-      "type": 0,
-      "value": "Trust the host key of "
-    },
+      "type": 5,
+      "value": "owner",
+      "options": {
+        "jump": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Trust the host key of "
+            },
+            {
+              "type": 1,
+              "value": "machine"
+            },
+            {
+              "type": 0,
+              "value": ", the jump host on the way to "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": "?"
+            }
+          ]
+        },
+        "alias": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Trust the host key of "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": " ("
+            },
+            {
+              "type": 1,
+              "value": "machine"
+            },
+            {
+              "type": 0,
+              "value": ")?"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "Trust the host key of "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": "?"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "hostKey.trustWaits": [
     {
-      "type": 1,
-      "value": "host"
-    },
-    {
       "type": 0,
-      "value": "?"
+      "value": "Available a second after the question appears, so a double click can’t trust a key unread."
     }
   ],
   "installRoot.cancel": [
@@ -3921,6 +4323,20 @@
       "value": "Stop all sessions and quit?"
     }
   ],
+  "quit.stopAll.unlisted": [
+    {
+      "type": 0,
+      "value": "TRC isn’t connected to "
+    },
+    {
+      "type": 1,
+      "value": "hosts"
+    },
+    {
+      "type": 0,
+      "value": ", so it can’t stop sessions there: any that run keep running."
+    }
+  ],
   "quit.stopAll.unreachable": [
     {
       "type": 0,
@@ -3977,6 +4393,39 @@
       "value": " then stays in the app, not connected, until you connect it, which installs the daemon again."
     }
   ],
+  "removeDaemon.lastSessions": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "This one ran when TRC was last connected:"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "These "
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ran when TRC was last connected:"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
   "removeDaemon.sessions": [
     {
       "type": 6,
@@ -4030,6 +4479,50 @@
     {
       "type": 0,
       "value": "?"
+    }
+  ],
+  "removeDaemon.unknownSessions": [
+    {
+      "type": 5,
+      "value": "connected",
+      "options": {
+        "yes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "TRC doesn’t have the list of sessions on "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": " yet."
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "TRC isn’t connected to "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": ", so it can’t tell which sessions run there."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": 0,
+      "value": " Removing the daemon stops all of them."
     }
   ],
   "rename.cancel": [
@@ -4204,6 +4697,78 @@
     {
       "type": 0,
       "value": "Unknown state"
+    }
+  ],
+  "sessionDialog.closed": [
+    {
+      "type": 5,
+      "value": "why",
+      "options": {
+        "ended": {
+          "value": [
+            {
+              "type": 1,
+              "value": "session"
+            },
+            {
+              "type": 0,
+              "value": " on "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": " ended and left the list, so its dialog closed."
+            }
+          ]
+        },
+        "disconnected": {
+          "value": [
+            {
+              "type": 0,
+              "value": "TRC disconnected from "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": ", so the dialog about "
+            },
+            {
+              "type": 1,
+              "value": "session"
+            },
+            {
+              "type": 0,
+              "value": " closed."
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 1,
+              "value": "session"
+            },
+            {
+              "type": 0,
+              "value": " on "
+            },
+            {
+              "type": 1,
+              "value": "host"
+            },
+            {
+              "type": 0,
+              "value": " was closed, so its dialog closed too."
+            }
+          ]
+        }
+      }
     }
   ],
   "sessionSettings.cancel": [
@@ -4658,6 +5223,18 @@
     {
       "type": 0,
       "value": "Change a command’s shortcut, or reset it to the default."
+    }
+  ],
+  "setting.sidebarWidth": [
+    {
+      "type": 0,
+      "value": "Sidebar width, pixels"
+    }
+  ],
+  "setting.sidebarWidth.description": [
+    {
+      "type": 0,
+      "value": "From 300 to 800. You can also drag the sidebar’s edge. A window up to 800 pixels wide shows the sidebar as a panel of its own width."
     }
   ],
   "setting.stopGraceSeconds": [

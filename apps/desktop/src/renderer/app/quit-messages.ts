@@ -44,6 +44,11 @@ export const stopAllMessages = {
         defaultMessage: 'Not connected, so its sessions keep running: {hosts}.',
         description: 'Names the hosts TRC cannot reach, whose sessions it cannot stop.',
     }),
+    unlisted: defineMessage<{ hosts: string }>({
+        id: 'quit.stopAll.unlisted',
+        defaultMessage: 'TRC isn’t connected to {hosts}, so it can’t stop sessions there: any that run keep running.',
+        description: 'Names the hosts TRC is not connected to and does not know the sessions of.',
+    }),
     confirm: defineMessage({
         id: 'quit.stopAll.confirm',
         defaultMessage: 'Stop Sessions and Quit',

@@ -235,10 +235,11 @@ describe('HostConnection host keys (US-1.2)', () => {
         const observed = open('trc-behind', knownHosts('empty'));
         await observed.connection.connect();
         const jump = await settled(observed);
-        expect(jump).toMatchObject({ status: 'host-key', key: { host: '[127.0.0.1]:2225' } });
+        expect(jump).toMatchObject({ status: 'host-key', key: { host: '[127.0.0.1]:2225', jump: true } });
         await observed.connection.acceptHostKey(jump?.status === 'host-key' ? jump.key.fingerprint : '');
         const target = await settled(observed);
         expect(target).toMatchObject({ status: 'host-key', key: { host: 'behind' } });
+        expect(target?.status === 'host-key' && target.key).not.toHaveProperty('jump');
         await observed.connection.acceptHostKey(target?.status === 'host-key' ? target.key.fingerprint : '');
         expect(await settled(observed)).toMatchObject({ status: 'connected' });
     });

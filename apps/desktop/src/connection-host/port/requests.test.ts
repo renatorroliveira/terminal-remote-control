@@ -29,7 +29,6 @@ describe('parseHostRequest (zod at the renderer boundary)', () => {
             { type: 'accept-host-key', hostId: 'h1', fingerprint: 'SHA256:x' },
             { type: 'reject-host-key', hostId: 'h1' },
             { type: 'disconnect', hostId: 'h1' },
-            { type: 'retry', hostId: 'h1' },
             { type: 'stop-retrying', hostId: 'h1' },
         ];
         for (const request of requests) {

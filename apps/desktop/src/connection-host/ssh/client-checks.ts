@@ -14,8 +14,12 @@ export interface EffectiveConfig {
     readonly knownHostsFiles: readonly string[];
     /** Whether new known_hosts entries are hashed. */
     readonly hashKnownHosts: boolean;
+    /** The name ssh looks the host's key up by instead of its own, without a port. */
+    readonly hostKeyAlias: string | undefined;
     /** The jump host, when the connection goes through one. */
     readonly proxyJump: string | undefined;
+    /** The program that reaches the host, which can be another ssh through a jump host. */
+    readonly proxyCommand: string | undefined;
 }
 
 /** OpenSSH's default user known_hosts files. */
@@ -76,7 +80,9 @@ export function parseEffectiveConfig(text: string): EffectiveConfig {
         certificateFiles: values.get('certificatefile') ?? [],
         knownHostsFiles: (values.get('userknownhostsfile') ?? []).flatMap(splitFileList),
         hashKnownHosts: first('hashknownhosts') === 'yes',
+        hostKeyAlias: first('hostkeyalias'),
         proxyJump: jump === 'none' ? undefined : jump,
+        proxyCommand: first('proxycommand'),
     };
 }
 

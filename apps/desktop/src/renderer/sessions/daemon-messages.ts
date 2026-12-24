@@ -140,6 +140,18 @@ export const removeMessages = {
             '{count, plural, =0 {No session runs there.} one {This session stops:} other {These # sessions stop:}}',
         description: 'Introduces the list of sessions that removing the daemon stops.',
     }),
+    unknownSessions: defineMessage<{ connected: 'yes' | 'no'; host: string }>({
+        id: 'removeDaemon.unknownSessions',
+        defaultMessage:
+            '{connected, select, yes {TRC doesn’t have the list of sessions on {host} yet.} other {TRC isn’t connected to {host}, so it can’t tell which sessions run there.}} Removing the daemon stops all of them.',
+        description: 'Warns that removing the daemon stops sessions the app cannot list, as the host is not connected.',
+    }),
+    lastSessions: defineMessage<{ count: number }>({
+        id: 'removeDaemon.lastSessions',
+        defaultMessage:
+            '{count, plural, one {This one ran when TRC was last connected:} other {These # ran when TRC was last connected:}}',
+        description: 'Introduces the list of sessions a host that is not connected ran when the app last knew.',
+    }),
     data: defineMessage<{ root: string; host: string }>({
         id: 'removeDaemon.data',
         defaultMessage:

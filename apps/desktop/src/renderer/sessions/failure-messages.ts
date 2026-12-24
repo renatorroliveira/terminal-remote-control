@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION } from '@trc/protocol';
 import { defineMessage, type IntlShape, type MessageDescriptor } from 'react-intl';
 import type { AuthenticationCause, ConnectionFailure, NetworkCause } from '../../shared/connection';
+import { type KeyOwner, keyOwner } from './host-key-owner';
 
 /** A failed connection in words: what went wrong and how to fix it (US-1.3.1, WCAG 3.3.3). */
 export interface FailureText {
@@ -28,6 +29,8 @@ type FailureKey =
 interface FailureValues {
     readonly name: string;
     readonly host: string;
+    /** Whose key a host-key failure is about: `host` names its machine (US-1.2.2). */
+    readonly owner: KeyOwner;
     readonly port: number;
     readonly jump: string;
     readonly version: string;
@@ -84,20 +87,22 @@ const FAILURE_MESSAGES: Readonly<
         problem: defineMessage<FailureValues>({
             id: 'failure.hostKeyChanged.problem',
             defaultMessage:
-                'The host key of {name} has changed. Someone may be intercepting the connection, or the host was reinstalled.',
-            description: 'What went wrong when a connection failed.',
+                '{owner, select, jump {The host key of {host}, the jump host on the way to {name}, has changed. Someone may be intercepting the connection, or the jump host was reinstalled.} alias {The host key of {name} ({host}) has changed. Someone may be intercepting the connection, or the host was reinstalled.} other {The host key of {name} has changed. Someone may be intercepting the connection, or the host was reinstalled.}}',
+            description:
+                'What went wrong when a connection failed. An alias is a host the user’s SSH configuration names; its real name or address follows in parentheses.',
         }),
         remedy: defineMessage<FailureValues>({
             id: 'failure.hostKeyChanged.remedy',
             defaultMessage:
-                'Ask the host’s administrator for its new key fingerprint. Only if it matches, remove the old key with ssh-keygen -R {host}, then connect again.',
+                '{owner, select, jump {Ask the jump host’s administrator for its new key fingerprint.} other {Ask the host’s administrator for its new key fingerprint.}} Only if it matches, remove the old key with ssh-keygen -R {host}, then connect again.',
             description: 'How to fix a failed connection.',
         }),
     },
     'host-key-rejected': {
         problem: defineMessage<FailureValues>({
             id: 'failure.hostKeyRejected.problem',
-            defaultMessage: 'You didn’t trust the host key of {name}, so the app didn’t connect.',
+            defaultMessage:
+                '{owner, select, jump {You didn’t trust the host key of {host}, the jump host on the way to {name}, so the app didn’t connect.} alias {You didn’t trust the host key of {name} ({host}), so the app didn’t connect.} other {You didn’t trust the host key of {name}, so the app didn’t connect.}}',
             description: 'What went wrong when a connection failed.',
         }),
         remedy: defineMessage<FailureValues>({
@@ -110,7 +115,7 @@ const FAILURE_MESSAGES: Readonly<
         problem: defineMessage<FailureValues>({
             id: 'failure.hostKeyNotKept.problem',
             defaultMessage:
-                'You trusted the host key of {name}, but {file} didn’t keep it, so ssh still doesn’t know the key.',
+                '{owner, select, jump {You trusted the host key of {host}, the jump host on the way to {name}, but {file} didn’t keep it, so ssh still doesn’t know the key.} alias {You trusted the host key of {name} ({host}), but {file} didn’t keep it, so ssh still doesn’t know the key.} other {You trusted the host key of {name}, but {file} didn’t keep it, so ssh still doesn’t know the key.}}',
             description: 'What went wrong when a connection failed.',
         }),
         remedy: defineMessage<FailureValues>({
@@ -422,5 +427,18 @@ function failureKey(failure: ConnectionFailure): FailureKey {
 }
 
 function failureValues(name: string, failure: ConnectionFailure): FailureValues {
-    return { ...NO_VALUES, ...failure, name };
+    // On a host-key failure `jump` is no name but a flag, which `owner` says instead.
+    const jump = failure.kind === 'jump-failed' ? failure.jump : NO_VALUES.jump;
+    return { ...NO_VALUES, ...failure, jump, name, owner: failureOwner(name, failure) };
+}
+
+function failureOwner(name: string, failure: ConnectionFailure): KeyOwner {
+    switch (failure.kind) {
+        case 'host-key-changed':
+        case 'host-key-rejected':
+        case 'host-key-not-kept':
+            return keyOwner(name, failure);
+        default:
+            return 'host';
+    }
 }

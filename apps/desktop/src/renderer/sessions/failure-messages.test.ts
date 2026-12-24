@@ -102,3 +102,33 @@ describe('connection failure messages (US-1.3.1, WCAG 3.3.3)', () => {
         expect(remedy).toContain('chmod go-w');
     });
 });
+
+describe('host-key failure messages (US-1.2.2)', () => {
+    it.each([
+        ['host-key-changed', ' has changed.'],
+        ['host-key-rejected', ''],
+        ['host-key-not-kept', ''],
+    ] as const)('names the machine whose key it is, not the host behind it: %s (US-1.2.2)', (kind, ending) => {
+        const problem = (name: string, host: string, jump = {}): string => {
+            const failure = { kind, host, ...jump, file: '~/.ssh/known_hosts', details: '' } as ConnectionFailure;
+            return failureMessage(intl, name, failure).problem;
+        };
+        expect(problem('devbox', 'bastion', { jump: true })).toContain(
+            `host key of bastion, the jump host on the way to devbox,${ending}`,
+        );
+        expect(problem('devbox', '10.0.0.5')).toContain(`host key of devbox (10.0.0.5)${ending}`);
+        expect(problem('me@devbox:2222', '[devbox]:2222')).toContain(`host key of me@devbox:2222${ending}`);
+    });
+
+    it('sends the user to the jump host’s administrator when the jump host’s key changed (US-1.2.2)', () => {
+        const failure: ConnectionFailure = {
+            kind: 'host-key-changed',
+            host: '[bastion]:2225',
+            jump: true,
+            details: '',
+        };
+        const { remedy } = failureMessage(intl, 'devbox', failure);
+        expect(remedy).toContain('Ask the jump host’s administrator');
+        expect(remedy).toContain('ssh-keygen -R [bastion]:2225');
+    });
+});

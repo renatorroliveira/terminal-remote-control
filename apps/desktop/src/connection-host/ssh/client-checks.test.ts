@@ -70,6 +70,13 @@ describe('parseEffectiveConfig', () => {
     it('reports a jump host', () => {
         expect(parseEffectiveConfig('hostname behind\nport 22\nproxyjump trc-jump\n').proxyJump).toBe('trc-jump');
     });
+
+    it('reports a host key alias and a proxy command, whole', () => {
+        const config = parseEffectiveConfig(
+            'hostname behind\nport 2222\nhostkeyalias its-key\nproxycommand ssh -W %h:%p bastion\n',
+        );
+        expect(config).toMatchObject({ hostKeyAlias: 'its-key', proxyCommand: 'ssh -W %h:%p bastion' });
+    });
 });
 
 describe('splitFileList', () => {

@@ -28,7 +28,7 @@ import type { SshHelpers, SshLogLevel, TestSeam } from '../ssh/arguments';
 import type { HelperLine } from '../ssh/helper-lines';
 import { onLocalClock } from './daemon-details';
 import { desktopVariables } from './desktop-variables';
-import { fromBootstrap } from './failures';
+import { fromBootstrap, keyHostOf } from './failures';
 import { writeInputFrames } from './input-frames';
 import { type LifecycleEvent, reduceConnection } from './lifecycle';
 import { LocalTransport } from './local-transport';
@@ -172,7 +172,7 @@ export class HostConnection implements HostConnectionLike {
     /** Aborts after the user rejects a host key (US-1.2.1). */
     rejectHostKey(): void {
         if (this.#state.status === 'host-key') {
-            this.#fail({ kind: 'host-key-rejected', host: this.#state.key.host, details: '' });
+            this.#fail({ kind: 'host-key-rejected', ...keyHostOf(this.#state.key), details: '' });
         }
     }
 
@@ -373,7 +373,7 @@ export class HostConnection implements HostConnectionLike {
             return;
         }
         this.#runtime.log.warn('accepted host key not kept', { hostId: this.#hostId });
-        this.#fail({ kind: 'host-key-not-kept', host: key.host, file: accepted.file, details: '' });
+        this.#fail({ kind: 'host-key-not-kept', ...keyHostOf(key), file: accepted.file, details: '' });
     }
 
     async #handshake(process: Channel, remainder: Uint8Array, signal: AbortSignal): Promise<void> {

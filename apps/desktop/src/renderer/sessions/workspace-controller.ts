@@ -57,7 +57,6 @@ export type WorkspaceClient = Pick<
     HostClient,
     | 'connect'
     | 'disconnect'
-    | 'retry'
     | 'stopRetrying'
     | 'acceptHostKey'
     | 'rejectHostKey'
@@ -121,6 +120,8 @@ export interface RunningSessions {
     readonly hosts: number;
     /** The names of hosts that are not connected but had running sessions when last listed. */
     readonly unreachable: readonly string[];
+    /** The names of the other hosts that are not connected, when there are any: what runs there, TRC can't tell. */
+    readonly unlisted?: readonly string[];
 }
 
 /** What a new session may set beyond its size (US-1.7.2). */
@@ -248,7 +249,8 @@ export class WorkspaceController {
         }
         const action = this.connectionAction(host);
         if (action === 'retry') {
-            this.#client.retry(host.id);
+            // To a host that waits, a connect means "now", and it carries where the user moved the install to (US-1.4.3).
+            this.#client.connect(host.id, connectTarget(host));
             return;
         }
         this.#automatic.delete(hostId);
@@ -613,22 +615,26 @@ export class WorkspaceController {
         await this.#sessionRequest(key, 'move', (session) => ({ type: 'reorder', session, index }));
     }
 
-    /** The running sessions on connected hosts, and the hosts with running sessions it cannot reach (US-2.1.4). */
+    /**
+     * The running sessions on connected hosts, and the hosts it cannot reach: those with running sessions when last
+     * listed, and those it knows nothing of, but not one whose daemon was removed, where nothing can run (US-2.1.4).
+     */
     runningSessions(): RunningSessions {
         const { hosts, sessions } = this.store.getState();
-        let count = 0;
-        let reached = 0;
-        const unreachable: string[] = [];
-        for (const host of hosts) {
-            const running = (sessions.get(host.id) ?? []).filter(isRunning).length;
-            if (running > 0 && isConnected(host)) {
-                count += running;
-                reached += 1;
-            } else if (running > 0) {
-                unreachable.push(host.destination);
-            }
-        }
-        return { sessions: count, hosts: reached, unreachable };
+        const counted = hosts.map((host) => ({
+            host,
+            name: host.destination,
+            running: (sessions.get(host.id) ?? []).filter(isRunning).length,
+        }));
+        const reached = counted.filter(({ host, running }) => isConnected(host) && running > 0);
+        const others = counted.filter(({ host }) => !isConnected(host));
+        const unlisted = others.filter(({ host, running }) => running === 0 && host.daemonRemoved !== true);
+        return {
+            sessions: reached.reduce((total, { running }) => total + running, 0),
+            hosts: reached.length,
+            unreachable: others.filter(({ running }) => running > 0).map(({ name }) => name),
+            ...(unlisted.length === 0 ? {} : { unlisted: unlisted.map(({ name }) => name) }),
+        };
     }
 
     /**

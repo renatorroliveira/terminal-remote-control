@@ -55,10 +55,13 @@ export class QuitFlow {
         void this.#options.controls.quitNoticeOpened();
     }
 
-    /** Quit and Stop All Sessions: asks first, or quits at once when no session runs. */
+    /**
+     * Quit and Stop All Sessions: asks first, or quits at once when no session runs. With a host not connected it asks
+     * too, as quitting at once would say that nothing runs there, which it cannot know.
+     */
     requestStopAll(): void {
         const running = this.#options.workspace.runningSessions();
-        if (!anyRunning(running)) {
+        if (!anyRunning(running) && running.unlisted === undefined) {
             this.quit();
             return;
         }

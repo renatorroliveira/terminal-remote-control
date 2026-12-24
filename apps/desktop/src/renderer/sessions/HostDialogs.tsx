@@ -17,11 +17,10 @@ import { isInstallRoot } from '../../shared/hosts';
 import type { Shell } from '../app/shell';
 import { BUTTON, PRIMARY_BUTTON } from '../ui/buttons';
 import styles from '../ui/dialog.module.css';
-import { keepReadOnly } from '../ui/read-only-text';
-import { forgetMessages, hostKeyDialogMessages, installRootMessages } from './host-messages';
-import { sidebarMessages } from './messages';
+import { HostKeyDialog } from './HostKeyDialog';
+import { forgetMessages, installRootMessages } from './host-messages';
 import type { WorkspaceController } from './workspace-controller';
-import type { HostEntry } from './workspace-model';
+import { type HostEntry, isConnected } from './workspace-model';
 
 /** What the host dialogs act on. */
 export interface HostDialogsProps {
@@ -40,60 +39,6 @@ export function HostDialogs({ workspace, shell }: HostDialogsProps) {
             <ForgetHostDialog workspace={workspace} shell={shell} />
             <InstallRootDialog workspace={workspace} shell={shell} />
         </>
-    );
-}
-
-/**
- * Asks whether to trust an unknown host key (US-1.2.1), with no time limit: the host, the key type and the SHA-256
- * fingerprint in a read-only field the user can select and copy. Trust records the key in known_hosts; Reject or
- * Escape aborts the connection.
- */
-function HostKeyDialog({ workspace }: Pick<HostDialogsProps, 'workspace'>) {
-    const intl = useIntl();
-    const host = useStore(workspace.store, (state) => state.hosts.find((entry) => entry.state.status === 'host-key'));
-    const key = host?.state.status === 'host-key' ? host.state.key : undefined;
-    const reject = (): void => {
-        if (host !== undefined) {
-            workspace.rejectHostKey(host.id);
-        }
-    };
-    return (
-        <ModalOverlay
-            isOpen={key !== undefined}
-            onOpenChange={(open) => open || reject()}
-            className={styles['overlay'] ?? ''}
-        >
-            <Modal className={styles['modal'] ?? ''}>
-                {host !== undefined && key !== undefined && (
-                    <Dialog role="alertdialog" aria-describedby="trc-host-key-text" className={styles['dialog'] ?? ''}>
-                        <Heading slot="title" className={styles['heading'] ?? ''}>
-                            {intl.formatMessage(hostKeyDialogMessages.title, { host: host.destination })}
-                        </Heading>
-                        <p id="trc-host-key-text" className={styles['text']}>
-                            {intl.formatMessage(hostKeyDialogMessages.explanation, {
-                                host: host.destination,
-                                type: key.type,
-                            })}
-                        </p>
-                        <TextField value={key.fingerprint} className={styles['field'] ?? ''}>
-                            <Label>{intl.formatMessage(hostKeyDialogMessages.fingerprint)}</Label>
-                            <Input ref={keepReadOnly} autoFocus className={styles['input'] ?? ''} />
-                        </TextField>
-                        <div className={styles['actions']}>
-                            <Button className={BUTTON} onPress={reject}>
-                                {intl.formatMessage(sidebarMessages.reject)}
-                            </Button>
-                            <Button
-                                className={PRIMARY_BUTTON}
-                                onPress={() => workspace.acceptHostKey(host.id, key.fingerprint)}
-                            >
-                                {intl.formatMessage(sidebarMessages.trust)}
-                            </Button>
-                        </div>
-                    </Dialog>
-                )}
-            </Modal>
-        </ModalOverlay>
     );
 }
 
@@ -138,10 +83,10 @@ function ForgetHostDialog(props: HostDialogsProps) {
                             {intl.formatMessage(forgetMessages.title, { host: host.destination })}
                         </Heading>
                         <p id="trc-forget-text" className={styles['text']}>
-                            {intl.formatMessage(forgetMessages.body, {
-                                host: host.destination,
-                                root: host.installRoot,
-                            })}
+                            {intl.formatMessage(
+                                isConnected(host) ? forgetMessages.body : forgetMessages.bodyNotConnected,
+                                { host: host.destination, root: host.installRoot },
+                            )}
                         </p>
                         <div className={styles['actions']}>
                             <Button autoFocus className={BUTTON} onPress={close}>

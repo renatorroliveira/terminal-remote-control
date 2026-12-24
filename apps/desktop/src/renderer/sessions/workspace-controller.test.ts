@@ -49,10 +49,6 @@ class FakeClient implements WorkspaceClient {
         }
     }
 
-    retry(hostId: string): void {
-        this.calls.push(`retry ${hostId}`);
-    }
-
     stopRetrying(hostId: string): void {
         this.calls.push(`stop-retrying ${hostId}`);
     }
@@ -422,8 +418,18 @@ describe('WorkspaceController: retrying (US-2.2.3, US-2.3.3)', () => {
         const entry = workspace.store.getState().hosts[0] ?? fail();
         expect(workspace.connectionAction(entry)).toBe('retry');
         workspace.toggleConnection(host.id);
+        expect(client.targets.at(-1)).toEqual([host.id, { destination: 'devbox-1', installRoot: '~/.trc' }]);
         workspace.stopRetrying(host.id);
-        expect(client.calls).toEqual([`retry ${host.id}`, `stop-retrying ${host.id}`]);
+        expect(client.calls).toEqual([`stop-retrying ${host.id}`]);
+    });
+
+    it('retries at the install location the user moved the host to while it waited (US-1.4.3)', async () => {
+        const { client, workspace } = setup();
+        const host = await workspace.addHost('devbox-1');
+        client.states.get(host.id)?.(reconnecting(2));
+        await workspace.moveInstallRoot(host.id, '/scratch/trc');
+        workspace.toggleConnection(host.id);
+        expect(client.targets).toEqual([[host.id, { destination: 'devbox-1', installRoot: '/scratch/trc' }]]);
     });
 
     it('connects This computer without SSH and names it, first among the hosts (US-4.1, US-4.2.1, P-59)', async () => {

@@ -21,6 +21,13 @@
         cursor: default;
     }
 
+    /* A button that is on, apart from one that is off by more than its hue (WCAG 1.4.11). */
+    :where(.button)[aria-pressed='true'] {
+        border-color: var(--trc-color-accent);
+        background: var(--trc-color-accent);
+        color: var(--trc-color-accent-text);
+    }
+
     .primary {
         border-color: var(--trc-color-primary-border);
         background: var(--trc-color-primary);
@@ -32,10 +39,19 @@
         filter: brightness(1.25);
     }
 
-    .primary[data-disabled] {
+    .primary:is([data-disabled], [aria-disabled='true']) {
         border-color: var(--trc-color-border);
         background: var(--trc-color-background);
         color: var(--trc-color-text-muted);
         filter: none;
+        cursor: default;
+    }
+
+    /* The system grays only a button that is really disabled. */
+    @media (forced-colors: active) {
+        .primary[aria-disabled='true'] {
+            border-color: GrayText;
+            color: GrayText;
+        }
     }
 }

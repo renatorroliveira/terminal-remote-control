@@ -13,7 +13,7 @@ import { serviceText, uptimeText } from './daemon-text';
 import { hostStateText } from './host-state-text';
 import { persistenceFailureMessages } from './restore-messages';
 import type { WorkspaceController } from './workspace-controller';
-import { type HostEntry, hostGroups } from './workspace-model';
+import { type HostEntry, hostGroups, isConnected, sessionsKnown } from './workspace-model';
 
 /** How often the shown uptime is brought up to date, as it shows whole minutes at most. */
 const UPTIME_REFRESH_MS = 60_000;
@@ -26,7 +26,8 @@ export interface DaemonDialogsProps {
 
 /**
  * The dialogs about a host's daemon: its details, with Upgrade, Restart and Remove (US-3.3.1, US-3.3.2), and the
- * confirmation before Remove daemon from host, which lists the sessions that stop and the data deleted (US-3.3.3).
+ * confirmation before Remove daemon from host, which lists the sessions that stop, or says that TRC can't tell which
+ * they are, and the data deleted (US-3.3.3).
  */
 export function DaemonDialogs(props: DaemonDialogsProps) {
     const dialog = useStore(props.shell.state, (state) => state.hostDialog);
@@ -175,16 +176,33 @@ function RemoveDialog({ host, shell, workspace, onClose }: HostDialogProps) {
     const state = useStore(workspace.store);
     const sessions = hostGroups(state).find((group) => group.host.id === host.id)?.sessions ?? [];
     const running = sessions.filter((item) => item.session.state === 'running' || item.session.state === 'starting');
+    const known = sessionsKnown(state, host);
     const remove = (): void => {
         onClose();
         void shell.removeDaemon(host.id);
     };
     return (
-        <Dialog role="alertdialog" aria-describedby="trc-remove-data" className={styles['dialog'] ?? ''}>
+        <Dialog
+            role="alertdialog"
+            aria-describedby="trc-remove-sessions trc-remove-data"
+            className={styles['dialog'] ?? ''}
+        >
             <Heading slot="title" className={styles['heading'] ?? ''}>
                 {intl.formatMessage(removeMessages.title, { host: host.destination })}
             </Heading>
-            <p className={styles['text']}>{intl.formatMessage(removeMessages.sessions, { count: running.length })}</p>
+            <p id="trc-remove-sessions" className={styles['text']}>
+                {known
+                    ? intl.formatMessage(removeMessages.sessions, { count: running.length })
+                    : intl.formatMessage(removeMessages.unknownSessions, {
+                          connected: isConnected(host) ? 'yes' : 'no',
+                          host: host.destination,
+                      })}
+            </p>
+            {!known && running.length > 0 && (
+                <p className={styles['text']}>
+                    {intl.formatMessage(removeMessages.lastSessions, { count: running.length })}
+                </p>
+            )}
             {running.length > 0 && (
                 <ul className={own['sessions']}>
                     {running.map((item) => (

@@ -607,7 +607,7 @@ describe('App: reconnecting hosts (US-2.2)', () => {
         client.push('host-0', { status: 'reconnecting', attempt: 2, nextAttemptAt: 0, failure: undefined });
         await expect.element(screen.getByRole('treeitem', { name: 'bash, Reconnecting' })).toBeInTheDocument();
         await screen.getByRole('button', { name: 'Reconnect devbox-1 now' }).click();
-        expect(client.calls.at(-1)).toBe('retry host-0');
+        expect(client.calls.at(-1)).toBe('connect host-0 devbox-1');
         await hostMenu(screen, 'Stop reconnecting to devbox-1');
         expect(client.calls.at(-1)).toBe('stop-retrying host-0');
     });

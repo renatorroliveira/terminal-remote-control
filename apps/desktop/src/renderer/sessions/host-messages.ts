@@ -1,5 +1,6 @@
 import { defineMessage, defineMessages } from 'react-intl';
 import type { ConnectStep } from '../../shared/connection';
+import type { KeyOwner } from './host-key-owner';
 
 /** This computer's name, wherever a host is named (US-4.2.1). */
 export const thisComputerMessage = defineMessage({
@@ -70,23 +71,33 @@ export const hostActionMessages = {
     }),
 };
 
+/** Who presented a key, for the texts that name it: `machine` is what ssh calls it, and `host` what the user does. */
+type KeyOwnerValues = { owner: KeyOwner; host: string; machine: string };
+
 /** The host key dialog (US-1.2.1). */
 export const hostKeyDialogMessages = {
-    title: defineMessage<{ host: string }>({
+    title: defineMessage<KeyOwnerValues>({
         id: 'hostKey.title',
-        defaultMessage: 'Trust the host key of {host}?',
-        description: 'Dialog title.',
+        defaultMessage:
+            '{owner, select, jump {Trust the host key of {machine}, the jump host on the way to {host}?} alias {Trust the host key of {host} ({machine})?} other {Trust the host key of {host}?}}',
+        description:
+            'Dialog title. An alias is a host the user’s SSH configuration names; its real name or address follows in parentheses.',
     }),
-    explanation: defineMessage<{ host: string; type: string }>({
+    explanation: defineMessage<KeyOwnerValues & { type: string }>({
         id: 'hostKey.explanation',
         defaultMessage:
-            '{host} presented a {type} key that your known_hosts file doesn’t have. Compare its fingerprint with one from the host’s administrator before you trust it.',
+            '{owner, select, jump {{machine}, the jump host on the way to {host}, presented a {type} key that your known_hosts file doesn’t have.} alias {{host} ({machine}) presented a {type} key that your known_hosts file doesn’t have.} other {{host} presented a {type} key that your known_hosts file doesn’t have.}} Compare its fingerprint with one from {owner, select, jump {the jump host’s} other {the host’s}} administrator before you trust it.',
         description: 'Dialog text.',
     }),
     fingerprint: defineMessage({
         id: 'hostKey.fingerprint',
         defaultMessage: 'SHA-256 fingerprint',
         description: 'Label of the read-only field holding the fingerprint.',
+    }),
+    trustWaits: defineMessage({
+        id: 'hostKey.trustWaits',
+        defaultMessage: 'Available a second after the question appears, so a double click can’t trust a key unread.',
+        description: 'Why the Trust button is unavailable at first, for screen readers.',
     }),
 };
 
@@ -102,6 +113,13 @@ export const forgetMessages = {
         defaultMessage:
             'TRC removes {host} from your hosts and closes its connection. If you leave them, its sessions keep running on the host, and adding it again shows them. Otherwise TRC stops them, deletes the daemon and what it wrote in {root} on the host, and then forgets it.',
         description: 'Says what each way of forgetting a host deletes and what it keeps (US-3.3.4).',
+    }),
+    bodyNotConnected: defineMessage<{ host: string; root: string }>({
+        id: 'forget.bodyNotConnected',
+        defaultMessage:
+            'TRC removes {host} from your hosts. TRC isn’t connected to {host}, so it can’t tell which sessions run there. If you leave them, any sessions keep running on the host, and adding it again shows them. Otherwise TRC connects, stops all of them, deletes the daemon and what it wrote in {root} on the host, and then forgets it.',
+        description:
+            'Says what each way of forgetting a host deletes and what it keeps, for a host that is not connected (US-3.3.4).',
     }),
     confirm: defineMessage({
         id: 'forget.confirm',
