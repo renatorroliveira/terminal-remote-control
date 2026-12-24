@@ -3,6 +3,7 @@ import { type IntlShape, useIntl } from 'react-intl';
 import { useStore } from 'zustand';
 import type { ScreenReaderMode } from '../../../shared/accessibility';
 import type { ThemePreference } from '../../../shared/display';
+import { SIDEBAR_WIDTH } from '../../../shared/layout';
 import { SETTINGS_LIMITS, type Settings } from '../../../shared/settings';
 import { TERMINAL_APPEARANCE_LIMITS, type TerminalAppearance } from '../../../shared/terminal-appearance';
 import { TERMINAL_ZOOM } from '../../../shared/terminal-zoom';
@@ -41,6 +42,9 @@ export function SettingControl({ id, shell, settings, workspace }: SettingContro
     const current = useStore(settings.state);
     if (id === 'screenReaderMode') {
         return <ScreenReaderModeSetting shell={shell} />;
+    }
+    if (id === 'sidebarWidth') {
+        return <SidebarWidthSetting shell={shell} />;
     }
     if (id === 'clipboardWrites') {
         return (
@@ -85,7 +89,10 @@ const APPEARANCE = TERMINAL_APPEARANCE_LIMITS;
 
 const RENDERERS: Readonly<
     Record<
-        Exclude<SettingId, 'screenReaderMode' | 'defaultShell' | 'clipboardWrites' | 'shellIntegration' | 'shortcuts'>,
+        Exclude<
+            SettingId,
+            'screenReaderMode' | 'sidebarWidth' | 'defaultShell' | 'clipboardWrites' | 'shellIntegration' | 'shortcuts'
+        >,
         Renderer
     >
 > = {
@@ -360,6 +367,24 @@ function ScreenReaderModeSetting({ shell }: { readonly shell: Shell }) {
                 setMode(chosen);
                 void shell.setScreenReaderMode(chosen);
             }}
+        />
+    );
+}
+
+/**
+ * The sidebar's width, which is part of the window's layout and not one of `config.json`'s settings: the way to change it
+ * with a pointer without dragging (US-1.6.3, A11Y-11.3, WCAG 2.5.7).
+ */
+function SidebarWidthSetting({ shell }: { readonly shell: Shell }) {
+    const intl = useIntl();
+    const width = useStore(shell.state, (state) => state.sidebarWidth);
+    return (
+        <NumberSetting
+            {...text(intl, 'sidebarWidth')}
+            value={width}
+            {...range(SIDEBAR_WIDTH, 10)}
+            betweenSteps
+            onChange={(chosen) => void shell.setSidebarWidth(chosen)}
         />
     );
 }

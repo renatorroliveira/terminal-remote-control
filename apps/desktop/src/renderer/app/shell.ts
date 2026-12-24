@@ -4,6 +4,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ScreenReaderMode } from '../../shared/accessibility';
 import type { GuideSection } from '../../shared/guide';
 import type { CommandId, Keymap } from '../../shared/keymap';
+import { SIDEBAR_WIDTH } from '../../shared/layout';
 import type { LinkCheck } from '../../shared/links';
 import { DEFAULT_SETTINGS, keymapFor, type Settings } from '../../shared/settings';
 import { nextZoom, TERMINAL_ZOOM, type ZoomChange } from '../../shared/terminal-zoom';
@@ -38,6 +39,7 @@ import type { NotificationCenter } from './notifications';
 import { clipboardWrittenMessage, copyCappedMessage } from './paste-messages';
 import { QuitFlow, type QuitFlowOptions } from './quit-flow';
 import { RegionCycler } from './regions';
+import { watchSessionDialog } from './session-dialog-watch';
 import { reportPersistenceFailures, reportRestores } from './session-reporter';
 import { SETTINGS_SEARCH_ATTRIBUTE } from './settings/settings-catalog';
 import type { SettingsStore } from './settings/settings-store';
@@ -137,6 +139,8 @@ export interface ShellState {
     readonly notificationsOpen: boolean;
     /** Whether the user hid the sidebar in a wide window (US-1.6.3). */
     readonly sidebarCollapsed: boolean;
+    /** The sidebar's width in a wide window, in CSS pixels, which its splitter and a setting change (US-1.6.3). */
+    readonly sidebarWidth: number;
     /** Whether the sidebar panel shows in a narrow window (A11Y-07.5). */
     readonly panelOpen: boolean;
     /** The host dialog open now: forgetting a host, or moving its install location. */
@@ -218,6 +222,7 @@ const INITIAL_STATE: ShellState = {
     switcherOpen: false,
     notificationsOpen: false,
     sidebarCollapsed: false,
+    sidebarWidth: SIDEBAR_WIDTH.initial,
     panelOpen: false,
     hostDialog: undefined,
     sessionDialog: undefined,
@@ -258,8 +263,6 @@ export class Shell {
     readonly state: StoreApi<ShellState> = createStore<ShellState>(() => INITIAL_STATE);
     readonly commands = new CommandRegistry();
     readonly notifications: NotificationCenter;
-    /** Where the sidebar's width and visibility are kept. */
-    readonly sidebar: SidebarSettings;
     /** Quitting: the first-quit notice and Quit and Stop All Sessions (US-2.1.4, US-2.1.5). */
     readonly quit: QuitFlow;
     /** The warning before the first session on a host that ends its sessions at logout (US-2.4.4). */
@@ -274,6 +277,8 @@ export class Shell {
     readonly #withoutAgent = new Set<string>();
     #keymap: Keymap;
     #bellTimer: number | undefined;
+    /** The sidebar's width as last kept, which a width that can't be kept gives way to. */
+    #keptSidebarWidth: number = SIDEBAR_WIDTH.initial;
     /** When each session last had input from another client. */
     readonly #peerInput = new Map<SessionKey, number>();
 
@@ -289,7 +294,6 @@ export class Shell {
         });
         this.#keymap = options.keymap;
         this.notifications = options.notifications;
-        this.sidebar = options.sidebar;
         this.#regions = new RegionCycler(options.document, { terminal: () => options.terminals.focusOpen() });
         this.#commandActions = new CommandActions({
             terminals: options.terminals,
@@ -315,8 +319,8 @@ export class Shell {
     }
 
     /**
-     * Starts the shell: the shortcut dispatcher, region focus memory, the saved sidebar visibility and host change
-     * reports. Returns the stopper.
+     * Starts the shell: the shortcut dispatcher, region focus memory, the saved sidebar width and visibility, and the
+     * reports of what changes. Returns the stopper.
      */
     start(): () => void {
         const view = this.#options.document.defaultView;
@@ -340,13 +344,18 @@ export class Shell {
         const stopFailures = reportActionFailures({ ...reporting, store: this.#options.workspace.store });
         const stopRestores = reportRestores({ ...reporting, store: this.#options.workspace.store });
         const stopPersistence = reportPersistenceFailures({ ...reporting, store: this.#options.workspace.store });
+        const stopDialog = watchSessionDialog({
+            ...reporting,
+            workspace: this.#options.workspace.store,
+            shell: this.state,
+        });
         const settings = this.#options.settings;
         const stopSettingsFailures =
             settings === undefined ? () => undefined : reportSettingsFailures(settings, reporting);
         const stopScreenReader =
             this.#options.screenReader?.onScreenReaderChanged((on) => this.#announceScreenReader(on)) ??
             (() => undefined);
-        void this.#options.sidebar.collapsed().then((sidebarCollapsed) => this.state.setState({ sidebarCollapsed }));
+        void this.#loadSidebar();
         const stopSettings = this.#followSettings();
         const stopLeaving = this.#options.workspace.whenOpened(() => this.#leaveSettings());
         const stopBackground = this.#background.start();
@@ -359,6 +368,7 @@ export class Shell {
             stopFailures();
             stopRestores();
             stopPersistence();
+            stopDialog();
             stopSettingsFailures();
             stopScreenReader();
             stopSettings();
@@ -474,7 +484,9 @@ export class Shell {
         const { intl, announcer, workspace } = this.#options;
         switch (notice.kind) {
             case 'copy-capped':
-                announcer.announce(intl.formatMessage(copyCappedMessage, { lines: notice.lines, cap: SELECTION_CAP }));
+                announcer.announce(
+                    intl.formatMessage(copyCappedMessage, { lines: notice.lines, cap: notice.seen ?? SELECTION_CAP }),
+                );
                 break;
             case 'clipboard-written': {
                 const host = workspace.store.getState().hosts.find((entry) => key.startsWith(`${entry.id}/`));
@@ -725,6 +737,32 @@ export class Shell {
         this.state.setState({ sidebarCollapsed });
         void this.#options.sidebar.setCollapsed(sidebarCollapsed);
         this.#announce(sidebarCollapsed ? shellAnnouncements.sidebarHidden : shellAnnouncements.sidebarShown);
+    }
+
+    /** Shows the sidebar at a width, such as while its splitter is dragged, without keeping it. */
+    resizeSidebar(sidebarWidth: number): void {
+        this.state.setState({ sidebarWidth });
+    }
+
+    /** Sets the sidebar's width and keeps it; one that can't be kept is undone and reported, as a setting's change is. */
+    async setSidebarWidth(sidebarWidth: number): Promise<void> {
+        this.resizeSidebar(sidebarWidth);
+        try {
+            await this.#options.sidebar.setWidth(sidebarWidth);
+            this.#keptSidebarWidth = sidebarWidth;
+        } catch {
+            this.resizeSidebar(this.#keptSidebarWidth);
+            this.#options.settings?.failures.setState((count) => count + 1, true);
+        }
+    }
+
+    async #loadSidebar(): Promise<void> {
+        const [sidebarCollapsed, sidebarWidth] = await Promise.all([
+            this.#options.sidebar.collapsed(),
+            this.#options.sidebar.width(),
+        ]);
+        this.#keptSidebarWidth = sidebarWidth;
+        this.state.setState({ sidebarCollapsed, sidebarWidth });
     }
 
     #registerCommands(): void {

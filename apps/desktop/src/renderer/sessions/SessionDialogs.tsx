@@ -1,5 +1,5 @@
 import type { ShellProfile } from '@trc/protocol';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type ReactElement, useEffect, useState } from 'react';
 import {
     Button,
     Dialog,
@@ -15,7 +15,7 @@ import {
 } from 'react-aria-components';
 import { useIntl } from 'react-intl';
 import { useStore } from 'zustand';
-import type { SessionDialog, Shell } from '../app/shell';
+import type { Shell } from '../app/shell';
 import { BUTTON, PRIMARY_BUTTON } from '../ui/buttons';
 import styles from '../ui/dialog.module.css';
 import { SelectField } from '../ui/select-field';
@@ -36,55 +36,54 @@ const SAVING_PROTOCOL = 3;
 
 /**
  * The dialogs about sessions: Rename (US-1.10.1), Session settings (US-3.2), Close (US-1.10.4) and New session
- * (US-1.7.2).
+ * (US-1.7.2). The modal is open only while it has something to show: one about a session that is gone would cover the
+ * app with nothing in it to close (A11Y-05.8).
  */
 export function SessionDialogs(props: SessionDialogsProps) {
-    const dialog = useStore(props.shell.state, (state) => state.sessionDialog);
     const close = (): void => props.shell.setSessionDialog(undefined);
+    const content = useDialogContent({ ...props, onClose: close });
     return (
         <ModalOverlay
-            isOpen={dialog !== undefined}
+            isOpen={content !== undefined}
             onOpenChange={(open) => open || close()}
             className={styles['overlay'] ?? ''}
         >
-            <Modal className={styles['modal'] ?? ''}>
-                {dialog !== undefined && <DialogFor dialog={dialog} onClose={close} {...props} />}
-            </Modal>
+            <Modal className={styles['modal'] ?? ''}>{content}</Modal>
         </ModalOverlay>
     );
 }
 
-interface DialogForProps extends SessionDialogsProps {
-    readonly dialog: SessionDialog;
+interface OpenDialogProps extends SessionDialogsProps {
     readonly onClose: () => void;
 }
 
-function DialogFor(props: DialogForProps) {
-    const { dialog } = props;
+/** What the session dialog shows; `undefined` when none is open, or its session is gone. */
+function useDialogContent(props: OpenDialogProps): ReactElement | undefined {
+    const dialog = useStore(props.shell.state, (state) => state.sessionDialog);
     const state = useStore(props.workspace.store);
-    const item =
-        dialog.kind === 'new'
-            ? undefined
-            : hostGroups(state)
-                  .flatMap((group) => group.sessions.map((entry) => ({ entry, host: group.host.destination })))
-                  .find(({ entry }) => entry.key === dialog.key);
+    if (dialog === undefined) {
+        return undefined;
+    }
     if (dialog.kind === 'new') {
         return <NewSessionForm {...props} hostId={dialog.hostId} />;
     }
-    if (item === undefined) {
-        return null;
+    const found = hostGroups(state)
+        .flatMap((group) => group.sessions.map((item) => ({ item, host: group.host.destination })))
+        .find(({ item }) => item.key === dialog.key);
+    if (found === undefined) {
+        return undefined;
     }
     switch (dialog.kind) {
         case 'rename':
-            return <RenameForm item={item.entry} {...props} />;
+            return <RenameForm item={found.item} {...props} />;
         case 'settings':
-            return <SessionSettingsForm item={item.entry} workspace={props.workspace} onClose={props.onClose} />;
+            return <SessionSettingsForm item={found.item} workspace={props.workspace} onClose={props.onClose} />;
         case 'close':
-            return <CloseConfirmation item={item.entry} host={item.host} {...props} />;
+            return <CloseConfirmation item={found.item} host={found.host} {...props} />;
     }
 }
 
-function RenameForm(props: DialogForProps & { readonly item: SessionItem }) {
+function RenameForm(props: OpenDialogProps & { readonly item: SessionItem }) {
     const intl = useIntl();
     const [name, setName] = useState(props.item.session.customName ?? '');
     const save = (event: FormEvent): void => {
@@ -118,7 +117,7 @@ function RenameForm(props: DialogForProps & { readonly item: SessionItem }) {
     );
 }
 
-function CloseConfirmation(props: DialogForProps & { readonly item: SessionItem; readonly host: string }) {
+function CloseConfirmation(props: OpenDialogProps & { readonly item: SessionItem; readonly host: string }) {
     const intl = useIntl();
     const confirm = (): void => {
         props.onClose();
@@ -150,7 +149,7 @@ interface NewSessionFields {
     readonly env: string;
 }
 
-function NewSessionForm(props: DialogForProps & { readonly hostId: string | undefined }) {
+function NewSessionForm(props: OpenDialogProps & { readonly hostId: string | undefined }) {
     const intl = useIntl();
     const hosts = useStore(props.workspace.store, (state) => state.hosts).filter(isConnected);
     const [hostId, setHostId] = useState(props.hostId ?? hosts[0]?.id);

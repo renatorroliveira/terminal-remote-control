@@ -267,8 +267,11 @@ export const UI_CONTRAST_PAIRS: readonly ContrastPair<UiPalette>[] = [
     ),
     { foreground: 'accentText', background: 'accent', minimum: TEXT },
     { foreground: 'primaryText', background: 'primary', minimum: TEXT },
+    // The primary buttons' edge, and the ring of the chosen radio button.
     { foreground: 'primaryBorder', background: 'background', minimum: NON_TEXT },
     { foreground: 'primaryBorder', background: 'surface', minimum: NON_TEXT },
+    // A button that is on beside one that is off, such as Find's Match case.
+    { foreground: 'accent', background: 'secondary', minimum: NON_TEXT },
     { foreground: 'secondaryText', background: 'secondary', minimum: TEXT },
     { foreground: 'secondaryBorder', background: 'background', minimum: NON_TEXT },
     { foreground: 'secondaryBorder', background: 'surface', minimum: NON_TEXT },

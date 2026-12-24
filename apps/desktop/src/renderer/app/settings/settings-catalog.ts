@@ -45,6 +45,7 @@ const GROUP_OF: Readonly<Record<SettingId, SettingGroup>> = {
     cursorStyle: 'appearance',
     cursorWidth: 'appearance',
     cursorBlink: 'appearance',
+    sidebarWidth: 'appearance',
     tabFocusMode: 'keyboard',
     plainF6: 'keyboard',
     ctrlCCopies: 'keyboard',

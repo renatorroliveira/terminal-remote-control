@@ -21,6 +21,7 @@ import { AppProviders } from './AppProviders';
 import { NotificationCenter } from './notifications';
 import { SettingsStore } from './settings/settings-store';
 import { Shell } from './shell';
+import type { WindowFrame } from './TitleStrip';
 
 /** A connected host's state. */
 export const CONNECTED = { status: 'connected', daemon: { version: '0.1.0', sha256: 'ab', proto: 1 } } as const;
@@ -58,8 +59,20 @@ export class RecordingSettingsSource {
     }
 }
 
+/** What a test's window has besides the app, and how its `config.json` answers. */
+export interface RenderAppOptions {
+    /** The frame the app draws itself on Linux. */
+    readonly frame?: WindowFrame;
+    /** Keeps the sidebar's width, or refuses it, as on a read-only disk; it is kept unless this says otherwise. */
+    readonly keepWidth?: () => Promise<void>;
+}
+
 /** Renders the whole app over test doubles, with a shell recording what it saves and speaks. */
-export function renderApp(savedWidth = 400, sessions: readonly SessionInfo[] = [bashSession('a')]) {
+export function renderApp(
+    savedWidth = 400,
+    sessions: readonly SessionInfo[] = [bashSession('a')],
+    options: RenderAppOptions = {},
+) {
     const client = new FakeWorkspaceClient(sessions);
     const terminals = new FakeTerminalHost([bashSession('b')]);
     const workspace = new WorkspaceController(client, terminals, new FakeKnownHostStore());
@@ -76,7 +89,7 @@ export function renderApp(savedWidth = 400, sessions: readonly SessionInfo[] = [
             width: () => Promise.resolve(savedWidth),
             setWidth: (width: number) => {
                 saved.push(width);
-                return Promise.resolve();
+                return options.keepWidth?.() ?? Promise.resolve();
             },
             collapsed: () => Promise.resolve(false),
             setCollapsed: (collapsed: boolean) => {
@@ -110,7 +123,7 @@ export function renderApp(savedWidth = 400, sessions: readonly SessionInfo[] = [
         quits,
         rendered: render(
             <AppProviders locale="en">
-                <App workspace={workspace} terminals={terminals} shell={shell} />
+                <App workspace={workspace} terminals={terminals} shell={shell} frame={options.frame} />
             </AppProviders>,
         ),
     };

@@ -15,4 +15,8 @@ describe('windowTitle (A11Y-01.5)', () => {
             'a]0;evilb — h — Terminal Remote Control',
         );
     });
+
+    it('strips the characters that would show the host’s name in another order (SEC-06.4)', () => {
+        expect(windowTitle({ session: 'a\u202eb', host: 'h' })).toBe('ab — h — Terminal Remote Control');
+    });
 });

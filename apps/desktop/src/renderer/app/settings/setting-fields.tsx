@@ -71,27 +71,35 @@ export function SwitchSetting(
     );
 }
 
-/** A numeric setting, as a spin button that keeps the value within its range. */
+/**
+ * A numeric setting, as a spin button that keeps the value within its range, and on a step of its buttons unless
+ * `betweenSteps` is set.
+ */
 export function NumberSetting(
     props: Described & {
         readonly value: number;
         readonly min: number;
         readonly max: number;
         readonly step: number;
+        /** Whether a value may lie between the steps, as the width a drag ends at does. */
+        readonly betweenSteps?: boolean;
         readonly onChange: (value: number) => void;
     },
 ) {
+    const change = (typed: number): void => {
+        const value = Math.min(props.max, Math.max(props.min, typed));
+        if (Number.isFinite(value) && value !== props.value) {
+            props.onChange(value);
+        }
+    };
     return (
         <NumberField
             value={props.value}
             minValue={props.min}
             maxValue={props.max}
             step={props.step}
-            onChange={(value) => {
-                if (Number.isFinite(value) && value !== props.value) {
-                    props.onChange(value);
-                }
-            }}
+            commitBehavior={props.betweenSteps === true ? 'validate' : 'snap'}
+            onChange={change}
             className={styles['setting'] ?? ''}
         >
             <Label className={styles['label'] ?? ''}>{props.label}</Label>

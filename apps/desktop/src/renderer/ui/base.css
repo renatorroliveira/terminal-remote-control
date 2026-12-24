@@ -41,6 +41,24 @@
     }
 }
 
+/*
+ * A Windows contrast theme replaces every color the app chose with its own, and paints even a transparent border, so
+ * nothing may show a state by such a color alone. What the keyboard is on in a menu or a list, and a button that is
+ * current or on, take the theme's highlight here, for every component; other states are drawn where the component's
+ * styles are (A11Y-06.6, A11Y-07.3).
+ */
+@media (forced-colors: active) {
+    :is([role='menuitem'], [role='option'])[data-focused],
+    [aria-current]:not([aria-current='false']),
+    [aria-pressed='true'] {
+        border-color: Highlight;
+        outline-color: CanvasText;
+        background: Highlight;
+        color: HighlightText;
+        forced-color-adjust: none;
+    }
+}
+
 :root[data-reduced-motion='true'] *,
 :root[data-reduced-motion='true'] *::before,
 :root[data-reduced-motion='true'] *::after {

@@ -108,4 +108,23 @@
     .add:hover {
         border-color: var(--trc-color-border);
     }
+
+    /* A contrast theme paints the rows' transparent borders, and the open session's looked like the others'. */
+    @media (forced-colors: active) {
+        .host,
+        .session {
+            border-color: Canvas;
+        }
+
+        .host:hover,
+        .session:hover {
+            border-color: CanvasText;
+        }
+
+        .session[aria-selected='true'] {
+            padding-inline-start: calc(0.5rem - 5px);
+            border-color: Highlight;
+            border-inline-start-width: 6px;
+        }
+    }
 }

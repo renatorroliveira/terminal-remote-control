@@ -12,7 +12,8 @@ import {
     FakeTerminalHost,
     FakeWorkspaceClient,
 } from '../sessions/workspace-test-doubles';
-import { themeStyleSheet } from '../ui/themes';
+import { contrastBetween, drawnAt, NON_TEXT_CONTRAST } from '../ui/drawn-test-tools';
+import { THEMES, themeStyleSheet } from '../ui/themes';
 import { AppProviders } from './AppProviders';
 import { FindBar } from './FindBar';
 import { NotificationCenter } from './notifications';
@@ -92,4 +93,22 @@ describe('FindBar: find in the terminal (US-1.13, A11Y-03.6)', () => {
             .element(screen.getByRole('button', { name: 'Match case' }))
             .toHaveAttribute('aria-pressed', 'false');
     });
+
+    it.each(Object.keys(THEMES))(
+        'draws an option that is on apart from one that is off in %s (WCAG 1.4.11)',
+        async (theme) => {
+            const { screen, shell } = await renderFind();
+            document.documentElement.dataset['theme'] = theme;
+            shell.openFind();
+            const on = screen.getByRole('button', { name: 'Match case' });
+            const off = screen.getByRole('button', { name: 'Regular expression' });
+            await on.click();
+            await expect.element(on).toHaveAttribute('aria-pressed', 'true');
+            await userEvent.unhover(on);
+            const colors = [await drawnAt(on.element(), 4), await drawnAt(off.element(), 4)] as const;
+            expect(contrastBetween(...colors), `drawn ${colors.join(' and ')}`).toBeGreaterThanOrEqual(
+                NON_TEXT_CONTRAST,
+            );
+        },
+    );
 });

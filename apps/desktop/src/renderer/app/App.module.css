@@ -16,6 +16,9 @@
     }
 
     .workspace {
+        /* How far the splitter lies over the sidebar, whose scroll bars stop short of it; the rest lies over the
+           terminal's padding, which the bars and the settings in the terminal's place keep clear too (A11Y-11.3). */
+        --trc-splitter-reach: 11px;
         position: relative;
         display: grid;
         flex: 1 1 auto;

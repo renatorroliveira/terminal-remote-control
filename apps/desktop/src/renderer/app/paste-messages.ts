@@ -20,7 +20,7 @@ export const pasteMessages = {
 /** A copy past the selection cap (A11Y-04.7). */
 export const copyCappedMessage = defineMessage<{ lines: number; cap: number }>({
     id: 'copy.capped',
-    defaultMessage: 'Copied all {lines, number} lines. Assistive technology sees the first {cap, number}.',
+    defaultMessage: 'Copied all {lines, number} lines. Assistive technology sees {cap, number} of them.',
     description: 'Announced after a copy of more lines than the OS sees selected.',
 });
 

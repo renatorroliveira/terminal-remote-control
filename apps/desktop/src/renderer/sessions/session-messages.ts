@@ -141,6 +141,19 @@ export const renameMessages = {
     cancel: defineMessage({ id: 'rename.cancel', defaultMessage: 'Cancel', description: 'Button.' }),
 };
 
+/** Why a Rename, Session settings or Close dialog closed by itself (A11Y-05.8). */
+export const sessionDialogClosedMessage = defineMessage<{
+    session: string;
+    host: string;
+    why: 'ended' | 'closed' | 'disconnected';
+}>({
+    id: 'sessionDialog.closed',
+    defaultMessage:
+        '{why, select, ended {{session} on {host} ended and left the list, so its dialog closed.} disconnected {TRC disconnected from {host}, so the dialog about {session} closed.} other {{session} on {host} was closed, so its dialog closed too.}}',
+    description:
+        'Announced and listed when a dialog about a session closes by itself: the session ended, another client closed it, or its host disconnected.',
+});
+
 /** The Close confirmation (US-1.10.4, A11Y-11.9). */
 export const closeMessages = {
     title: defineMessage<{ session: string }>({

@@ -3,6 +3,7 @@
         position: absolute;
         inset: 0;
         z-index: 2;
+        container-type: inline-size;
         overflow: auto;
         background: var(--trc-color-background);
         color: var(--trc-color-text);
@@ -58,7 +59,8 @@
         font-weight: 600;
     }
 
-    @media (width <= 720px) {
+    /* The space beside the sidebar decides, not the window: below this, the settings' column is under 300 px. */
+    @container (width < 760px) {
         .frame {
             grid-template-columns: minmax(0, 1fr);
         }
@@ -142,7 +144,7 @@
     }
 
     .radio[data-selected]::before {
-        border: 6px solid var(--trc-color-primary);
+        border: 6px solid var(--trc-color-primary-border);
     }
 
     .radio[data-focus-visible] {

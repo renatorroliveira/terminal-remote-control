@@ -52,6 +52,36 @@
     .switch[data-disabled] .track {
         border-color: var(--trc-color-border);
     }
+
+    /* A contrast theme takes the backgrounds away, which are all that the knob and the fill are. */
+    @media (forced-colors: active) {
+        .track {
+            border-color: CanvasText;
+            background: Canvas;
+            forced-color-adjust: none;
+        }
+
+        .track::after {
+            background: CanvasText;
+        }
+
+        .switch[data-selected] .track {
+            border-color: Highlight;
+            background: Highlight;
+        }
+
+        .switch[data-selected] .track::after {
+            background: HighlightText;
+        }
+
+        .switch[data-disabled] .track {
+            border-color: GrayText;
+        }
+
+        .switch[data-disabled]:not([data-selected]) .track::after {
+            background: GrayText;
+        }
+    }
 }
 
 /* The app relays this setting, as Chromium's own media query misses it on Linux (A11Y-08.3). */

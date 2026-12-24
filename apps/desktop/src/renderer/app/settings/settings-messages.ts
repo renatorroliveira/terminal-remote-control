@@ -69,6 +69,7 @@ export const settingLabelMessages = defineMessages({
         description: 'Setting.',
     },
     terminalZoom: { id: 'setting.terminalZoom', defaultMessage: 'Text size, percent', description: 'Setting.' },
+    sidebarWidth: { id: 'setting.sidebarWidth', defaultMessage: 'Sidebar width, pixels', description: 'Setting.' },
     lineHeight: { id: 'setting.lineHeight', defaultMessage: 'Line height', description: 'Setting.' },
     letterSpacing: { id: 'setting.letterSpacing', defaultMessage: 'Letter spacing, pixels', description: 'Setting.' },
     cursorStyle: { id: 'setting.cursorStyle', defaultMessage: 'Cursor shape', description: 'Setting.' },
@@ -207,6 +208,12 @@ export const settingDescriptionMessages = defineMessages({
     minimumContrast: {
         id: 'setting.minimumContrast.description',
         defaultMessage: 'Colors programs choose are adjusted to keep at least this contrast.',
+        description: 'Setting description.',
+    },
+    sidebarWidth: {
+        id: 'setting.sidebarWidth.description',
+        defaultMessage:
+            'From 300 to 800. You can also drag the sidebar’s edge. A window up to 800 pixels wide shows the sidebar as a panel of its own width.',
         description: 'Setting description.',
     },
     cursorBlink: {

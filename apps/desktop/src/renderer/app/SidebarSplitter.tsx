@@ -26,14 +26,13 @@ const KEY_STEP = 10;
 /**
  * The APG window splitter on the sidebar's right edge (US-1.6.3): drag it, or focus it and press Left or Right
  * (10 px), Home (300 px) or End (800 px); Enter hides the sidebar and shows it again. It reports the width as its
- * value and in pixels as text, or that the sidebar is hidden.
+ * value and in pixels as text, or that the sidebar is hidden. It takes the pointer over 24 px (A11Y-11.3), so the width
+ * changes by how far it is dragged from where it was taken, and a click leaves it.
  */
 export function SidebarSplitter(props: SidebarSplitterProps) {
     const { width, controls, onResize, onResized, collapsed, onToggleCollapsed } = props;
     const intl = useIntl();
-    const dragging = useRef(false);
-    const pointerWidth = (event: PointerEvent<HTMLDivElement>): number =>
-        clampWidth(event.clientX - (event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0));
+    const drag = useRef<{ readonly from: number; readonly width: number; readonly moved: boolean }>(undefined);
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
         if (event.key === 'Enter' || (collapsed && event.key === 'ArrowRight')) {
             event.preventDefault();
@@ -50,19 +49,22 @@ export function SidebarSplitter(props: SidebarSplitterProps) {
     const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
         if (event.button === 0) {
             event.preventDefault();
-            dragging.current = true;
+            drag.current = { from: event.clientX, width, moved: false };
             capture(event);
         }
     };
     const onPointerMove = (event: PointerEvent<HTMLDivElement>): void => {
-        if (dragging.current) {
-            onResize(pointerWidth(event));
+        const { current } = drag;
+        if (current !== undefined && (current.moved || event.clientX !== current.from)) {
+            drag.current = { ...current, moved: true };
+            onResize(clampWidth(current.width + event.clientX - current.from));
         }
     };
     const onPointerUp = (event: PointerEvent<HTMLDivElement>): void => {
-        if (dragging.current) {
-            dragging.current = false;
-            onResized(pointerWidth(event));
+        const { current } = drag;
+        drag.current = undefined;
+        if (current?.moved === true) {
+            onResized(clampWidth(current.width + event.clientX - current.from));
         }
     };
     return (
@@ -78,6 +80,7 @@ export function SidebarSplitter(props: SidebarSplitterProps) {
             aria-valuemax={SIDEBAR_WIDTH.max}
             aria-valuetext={intl.formatMessage(collapsed ? splitterMessages.hidden : splitterMessages.value, { width })}
             className={styles['splitter']}
+            data-collapsed={collapsed ? '' : undefined}
             onKeyDown={onKeyDown}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}

@@ -1,10 +1,11 @@
 @layer components {
     .splitter {
+        --line: var(--trc-color-border);
         position: absolute;
         inset-block: 0;
-        inset-inline-start: max(0px, calc(var(--trc-sidebar-width) - 4px));
+        inset-inline-start: calc(var(--trc-sidebar-width) - var(--trc-splitter-reach));
         z-index: 1;
-        width: 8px;
+        width: 24px;
         cursor: col-resize;
         touch-action: none;
     }
@@ -13,16 +14,29 @@
     .splitter:focus-visible {
         background: linear-gradient(
             to right,
-            transparent 3px,
-            var(--trc-color-border) 3px,
-            var(--trc-color-border) 5px,
-            transparent 5px
+            transparent calc(var(--trc-splitter-reach) - 1px),
+            var(--line) calc(var(--trc-splitter-reach) - 1px),
+            var(--line) calc(var(--trc-splitter-reach) + 1px),
+            transparent calc(var(--trc-splitter-reach) + 1px)
         );
+    }
+
+    /* With the sidebar hidden only the keyboard uses it, and the pointer reaches the terminal below. */
+    .splitter[data-collapsed] {
+        inset-inline-start: 0;
+        width: 8px;
+        pointer-events: none;
     }
 
     .splitter:focus-visible {
         outline: var(--trc-focus-ring-width) solid var(--trc-color-focus-ring);
         outline-offset: 0;
+    }
+
+    @media (forced-colors: active) {
+        .splitter {
+            --line: Highlight;
+        }
     }
 
     @media (max-width: 800px) {

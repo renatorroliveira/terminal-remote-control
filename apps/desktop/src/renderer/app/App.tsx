@@ -1,9 +1,8 @@
-import { type CSSProperties, useCallback, useEffect, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect } from 'react';
 import { Button } from 'react-aria-components';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useStore } from 'zustand';
 import { APP_IDENTITY } from '../../shared/app-identity';
-import { SIDEBAR_WIDTH } from '../../shared/layout';
 import { shellMessages } from '../i18n/messages';
 import { ConnectionFailureDialog } from '../sessions/ConnectionFailureDialog';
 import { DaemonDialogs } from '../sessions/DaemonDialogs';
@@ -32,6 +31,7 @@ import { SettingsView } from './settings/SettingsView';
 import type { Shell } from './shell';
 import { ShellContext } from './shell-context';
 import { TitleStrip, type WindowFrame } from './TitleStrip';
+import { useWindowTitle } from './use-window-title';
 
 /** Where the terminal area hands its element. */
 export interface TerminalArea {
@@ -51,18 +51,20 @@ const SIDEBAR_ID = 'trc-sidebar';
 
 /**
  * The application shell (US-1.6.1): three regions, the sidebar, the terminal area and the status bar, that the
- * region shortcuts move between (A11Y-05.2). A splitter on the sidebar's edge sets its width from 300 to 800 px, and
- * Enter or the sidebar command hides it (US-1.6.3). In a narrow window the sidebar becomes a panel the Sessions and
- * hosts button shows and hides (A11Y-07.5). The command palette and the notification list open over it.
+ * region shortcuts move between (A11Y-05.2). A splitter on the sidebar's edge, or a setting, sets its width from 300 to
+ * 800 px, and Enter on the splitter or the sidebar command hides it (US-1.6.3). In a narrow window the sidebar becomes
+ * a panel the Sessions and hosts button shows and hides (A11Y-07.5). The command palette and the notification list open
+ * over it.
  */
 export function App({ workspace, terminals, shell, frame }: AppProps) {
     useEffect(() => shell.start(), [shell]);
-    useFocusRescue(workspace);
+    useFocusRescue(workspace, shell);
+    const title = useWindowTitle(workspace);
     return (
         <ShellContext.Provider value={shell}>
             <div className={styles['shell'] ?? ''}>
                 <h1 className={styles['title'] ?? ''}>{APP_IDENTITY.productName}</h1>
-                {frame !== undefined && <TitleStrip frame={frame} />}
+                {frame !== undefined && <TitleStrip frame={frame} title={title} />}
                 <WorkspaceArea workspace={workspace} terminals={terminals} shell={shell} />
                 <StatusBar workspace={workspace} shell={shell} />
                 <ConnectionFailureDialog workspace={workspace} />
@@ -86,7 +88,7 @@ function WorkspaceArea({ workspace, terminals, shell }: AppProps) {
     const panelOpen = useStore(shell.state, (state) => state.panelOpen);
     const settingsOpen = useStore(shell.state, (state) => state.settingsOpen);
     const sidebarCollapsed = useStore(shell.state, (state) => state.sidebarCollapsed);
-    const [width, setWidth] = useSidebarWidth(shell);
+    const width = useStore(shell.state, (state) => state.sidebarWidth);
     return (
         <div
             className={styles['workspace'] ?? ''}
@@ -110,8 +112,8 @@ function WorkspaceArea({ workspace, terminals, shell }: AppProps) {
                 controls={SIDEBAR_ID}
                 collapsed={sidebarCollapsed}
                 onToggleCollapsed={() => shell.toggleSidebar()}
-                onResize={setWidth}
-                onResized={(settled) => void shell.sidebar.setWidth(settled)}
+                onResize={(shown) => shell.resizeSidebar(shown)}
+                onResized={(settled) => void shell.setSidebarWidth(settled)}
             />
             <TerminalRegion workspace={workspace} terminals={terminals} shell={shell} />
         </div>
@@ -165,20 +167,39 @@ function TerminalRegion({ workspace, terminals, shell }: AppProps) {
     );
 }
 
-function useSidebarWidth(shell: Shell): readonly [number, (width: number) => void] {
-    const [width, setWidth] = useState<number>(SIDEBAR_WIDTH.initial);
+/**
+ * Gives focus a place when what had it is gone (A11Y-06.1): the open session, or the session a dialog was about, whose
+ * row or terminal the dialog would give focus back to. A closed dialog does that in the next frame, so this looks after it.
+ */
+function useFocusRescue(workspace: WorkspaceController, shell: Shell): void {
+    const open = useStore(workspace.store, (state) => state.open);
+    const dialog = useStore(shell.state, (state) => state.sessionDialog);
     useEffect(() => {
-        void shell.sidebar.width().then(setWidth);
-    }, [shell]);
-    return [width, setWidth];
+        if (open === undefined) {
+            rescueFocus(shell);
+        }
+    }, [open, shell]);
+    useEffect(
+        () => () => {
+            if (dialog !== undefined) {
+                requestAnimationFrame(() => rescueFocus(shell));
+            }
+        },
+        [dialog, shell],
+    );
 }
 
-function useFocusRescue(workspace: WorkspaceController): void {
-    const open = useStore(workspace.store, (state) => state.open);
-    useEffect(() => {
-        if (open === undefined && document.activeElement === document.body) {
-            const row = document.querySelector<HTMLElement>(`[${SESSION_TREE_ATTRIBUTE}] [tabindex="0"]`);
-            (row ?? document.querySelector<HTMLElement>(`[${ADD_HOST_ATTRIBUTE}]`))?.focus();
-        }
-    }, [open]);
+/** Moves focus from nowhere to the session list, else to the Add host field, or, with the sidebar hidden, the next region. */
+function rescueFocus(shell: Shell): void {
+    if (document.activeElement !== document.body) {
+        return;
+    }
+    const inSidebar = [`[${SESSION_TREE_ATTRIBUTE}] [tabindex="0"]`, `[${ADD_HOST_ATTRIBUTE}]`]
+        .map((selector) => document.querySelector<HTMLElement>(selector))
+        .find((element) => element?.checkVisibility() === true);
+    if (inSidebar === undefined || inSidebar === null) {
+        shell.run('region.next');
+    } else {
+        inSidebar.focus();
+    }
 }

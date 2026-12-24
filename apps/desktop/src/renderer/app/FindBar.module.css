@@ -4,7 +4,7 @@
         flex-wrap: wrap;
         align-items: flex-end;
         gap: 0.5rem;
-        padding: 0.5rem 0.75rem;
+        padding: 0.5rem 1.25rem;
         border-bottom: 1px solid var(--trc-color-border);
         background: var(--trc-color-surface);
         color: var(--trc-color-text);

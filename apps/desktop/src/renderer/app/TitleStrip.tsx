@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Button } from 'react-aria-components';
 import { useIntl } from 'react-intl';
-import { APP_IDENTITY } from '../../shared/app-identity';
+import { windowTitle } from '../../shared/window-title';
 import { BUTTON } from '../ui/buttons';
 import { MenuIcon } from '../ui/icons';
 import { titleStripMessages } from './shell-messages';
@@ -13,13 +13,20 @@ export interface WindowFrame {
     readonly openMenu: (at: { readonly x: number; readonly y: number }, byKeyboard: boolean) => void;
 }
 
+/** What the title strip shows and opens. */
+export interface TitleStripProps {
+    readonly frame: WindowFrame;
+    /** The window's title: the app's name alone unless a session is open (A11Y-01.5). */
+    readonly title?: string;
+}
+
 /**
  * The strip at the top of a Linux window, which the app draws itself (A11Y-13.4, S10): the Menu button, which holds
- * every menu, and the app's name, by which the window is dragged. The name is the window's title already, so assistive
+ * every menu, and the window's title, by which the window is dragged. The OS has the title already, so assistive
  * technology is not told it twice. F10 opens the menu too, except in the terminal, whose programs use it (A11Y-05). As a
  * menu bar does, the button gives focus back to where it was as the menu opens, so Copy and Paste act there (US-7.1.4).
  */
-export function TitleStrip({ frame }: { readonly frame: WindowFrame }) {
+export function TitleStrip({ frame, title = windowTitle(undefined) }: TitleStripProps) {
     const intl = useIntl();
     const button = useRef<HTMLButtonElement>(null);
     const before = useRef<HTMLElement>(null);
@@ -64,7 +71,7 @@ export function TitleStrip({ frame }: { readonly frame: WindowFrame }) {
                 {intl.formatMessage(titleStripMessages.menu)}
             </Button>
             <span aria-hidden="true" className={styles['title'] ?? ''}>
-                {APP_IDENTITY.productName}
+                {title}
             </span>
         </header>
     );

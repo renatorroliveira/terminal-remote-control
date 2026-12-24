@@ -1,6 +1,8 @@
 import axe from 'axe-core';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { contrastBetween, drawnAt, NON_TEXT_CONTRAST } from '../../ui/drawn-test-tools';
+import { THEMES } from '../../ui/themes';
 import { type AppScreen, connectedHost, installTokens, renderApp } from '../app-test-harness';
 import { SETTING_ENTRIES } from './settings-catalog';
 
@@ -82,6 +84,29 @@ describe('SettingsView: the settings in the content area (A11Y-10.3, US-1.6.7, P
         expect(view.scrollWidth).toBeLessThanOrEqual(view.clientWidth);
     });
 
+    it.each([
+        [801, 400],
+        [853, 400],
+        [1024, 400],
+        [1100, 400],
+        [1200, 400],
+        [1280, 800],
+    ])('is readable in a %i px window beside a %i px sidebar (A11Y-07.4, WCAG 1.4.10)', async (window, sidebar) => {
+        await page.viewport(window, 800);
+        const { client, shell, rendered } = renderApp(sidebar);
+        const screen = await rendered;
+        await connectedHost(screen, client);
+        await shell.openSettings();
+        const view = settingsView(screen);
+        for (const name of SECTIONS) {
+            await openSection(screen, name);
+            const heading = view.getByRole('heading', { level: 3, name }).element();
+            expect(heading.getBoundingClientRect().width, `${name}: the settings' column`).toBeGreaterThanOrEqual(300);
+            const { scrollWidth, clientWidth } = view.element();
+            expect(scrollWidth, `${name}: sideways scrolling`).toBeLessThanOrEqual(clientWidth);
+        }
+    });
+
     it('opens the same way from Command+, and the palette, and Escape returns focus where it was', async () => {
         await page.viewport(1400, 900);
         const { rendered } = renderApp();
@@ -153,6 +178,21 @@ describe('SettingsView: the settings in the content area (A11Y-10.3, US-1.6.7, P
         await expect
             .element(settingsView(screen).getByRole('button', { name: 'Sessions' }))
             .toHaveAttribute('aria-current', 'true');
+    });
+});
+
+describe('SettingsView: radio buttons (A11Y-07.1, WCAG 1.4.11)', () => {
+    it.each(Object.keys(THEMES))('draws the chosen one at 3:1 against the page in %s', async (theme) => {
+        await page.viewport(1400, 800);
+        onTestFinished(installTokens());
+        document.documentElement.dataset['theme'] = theme;
+        const { shell, rendered } = renderApp();
+        const screen = await rendered;
+        await shell.openSettings();
+        const chosen = settingsView(screen).getByText('Midnight', { exact: true });
+        await expect.element(chosen).toBeVisible();
+        const [ring, page_] = [await drawnAt(chosen.element(), 4), await drawnAt(chosen.element(), 21)];
+        expect(contrastBetween(ring, page_), `drawn ${ring} on ${page_}`).toBeGreaterThanOrEqual(NON_TEXT_CONTRAST);
     });
 });
 

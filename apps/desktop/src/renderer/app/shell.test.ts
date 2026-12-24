@@ -359,7 +359,13 @@ describe('Shell paste and copy (US-1.12.1, US-1.12.2, A11Y-04.7)', () => {
     it('announces a copy past the selection cap', async () => {
         const { shell, spoken } = await setup();
         shell.terminalNotice('host-0/a', { kind: 'copy-capped', lines: 6_000 });
-        expect(spoken).toEqual(['Copied all 6,000 lines. Assistive technology sees the first 5,000.']);
+        expect(spoken).toEqual(['Copied all 6,000 lines. Assistive technology sees 5,000 of them.']);
+    });
+
+    it('announces a copy of more lines than review mode shows at once', async () => {
+        const { shell, spoken } = await setup();
+        shell.terminalNotice('host-0/a', { kind: 'copy-capped', lines: 1_100, seen: 500 });
+        expect(spoken).toEqual(['Copied all 1,100 lines. Assistive technology sees 500 of them.']);
     });
 
     it('announces when a program writes the clipboard (SEC-06.1)', async () => {
