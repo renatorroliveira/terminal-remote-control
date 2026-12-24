@@ -30,6 +30,8 @@ const DISCARDING_FILES: ReadonlySet<string> = new Set(['/dev/null', 'none', 'nul
 /** A word of `ssh -G`'s file list that starts a path: absolute, home-relative, a Windows drive or a share. */
 const PATH_START = /^(?:[/~\\]|[A-Za-z]:[/\\])/;
 const MINIMUM: SshVersion = { major: 8, minor: 5 };
+/** The first version with `SessionType`, `StdinNull` and `ForkAfterAuthentication`. */
+const SESSION_OPTIONS: SshVersion = { major: 8, minor: 7 };
 const DEFAULT_PORT = 22;
 
 /** Reads the version from `ssh -V` output, or `undefined` when it is not OpenSSH. */
@@ -40,7 +42,15 @@ export function parseSshVersion(text: string): SshVersion | undefined {
 
 /** Whether the client has `KnownHostsCommand` with the presented key, which the host-key flow needs (8.5+). */
 export function supportsKnownHostsCommand(version: SshVersion): boolean {
-    return version.major > MINIMUM.major || (version.major === MINIMUM.major && version.minor >= MINIMUM.minor);
+    return isAtLeast(version, MINIMUM);
+}
+
+/**
+ * Whether the client has `SessionType`, `StdinNull` and `ForkAfterAuthentication` (8.7+): an older one refuses its whole
+ * configuration over an option it does not know, so the app must not name them to it.
+ */
+export function knowsSessionOptions(version: SshVersion): boolean {
+    return isAtLeast(version, SESSION_OPTIONS);
 }
 
 /**
@@ -88,6 +98,10 @@ export function splitFileList(list: string): string[] {
         }
     }
     return files;
+}
+
+function isAtLeast(version: SshVersion, minimum: SshVersion): boolean {
+    return version.major > minimum.major || (version.major === minimum.major && version.minor >= minimum.minor);
 }
 
 function collectValues(text: string): ReadonlyMap<string, readonly string[]> {

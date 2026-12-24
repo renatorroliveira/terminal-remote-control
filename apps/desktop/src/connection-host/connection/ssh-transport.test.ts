@@ -17,11 +17,21 @@ const HOST_KEY = 'AAAAC3NzaC1lZDI1NTE5AAAAIOeBZqCpE5nAcLCRA2jsRHu2UVxb3hdbZsX8jz
 
 /**
  * A stand-in for ssh: `-V` and `-G` answer as OpenSSH does for a host whose known_hosts is `/dev/null`, and a
- * connection saves its arguments, reports `HOST_KEY` through the helper's line, and fails the way BatchMode does.
+ * connection saves its arguments, reports `HOST_KEY` through the helper's line, and fails the way BatchMode does. Below
+ * 8.7 it refuses the options 8.7 brought, on the command line and in the `-F` file, as such a client does.
  */
-const FAKE_SSH = `#!/bin/sh
+const fakeSshScript = (version: string): string => `#!/bin/sh
 case " $* " in
-*" -V "*) echo "OpenSSH_9.9p1, LibreSSL 3.3.6" >&2; exit 0 ;;
+*" -V "*) echo "OpenSSH_${version}, LibreSSL 3.3.6" >&2; exit 0 ;;
+esac
+case ${version} in
+8.[56]*)
+    if { printf '%s\\n' "$@"; cat "$2"; } | grep -Eiq 'SessionType|StdinNull|ForkAfterAuthentication'; then
+        echo "command-line: line 0: Bad configuration option: sessiontype" >&2
+        exit 255
+    fi ;;
+esac
+case " $* " in
 *" -G "*) printf 'user me\\nhostname vm-1\\nport 22\\nuserknownhostsfile /dev/null\\nhashknownhosts no\\nproxyjump none\\n'; exit 0 ;;
 esac
 printf '%s\\n' "$@" > "$(dirname "$0")/args"
@@ -31,7 +41,7 @@ echo "Host key verification failed." >&2
 exit 255
 `;
 
-/** `FAKE_SSH` is an sh script, which Windows cannot run; the Windows app's ssh arrives with US-6.1.2 (E6). */
+/** The stand-in is an sh script, which Windows cannot run; the Windows app's ssh arrives with US-6.1.2 (E6). */
 const SH_SSH = process.platform !== 'win32';
 
 const TARGET = { destination: 'vm-1', installRoot: '~/.trc' } as const;
@@ -51,9 +61,9 @@ function runtime(home: string, ssh = '/usr/bin/ssh'): ConnectionRuntime {
     };
 }
 
-function fakeSsh(home: string): string {
+function fakeSsh(home: string, version = '9.9p1'): string {
     const ssh = join(home, 'ssh');
-    writeFileSync(ssh, FAKE_SSH);
+    writeFileSync(ssh, fakeSshScript(version));
     chmodSync(ssh, 0o755);
     return ssh;
 }
@@ -81,11 +91,12 @@ describe('SshTransport (US-1.2.2)', () => {
         async () => {
             const home = scratchHome();
             const transport = new SshTransport(runtime(home, fakeSsh(home)), TARGET, () => {});
-            const channel = await transport.open();
+            const { signal } = new AbortController();
+            const channel = await transport.open(signal);
             if ('failure' in channel) {
                 throw new Error(channel.failure.details);
             }
-            const closed = await transport.closed(channel);
+            const closed = await transport.closed(channel, signal);
             if (closed.kind !== 'host-key-unknown') {
                 throw new Error(`expected an unknown key, got ${closed.kind}`);
             }
@@ -121,6 +132,17 @@ describe.runIf(SH_SSH)('HostConnection host-key acceptance (US-1.2.1)', () => {
             failure: { kind: 'host-key-not-kept', host: 'vm-1', file: '~/.ssh/known_hosts', details: '' },
         });
         expect(states.filter((state) => state.status === 'host-key')).toHaveLength(1);
+        connection.close();
+    });
+});
+
+describe.runIf(SH_SSH)('HostConnection with the oldest clients the app takes (US-1.1.2)', () => {
+    it.each(['8.5p1', '8.6p1', '8.7p1'])('reaches the host with OpenSSH %s', async (version) => {
+        const home = scratchHome();
+        const listener = { state: () => {}, message: () => {}, output: () => {} };
+        const connection = new HostConnection(runtime(home, fakeSsh(home, version)), 'host-1', TARGET, listener);
+        await connection.connect();
+        expect(connection.state).toMatchObject({ status: 'host-key', key: { host: 'vm-1' } });
         connection.close();
     });
 });

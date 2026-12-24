@@ -29,8 +29,12 @@ export function expandHome(
 }
 
 /** The local OpenSSH version, `'missing'` when ssh is not installed, or `undefined` when it is not OpenSSH. */
-export async function readSshVersion(ssh: string, env: Environment): Promise<SshVersion | 'missing' | undefined> {
-    const ran = await runTool(ssh, ['-V'], env);
+export async function readSshVersion(
+    ssh: string,
+    env: Environment,
+    signal?: AbortSignal,
+): Promise<SshVersion | 'missing' | undefined> {
+    const ran = await runTool(ssh, ['-V'], env, signal);
     return ran.code === 'missing' ? 'missing' : parseSshVersion(`${ran.stderr}${ran.stdout}`);
 }
 
@@ -39,27 +43,29 @@ export async function readEffectiveConfig(
     ssh: string,
     args: readonly string[],
     env: Environment,
+    signal?: AbortSignal,
 ): Promise<EffectiveConfig | undefined> {
-    const ran = await runTool(ssh, args, env);
+    const ran = await runTool(ssh, args, env, signal);
     return ran.code === 0 ? parseEffectiveConfig(ran.stdout) : undefined;
 }
 
 /**
  * Local checks that explain a refused key, with `ssh-add` and `ssh-keygen` next to `ssh` and named as it is, with
- * `.exe` on Windows (US-1.3.1).
+ * `.exe` on Windows (US-1.3.1). They end when `signal` aborts.
  */
-export function createAuthProbes(toolDir: string, env: Environment, suffix = ''): AuthProbes {
+export function createAuthProbes(toolDir: string, env: Environment, suffix = '', signal?: AbortSignal): AuthProbes {
     const sshAdd = join(toolDir, `ssh-add${suffix}`);
     const sshKeygen = join(toolDir, `ssh-keygen${suffix}`);
+    const run = (program: string, args: readonly string[]): Promise<Ran> => runTool(program, args, env, signal);
     return {
-        agent: async () => agentState((await runTool(sshAdd, ['-l'], env)).code, suffix, env),
+        agent: async () => agentState((await run(sshAdd, ['-l'])).code, suffix, env),
         agentKeys: async () => {
-            const ran = await runTool(sshAdd, ['-L'], env);
+            const ran = await run(sshAdd, ['-L']);
             return ran.code === 0 ? ran.stdout.split(/\r?\n/).filter((line) => line !== '') : [];
         },
-        identity: (path) => probeIdentity(sshKeygen, expandHome(path), env),
+        identity: (path) => probeIdentity(expandHome(path), (args) => run(sshKeygen, args)),
         certificateExpired: async (path) => {
-            const ran = await runTool(sshKeygen, ['-L', '-f', expandHome(path)], env);
+            const ran = await run(sshKeygen, ['-L', '-f', expandHome(path)]);
             const until = VALID_UNTIL.exec(ran.stdout)?.[1];
             return ran.code === 0 && until !== undefined && new Date(until).getTime() < Date.now();
         },
@@ -80,7 +86,10 @@ export function agentState(code: Ran['code'], suffix: string, env: Environment):
     return suffix === '.exe' && env['SSH_AUTH_SOCK'] === undefined ? 'windows-agent-off' : 'none';
 }
 
-async function probeIdentity(sshKeygen: string, path: string, env: Environment): Promise<IdentityProbe> {
+async function probeIdentity(
+    path: string,
+    sshKeygen: (args: readonly string[]) => Promise<Ran>,
+): Promise<IdentityProbe> {
     const exists = await stat(path).then(
         (found) => found.isFile(),
         () => false,
@@ -88,7 +97,7 @@ async function probeIdentity(sshKeygen: string, path: string, env: Environment):
     if (!exists) {
         return { exists: false, encrypted: false, publicKey: undefined };
     }
-    const derived = await runTool(sshKeygen, ['-y', '-P', '', '-f', path], env);
+    const derived = await sshKeygen(['-y', '-P', '', '-f', path]);
     const sidecar = await readFile(`${path}.pub`, 'utf8').catch(() => undefined);
     const publicKey = firstTwoFields(sidecar ?? (derived.code === 0 ? derived.stdout : ''));
     return { exists: true, encrypted: derived.code !== 0, publicKey };
@@ -99,10 +108,17 @@ function firstTwoFields(text: string): string | undefined {
     return type !== undefined && key !== undefined && type !== '' ? `${type} ${key}` : undefined;
 }
 
-/** Runs a tool hidden, as on Windows a console program the app starts would otherwise open a console window (S9). */
-function runTool(program: string, args: readonly string[], env: Environment): Promise<Ran> {
+/**
+ * Runs a tool hidden, as on Windows a console program the app starts would otherwise open a console window (S9). An
+ * aborted `signal` ends it, or keeps it from starting.
+ */
+function runTool(program: string, args: readonly string[], env: Environment, signal?: AbortSignal): Promise<Ran> {
+    if (signal?.aborted === true) {
+        return Promise.resolve({ code: 'failed', stdout: '', stderr: '' });
+    }
     return new Promise((resolve) => {
-        const options = { env, encoding: 'utf8', timeout: TOOL_TIMEOUT_MS, windowsHide: true } as const;
+        const stop = signal === undefined ? {} : { signal };
+        const options = { env, encoding: 'utf8', timeout: TOOL_TIMEOUT_MS, windowsHide: true, ...stop } as const;
         execFile(program, [...args], options, (error, stdout, stderr) => {
             resolve({ code: exitCode(error), stdout, stderr });
         });

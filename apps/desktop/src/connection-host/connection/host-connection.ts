@@ -80,6 +80,12 @@ const STOP_SESSIONS_TIMEOUT_MS = 60_000;
 /** How long the daemon has to answer `hello`. */
 const HANDSHAKE_TIMEOUT_MS = 15_000;
 
+/** What a removal reports when the connection was closed before the host said that the daemon is gone. */
+const REMOVAL_CANCELLED: DaemonRemoval = {
+    kind: 'failed',
+    failure: { kind: 'other', details: 'the connection was closed before the daemon was removed' },
+};
+
 /**
  * One host's connection: one channel carrying every session, over SSH for a remote host (US-1.5) or a local shell
  * for This computer (P-59). It checks the client, asks about unknown host keys, explains failures, installs and
@@ -92,6 +98,11 @@ export class HostConnection implements HostConnectionLike {
     readonly #listener: ConnectionListener;
     readonly #transport: Transport;
     #state: ConnectionState = { status: 'idle' };
+    /**
+     * Aborts what is under way, an attempt to connect or a removal, once the connection is closed or something else
+     * starts in its place. Each checks its signal after every wait, so it goes no further and leaves nothing running.
+     */
+    #work = new AbortController();
     #process: Channel | undefined;
     #pinger: Pinger | undefined;
     #answer: ((answer: Answer | undefined) => void) | undefined;
@@ -170,8 +181,9 @@ export class HostConnection implements HostConnectionLike {
         this.#pinger?.checkNow();
     }
 
-    /** Closes the connection for good. */
+    /** Closes the connection for good, ending an attempt to connect or a removal still under way. */
     close(): void {
+        this.#work.abort();
         this.#dispatch({ type: 'close' });
         void this.#teardown();
     }
@@ -180,15 +192,20 @@ export class HostConnection implements HostConnectionLike {
      * Has a connected core from protocol 3 on stop every session, with `graceMs` between the stop signals, and delete
      * their data; then closes the connection and removes the daemon over a new exec channel: the bootstrap's `REMOVE`
      * step ends its processes and deletes only what TRC wrote in the install location (US-3.3.3, P-46). It works
-     * whether or not the daemon still answers.
+     * whether or not the daemon still answers. Closing the connection meanwhile cancels it.
      */
     async removeDaemon(graceMs?: number): Promise<DaemonRemoval> {
+        const signal = this.#begin();
         await this.#stopSessions(graceMs);
-        this.close();
+        this.#dispatch({ type: 'close' });
+        await this.#teardown();
         try {
-            return await this.#remove();
+            signal.throwIfAborted();
+            return await this.#remove(signal);
         } catch (error) {
-            return { kind: 'failed', failure: { kind: 'other', details: errorText(error) } };
+            return signal.aborted
+                ? REMOVAL_CANCELLED
+                : { kind: 'failed', failure: { kind: 'other', details: errorText(error) } };
         } finally {
             await this.#teardown();
         }
@@ -199,12 +216,23 @@ export class HostConnection implements HostConnectionLike {
         if (!this.#dispatch({ type: 'connect' })) {
             return;
         }
+        const signal = this.#begin();
         await this.#teardown();
         try {
-            await this.#attempt(accepted);
+            signal.throwIfAborted();
+            await this.#attempt(accepted, signal);
         } catch (error) {
-            this.#fail({ kind: 'other', details: errorText(error) });
+            if (!signal.aborted) {
+                this.#fail({ kind: 'other', details: errorText(error) });
+            }
         }
+    }
+
+    /** Ends what is under way and returns the signal for what starts in its place. */
+    #begin(): AbortSignal {
+        this.#work.abort();
+        this.#work = new AbortController();
+        return this.#work.signal;
     }
 
     /** Asks the core to stop every session and waits until it answered, its channel closed, or a minute passed. */
@@ -227,12 +255,13 @@ export class HostConnection implements HostConnectionLike {
         this.#stopped = undefined;
     }
 
-    async #remove(): Promise<DaemonRemoval> {
-        const clientProblem = await this.#transport.check();
+    async #remove(signal: AbortSignal): Promise<DaemonRemoval> {
+        const clientProblem = await this.#transport.check(signal);
+        signal.throwIfAborted();
         if (clientProblem !== undefined) {
             return { kind: 'failed', failure: clientProblem };
         }
-        const opened = await this.#open();
+        const opened = await this.#open(signal);
         if ('failure' in opened) {
             return { kind: 'failed', failure: opened.failure };
         }
@@ -248,15 +277,17 @@ export class HostConnection implements HostConnectionLike {
             this.#runtime.log.info('daemon removed', { hostId: this.#hostId, kept: outcome.kept.length });
             return outcome;
         }
-        return { kind: 'failed', failure: await this.#failureOf(outcome.failure, opened) };
+        signal.throwIfAborted();
+        return { kind: 'failed', failure: await this.#failureOf(outcome.failure, opened, signal) };
     }
 
     /** Why a removal stopped: what the host said, or, when the channel itself ended, what its errors mean. */
-    async #failureOf(failure: BootstrapFailure, channel: Channel): Promise<ConnectionFailure> {
+    async #failureOf(failure: BootstrapFailure, channel: Channel, signal: AbortSignal): Promise<ConnectionFailure> {
         if (failure.kind !== 'closed') {
             return fromBootstrap(failure);
         }
-        const closed = await this.#transport.closed(channel);
+        const closed = await this.#transport.closed(channel, signal);
+        signal.throwIfAborted();
         return closed.kind === 'host-key-unknown'
             ? { kind: 'other', details: 'connect to the host first to trust its key' }
             : closed;
@@ -274,21 +305,27 @@ export class HostConnection implements HostConnectionLike {
         return buildBootstrapScript(this.#runtime.bootstrapTemplate, { nonce, root });
     }
 
-    /** Starts the transport's channel. */
-    async #open(): Promise<Channel | { readonly failure: ConnectionFailure }> {
-        const opened = await this.#transport.open();
+    /** Starts the transport's channel, and ends it at once when `signal` aborted as it started. */
+    async #open(signal: AbortSignal): Promise<Channel | { readonly failure: ConnectionFailure }> {
+        const opened = await this.#transport.open(signal);
         if (!('failure' in opened)) {
-            this.#process = opened;
+            if (signal.aborted) {
+                opened.child.kill();
+            } else {
+                this.#process = opened;
+            }
         }
+        signal.throwIfAborted();
         return opened;
     }
 
-    async #attempt(accepted: AcceptedKey | undefined): Promise<void> {
-        const clientProblem = await this.#transport.check();
+    async #attempt(accepted: AcceptedKey | undefined, signal: AbortSignal): Promise<void> {
+        const clientProblem = await this.#transport.check(signal);
+        signal.throwIfAborted();
         if (clientProblem !== undefined) {
             return this.#fail(clientProblem);
         }
-        const opened = await this.#open();
+        const opened = await this.#open(signal);
         if ('failure' in opened) {
             return this.#fail(opened.failure);
         }
@@ -304,22 +341,25 @@ export class HostConnection implements HostConnectionLike {
                 onStep: (step) => this.#dispatch({ type: 'step', step }),
             },
         );
-        await this.#afterBootstrap(outcome, opened, accepted);
+        signal.throwIfAborted();
+        await this.#afterBootstrap(outcome, opened, accepted, signal);
     }
 
     async #afterBootstrap(
         outcome: BootstrapOutcome,
         process: Channel,
         accepted: AcceptedKey | undefined,
+        signal: AbortSignal,
     ): Promise<void> {
         if (outcome.kind === 'running') {
-            return this.#handshake(process, outcome.remainder);
+            return this.#handshake(process, outcome.remainder, signal);
         }
         if (outcome.failure.kind !== 'closed') {
             process.child.kill();
             return this.#fail(fromBootstrap(outcome.failure));
         }
-        const closed = await this.#transport.closed(process);
+        const closed = await this.#transport.closed(process, signal);
+        signal.throwIfAborted();
         if (closed.kind === 'host-key-unknown') {
             return this.#onUnknownKey(closed.key, accepted);
         }
@@ -336,7 +376,7 @@ export class HostConnection implements HostConnectionLike {
         this.#fail({ kind: 'host-key-not-kept', host: key.host, file: accepted.file, details: '' });
     }
 
-    async #handshake(process: Channel, remainder: Uint8Array): Promise<void> {
+    async #handshake(process: Channel, remainder: Uint8Array, signal: AbortSignal): Promise<void> {
         this.#dispatch({ type: 'step', step: 'handshake' });
         let deadline: ReturnType<typeof setTimeout> | undefined;
         const answered = new Promise<Answer | undefined>((resolve) => {
@@ -355,6 +395,7 @@ export class HostConnection implements HostConnectionLike {
             }),
         );
         const answer = await answered;
+        signal.throwIfAborted();
         this.#answer = undefined;
         if (answer?.type === 'welcome') {
             this.#dispatch({
@@ -473,6 +514,8 @@ export class HostConnection implements HostConnectionLike {
         this.#pinger = undefined;
         const process = this.#process;
         this.#process = undefined;
+        this.#answer?.(undefined);
+        this.#stopped?.();
         process?.child.kill();
         await this.#transport.dispose();
     }

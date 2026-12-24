@@ -1,5 +1,5 @@
 import { DESTINATION_PATTERN } from '../../shared/host-address';
-import { DEFAULT_KNOWN_HOSTS_FILES } from './client-checks';
+import { DEFAULT_KNOWN_HOSTS_FILES, knowsSessionOptions, type SshVersion } from './client-checks';
 
 /** The helper programs ssh runs for host keys and askpass. */
 export interface SshHelpers {
@@ -35,6 +35,8 @@ export interface SshArgumentOptions {
     /** The known_hosts files read instead of the user's, when theirs keep no key (US-1.2.1). */
     readonly knownHostsFiles?: readonly string[] | undefined;
     readonly logLevel?: SshLogLevel | undefined;
+    /** The client's version, which decides the options it may be given; an unknown one gets only those all have. */
+    readonly clientVersion?: SshVersion | undefined;
 }
 
 /**
@@ -50,28 +52,27 @@ export interface WrapperConfigOptions {
     /** The system-wide ssh config; `/etc/ssh/ssh_config` unless the OS keeps it elsewhere. */
     readonly systemConfig?: string | undefined;
     readonly logLevel?: SshLogLevel | undefined;
+    /** The client's version, as for {@link SshArgumentOptions}. */
+    readonly clientVersion?: SshVersion | undefined;
 }
 
 const UNQUOTABLE = /["\n\r\0]/;
 const MAX_PORT = 65_535;
 
 /**
- * The ssh command line: the wrapper config, then every security option again with `-o`, so they take precedence
+ * The ssh command line: the wrapper config, then every option of the app's again with `-o`, so they take precedence
  * over the user's configuration (US-1.1.4, SEC-03, TECH_STACK §7), then the known_hosts files that replace the user's,
  * if any.
  */
 export function sshArguments(options: SshArgumentOptions): string[] {
-    const security = securityOptions(options.helpers, options.logLevel).flatMap(([name, value]) => [
-        '-o',
-        `${name}=${value}`,
-    ]);
+    const overrides = appOptions(options).flatMap(([name, value]) => ['-o', `${name}=${value}`]);
     return [
         '-F',
         options.wrapper,
         '-T',
         '-e',
         'none',
-        ...security,
+        ...overrides,
         ...knownHostsArguments(options),
         ...targetArguments(options.target),
         options.command,
@@ -84,12 +85,12 @@ export function effectiveConfigArguments(wrapper: string, target: SshTarget): st
 }
 
 /**
- * The per-connection wrapper config (D-21): a `Host *` block with every security option, then the user's and the
+ * The per-connection wrapper config (D-21): a `Host *` block with every option of the app's, then the user's and the
  * system config. ssh keeps the first value it obtains, so jump connections, which get only `-F`, are protected too.
  * Test builds put the test config and known_hosts file ahead of the user's, never in their place (P-14).
  */
 export function wrapperConfig(options: WrapperConfigOptions): string {
-    const block = securityOptions(options.helpers, options.logLevel).map(([name, value]) => `    ${name} ${value}`);
+    const block = appOptions(options).map(([name, value]) => `    ${name} ${value}`);
     const { seam } = options;
     const knownHosts = seam === undefined ? [] : [`    UserKnownHostsFile ${seamKnownHostsFiles(seam, quote)}`];
     const testConfig = seam === undefined ? [] : [`Include ${quote(seam.sshConfig)}`];
@@ -140,7 +141,27 @@ function targetArguments({ destination, port }: SshTarget): string[] {
     return [...(port === undefined ? [] : ['-p', String(port)]), '--', destination];
 }
 
-function securityOptions(helpers: SshHelpers, logLevel: SshLogLevel = 'ERROR'): readonly (readonly [string, string])[] {
+type SshOption = readonly [name: string, value: string];
+
+/** Every option the app sets over the user's configuration. */
+function appOptions({ helpers, logLevel, clientVersion }: WrapperConfigOptions): readonly SshOption[] {
+    return [...securityOptions(helpers, logLevel), ...sessionOptions(clientVersion)];
+}
+
+/**
+ * What keeps the app's own command on ssh's standard input and output where the user's configuration would run another
+ * command, open no session, read `/dev/null` or leave for the background (US-1.1.2): `ssh host` may work with these, and
+ * the app's connection cannot. `-T` and the jump connections' `-W` already settle `RequestTTY`.
+ */
+function sessionOptions(clientVersion: SshVersion | undefined): readonly SshOption[] {
+    const command: SshOption = ['RemoteCommand', 'none'];
+    if (clientVersion === undefined || !knowsSessionOptions(clientVersion)) {
+        return [command];
+    }
+    return [command, ['SessionType', 'default'], ['StdinNull', 'no'], ['ForkAfterAuthentication', 'no']];
+}
+
+function securityOptions(helpers: SshHelpers, logLevel: SshLogLevel = 'ERROR'): readonly SshOption[] {
     return [
         ['BatchMode', 'yes'],
         ['StrictHostKeyChecking', 'yes'],

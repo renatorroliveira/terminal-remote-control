@@ -4,7 +4,12 @@ import { dirname, extname, join } from 'node:path';
 import type { ConnectionFailure, ConnectTarget, PresentedHostKey } from '../../shared/connection';
 import { effectiveConfigArguments, sshArguments, sshEnvironment, wrapperConfig } from '../ssh/arguments';
 import { classifyFailure, diagnoseAuthentication } from '../ssh/classify';
-import { type EffectiveConfig, replacementKnownHostsFiles, supportsKnownHostsCommand } from '../ssh/client-checks';
+import {
+    type EffectiveConfig,
+    replacementKnownHostsFiles,
+    type SshVersion,
+    supportsKnownHostsCommand,
+} from '../ssh/client-checks';
 import type { HelperLine } from '../ssh/helper-lines';
 import { appendKnownHost, fingerprintOf, knownHostsLine } from '../ssh/known-hosts';
 import { fromSsh } from './failures';
@@ -23,6 +28,8 @@ export class SshTransport implements Transport {
     readonly #runtime: ConnectionRuntime;
     readonly #target: ConnectTarget;
     readonly #onHelper: (line: HelperLine) => void;
+    /** The client's version, once {@link check} read it. */
+    #version: SshVersion | undefined;
     #config: EffectiveConfig | undefined;
     /** The known_hosts files ssh reads, the first keeping accepted keys; set once ssh said which files it reads. */
     #knownHostsFiles: readonly string[] = [];
@@ -37,11 +44,13 @@ export class SshTransport implements Transport {
     }
 
     /** Whether the system ssh exists and is new enough for the host-key helper (US-1.2). */
-    async check(): Promise<ConnectionFailure | undefined> {
-        const version = await readSshVersion(this.#runtime.ssh, this.#runtime.env);
+    async check(signal: AbortSignal): Promise<ConnectionFailure | undefined> {
+        const version = await readSshVersion(this.#runtime.ssh, this.#runtime.env, signal);
+        signal.throwIfAborted();
         if (version === 'missing' || version === undefined) {
             return { kind: 'ssh-missing', details: '' };
         }
+        this.#version = version;
         return supportsKnownHostsCommand(version)
             ? undefined
             : { kind: 'ssh-too-old', version: `${version.major}.${version.minor}`, details: '' };
@@ -51,14 +60,16 @@ export class SshTransport implements Transport {
      * Reads the host's effective SSH settings and starts ssh with the bootstrap's remote command, reading OpenSSH's
      * default known_hosts files instead when the user's discard every key (US-1.2.1).
      */
-    async open(): Promise<Channel | { readonly failure: ConnectionFailure }> {
+    async open(signal: AbortSignal): Promise<Channel | { readonly failure: ConnectionFailure }> {
         const runtime = this.#runtime;
-        const wrapper = await this.#writeWrapper();
+        const wrapper = await this.#writeWrapper(signal);
         const config = await readEffectiveConfig(
             runtime.ssh,
             effectiveConfigArguments(wrapper, this.#target),
             runtime.env,
+            signal,
         );
+        signal.throwIfAborted();
         if (config === undefined) {
             return { failure: { kind: 'other', details: 'ssh could not read the SSH configuration for this host' } };
         }
@@ -76,6 +87,7 @@ export class SshTransport implements Transport {
                 seam: runtime.seam,
                 knownHostsFiles: replacement,
                 logLevel: runtime.sshLogLevel,
+                clientVersion: this.#version,
             }),
             env: sshEnvironment(runtime.env, runtime.helpers, this.#nonce),
             nonce: this.#nonce,
@@ -84,8 +96,9 @@ export class SshTransport implements Transport {
     }
 
     /** What ssh's errors say, with the authentication probes when the host refused every key (US-1.3). */
-    async closed(channel: Channel): Promise<ClosedChannel> {
+    async closed(channel: Channel, signal: AbortSignal): Promise<ClosedChannel> {
         await channel.exited;
+        signal.throwIfAborted();
         const config = this.#config;
         if (config === undefined) {
             return { kind: 'other', details: channel.stderr.join('\n') };
@@ -94,8 +107,10 @@ export class SshTransport implements Transport {
         if (failure.kind === 'host-key-unknown') {
             return { kind: 'host-key-unknown', key: { ...failure.key, fingerprint: fingerprintOf(failure.key.key) } };
         }
-        const probes = createAuthProbes(dirname(this.#runtime.ssh), this.#runtime.env, extname(this.#runtime.ssh));
+        const { ssh, env } = this.#runtime;
+        const probes = createAuthProbes(dirname(ssh), env, extname(ssh), signal);
         const cause = failure.kind === 'authentication' ? await diagnoseAuthentication(config, probes) : undefined;
+        signal.throwIfAborted();
         return fromSsh(failure, cause);
     }
 
@@ -122,13 +137,25 @@ export class SshTransport implements Transport {
         }
     }
 
-    async #writeWrapper(): Promise<string> {
+    /** Writes the wrapper config for {@link dispose} to delete, or deletes it itself when it is no longer wanted. */
+    async #writeWrapper(signal: AbortSignal): Promise<string> {
         await this.dispose();
         await mkdir(this.#runtime.runDir, { recursive: true, mode: 0o700 });
+        signal.throwIfAborted();
         const file = join(this.#runtime.runDir, `ssh-${randomBytes(8).toString('hex')}.conf`);
         const { helpers, seam, systemSshConfig, sshLogLevel } = this.#runtime;
-        const text = wrapperConfig({ helpers, seam, systemConfig: systemSshConfig, logLevel: sshLogLevel });
+        const text = wrapperConfig({
+            helpers,
+            seam,
+            systemConfig: systemSshConfig,
+            logLevel: sshLogLevel,
+            clientVersion: this.#version,
+        });
         await writeFile(file, text, { mode: 0o600 });
+        if (signal.aborted) {
+            await rm(file, { force: true });
+        }
+        signal.throwIfAborted();
         this.#wrapper = file;
         return file;
     }

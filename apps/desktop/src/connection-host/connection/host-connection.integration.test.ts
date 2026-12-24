@@ -10,7 +10,9 @@ import { dockerContextArguments, testRuntimeSsh, testSshTool } from '../../../te
 import type { ConnectionState, ConnectTarget } from '../../shared/connection';
 import { parseDaemonManifest } from '../bootstrap/manifest';
 import { createAppLogger } from '../logging/app-log';
+import { knowsSessionOptions } from '../ssh/client-checks';
 import { type ConnectionRuntime, HostConnection } from './host-connection';
+import { readSshVersion } from './ssh-tools';
 
 const repository = resolve(import.meta.dirname, '../../../../..');
 const run = join(repository, 'tools/test-hosts/.run');
@@ -45,10 +47,14 @@ function knownHosts(content: 'trusted' | 'empty' | 'changed'): string {
     return file;
 }
 
-function runtime(known: string, env: Readonly<Record<string, string | undefined>> = process.env): ConnectionRuntime {
+function runtime(
+    known: string,
+    env: Readonly<Record<string, string | undefined>> = process.env,
+    sshConfig = join(run, 'ssh_config'),
+): ConnectionRuntime {
     return {
         ...testRuntimeSsh(),
-        seam: { sshConfig: join(run, 'ssh_config'), knownHosts: known },
+        seam: { sshConfig, knownHosts: known },
         env,
         runDir: mkdtempSync(join(scratch, 'run-')),
         appVersion: '0.1.0',
@@ -68,14 +74,19 @@ interface Observed {
     readonly root: string;
 }
 
-function open(alias: string, known: string, env?: Readonly<Record<string, string | undefined>>): Observed {
+function open(
+    alias: string,
+    known: string,
+    env?: Readonly<Record<string, string | undefined>>,
+    sshConfig?: string,
+): Observed {
     const root = `.trct-${Math.random().toString(16).slice(2, 10)}`;
     roots.push([alias, root]);
     const target: ConnectTarget = { destination: alias, installRoot: `~/${root}` };
     const states: ConnectionState[] = [];
     const messages: ServerMessage[] = [];
     const output = new Map<number, string>();
-    const connection = new HostConnection(runtime(known, env), alias, target, {
+    const connection = new HostConnection(runtime(known, env, sshConfig), alias, target, {
         state: (state) => states.push(state),
         message: (message) => messages.push(message),
         output: (stream, data) => output.set(stream, (output.get(stream) ?? '') + Buffer.from(data).toString('utf8')),
@@ -155,6 +166,35 @@ describe('HostConnection sessions over real ssh', () => {
             await until(() => received(observed, stream).length > 0);
             connection.input(stream, Buffer.from('echo trc-$((6*7))\r'));
             await until(() => received(observed, stream).includes('trc-42'));
+        },
+    );
+});
+
+describe("HostConnection with a user's configuration made for a terminal (US-1.1.2)", () => {
+    /** The test config with `options` on every host of it, ahead of its own. */
+    async function configWith(...options: readonly string[]): Promise<string> {
+        const { ssh } = testRuntimeSsh();
+        const version = await readSshVersion(ssh, process.env);
+        const newer = version !== 'missing' && version !== undefined && knowsSessionOptions(version);
+        const all = newer ? [...options, 'SessionType none', 'StdinNull yes', 'ForkAfterAuthentication yes'] : options;
+        const file = join(mkdtempSync(join(scratch, 'config-')), 'ssh_config');
+        const included = join(run, 'ssh_config').replaceAll('\\', '/');
+        const lines = ['Host *', ...all.map((option) => `    ${option}`), `Include "${included}"`, ''];
+        writeFileSync(file, lines.join('\n'), { mode: 0o600 });
+        return file;
+    }
+
+    it.each(['trc-ubuntu', 'trc-behind'])(
+        'connects to %s where the config runs a command of its own',
+        async (alias) => {
+            const config = await configWith('RemoteCommand tmux new -A -s main', 'RequestTTY force');
+            const observed = open(alias, knownHosts('trusted'), undefined, config);
+            await observed.connection.connect();
+            for (let hop = 0; hop < 2 && last(observed)?.status === 'host-key'; hop += 1) {
+                const asked = last(observed);
+                await observed.connection.acceptHostKey(asked?.status === 'host-key' ? asked.key.fingerprint : '');
+            }
+            expect(await settled(observed)).toMatchObject({ status: 'connected' });
         },
     );
 });
