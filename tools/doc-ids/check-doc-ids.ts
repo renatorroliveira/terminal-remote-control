@@ -25,6 +25,7 @@ export const DEFAULT_DOCUMENTS: readonly string[] = [
     'docs/plans/epic-05-implementation-plan.md',
     'docs/plans/epic-06-implementation-plan.md',
     'docs/plans/epic-07-implementation-plan.md',
+    'docs/plans/epic-08-implementation-plan.md',
 ];
 
 const HEADING_DEFINITION = /^#{2,4} (?:9\.\d+ )?((?:A11Y|SEC)-\d\d|US-\d\.\d+|E\d) /;

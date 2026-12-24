@@ -2,9 +2,9 @@
 
 | Field        | Value                                                            |
 | ------------ | ---------------------------------------------------------------- |
-| Status       | Decisions accepted (v1.16). S1–S15 done (§11).                   |
+| Status       | Decisions accepted (v1.17). S1–S15 done (§11).                   |
 | Owner        | Renato Oliveira                                                  |
-| Last updated | 2026-12-23                                                       |
+| Last updated | 2026-12-24                                                       |
 | Requirements | [PRD.md](PRD.md). It sets the scope: nothing beyond it is built. |
 
 This document records the technology choices for P0 and why each one was made.
@@ -1361,7 +1361,7 @@ apps/desktop/             Electron app (@trc/desktop)
   src/shared/             IPC contract, ids, pure helpers
   resources/bin/          askpass and known-hosts sh helpers, bootstrap.sh
   resources/daemon/       bundled trcd binaries and manifest (generated)
-  resources/docs/         the user guide as HTML, generated from USER_GUIDE.md (D-41)
+  resources/docs/         the user guide as HTML, generated from website/content/guide (D-41, D-81)
   test/e2e/               Playwright _electron specs
 packages/protocol/        framing, generated types, zod schemas (@trc/protocol)
 crates/trcd/              daemon: core, holder, bridge
@@ -1374,12 +1374,18 @@ tools/uia-probe/          Rust UI Automation, MSAA and IAccessible2 probe (D-69)
 tools/atspi-probe/        Rust AT-SPI2 probe (D-76)
 tools/test-hosts/         sshd containers for integration and e2e tests (D-15)
 tools/fetch-libghostty.sh verified libghostty-vt source fetch (D-14)
+website/                  the website: Hugo templates, styles, and the user guide's pages (D-80, D-81)
+tools/user-docs/          the guide as HTML for the app, man pages and a PDF (D-81)
+tools/website/            the pinned Hugo, the site's build and its checks (D-80)
 docs/plans/               one implementation plan per epic
 ```
 
 ### 9.1.1 Development tools
 
 - **minisign** verifies the libghostty-vt release signature (D-14).
+- **Hugo** 0.172.0 builds the website (D-80). `pnpm site` downloads the release
+  archive for the system it runs on into the build cache and checks its pinned
+  SHA-256, on developer machines and in CI alike.
 - **On Windows**, winget installs Zig 0.17.1 and minisign 0.12, and the Git Bash
   of Git for Windows runs `tools/fetch-libghostty.sh`; every other step needs
   no POSIX shell (D-60). The Windows runners install minisign from its signed
@@ -1613,6 +1619,7 @@ Notes:
 | `windows-2025`, `windows-11-arm`                               | E6   | App gate, build, `trcd.exe`, NSIS installer and zip per architecture, `verify:artifact` (D-65); the Windows daemon tests from 0.8.0; Authenticode in E8 |
 | `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`, `windows-2025` | E7   | The accessibility suites on This computer (`accessibility.yml`, P-144)                                                                                  |
 | `ubuntu-24.04`, `ubuntu-24.04-arm`                             | E7   | The AppImage, deb and rpm of each architecture, installed and run with Ubuntu's namespace restriction on, and the rpm on Fedora and openSUSE (P-118)    |
+| `ubuntu-24.04`                                                 | E8   | The website's build, its checks and its publication (`website.yml`, D-80)                                                                               |
 
 Caches: the pnpm store, Electron and electron-builder downloads, Playwright's
 Chromium, and Cargo.
@@ -1737,6 +1744,8 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 | D-77 | The Linux packages are called `terminal-remote-control` and start with `terminal-remote-control-desktop`; macOS and Windows files keep `TRC-`. Gentoo users get the ebuild from an overlay, the repository `renatorroliveira/terminal-remote-control-overlay`, which the release workflow updates with a deploy key that can write to that repository alone, kept in the environment `gentoo-overlay`, which only runs from `main` can use. Amends D-73                                                                                                                                                                                                                                                                                                                                                        | Owner, 2026-12-23. The names say what the package is, and Portage gets new versions with the system's own updates. A workflow's own token cannot write to another repository, and a branch of this one cannot be added with `eselect repository`                                                                                                                                                                          |
 | D-78 | libghostty-vt 1.1.0 replaces 1.0.1 in 0.10.1, with Kitty graphics turned off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Output could abort 1.0.1's reflow in a wider window and end the session with its shell, and an image transfer that never ended grew the holder without bound. **Owner, 2026-12-23:** a one-time exception to the rule that a dependency is more than two weeks old, as 1.1.0 came out on 2026-12-10; its signature and hashes are checked as ever (D-14)                                                                  | SEC-06, NFR-09, NFR-11                                                                                                                        |
 | D-79 | The Accessible Text Surface uses a blank font that the renderer makes in memory for each cell width, with the cell counts of xterm.js's grapheme addon; one letter spacing for the whole surface stays as the fallback                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | The fonts that systems draw Chinese, Japanese, Korean, emoji and symbols with have widths of their own, so after such text the caret and the selection that assistive technology gets lay up to 34 cells off on a 200-column row. An element per run of letters fixed that too, but took about 15 times the accessibility nodes and about 3 times the layout time. An upgrade of the addon needs `cell-alignment.test.ts` | A11Y-04.5, A11Y-06.2, A11Y-06.4                                                                                                               |
+| D-80 | The website is built by Hugo 0.172.0 from `website/`, with templates and styles of its own, and served by GitHub Pages, which gets it from the `website.yml` workflow as an artifact, not from a branch. `tools/website/hugo.ts` downloads Hugo and checks its pinned SHA-256; `check-site.ts` and `check-browser.ts` check every page before it is published                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Owner, 2026-12-24. Static HTML works without scripts, for search engines and for every assistive technology. The artifact keeps the build out of the history, and the job that publishes needs no right to write to the repository                                                                                                                                                                                        | None; serves US-8.1                                                                                                                           |
+| D-81 | The user guide is a set of Markdown pages in `website/content/guide`. Hugo makes the website's pages from them; the in-repo converter (`tools/user-docs`) makes the in-app guide, the man pages and the page that Playwright's Chromium prints to a tagged PDF. The shortcut tables come from the app's keymap. `USER_GUIDE.md` only points there. Amends D-41                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Owner, 2026-12-24: one source for every form of the guide. The converter needs no new dependency and runs on every OS that builds packages; Hugo writes no man pages, and pandoc would be one more tool there, whose man tables neither wrap nor read well with a screen reader                                                                                                                                           | None; serves A11Y-10.4, US-8.1                                                                                                                |
 
 ## 13. Versions (verified 2026-11-11; ConPTY and pwsh pins 2026-12-14)
 
@@ -1781,6 +1790,7 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 | windows (uia-probe, dev only, E6)  | 0.62.2         | cargo-nextest                      | 0.9.151               |
 | zbus (atspi-probe, dev only, E7)   | 6.6.0          |                                    |                       |
 | ConPTY redistributable (E6, D-70)  | 1.25.261109001 | PowerShell (test image only, D-72) | 7.6.10                |
+| Hugo (website only, E8, D-80)      | 0.172.0        |                                    |                       |
 
 ## 14. Not used, and why
 

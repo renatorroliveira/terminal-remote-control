@@ -2,9 +2,9 @@
 
 | Field        | Value                           |
 | ------------ | ------------------------------- |
-| Status       | Draft v0.23                     |
+| Status       | Draft v0.24                     |
 | Owner        | Renato Oliveira                 |
-| Last updated | 2026-12-23                      |
+| Last updated | 2026-12-24                      |
 | Scope        | P0 in seven epics, then GA (E8) |
 | Name         | Terminal Remote Control (TRC)   |
 
@@ -1578,13 +1578,27 @@ completion conditions in §9 hold, and the SEC-04.1 exception has ended.
 
 Acceptance criteria:
 
-1. A GitHub Pages site lists each release with its notes, every package per
-   platform and architecture, and its checksums and verification steps.
+1. A GitHub Pages site lists the latest release with every package per platform
+   and architecture, the Gentoo overlay, and its checksums and verification
+   steps, and links to its notes and to every older release (owner,
+   2026-12-24).
 2. The site meets WCAG 2.2 AA and the A11Y-11 requirements for application
    surfaces that apply to web pages; it sets no cookies and loads nothing from
    third parties.
 3. The release workflow publishes the site's release entry together with the
    GitHub Release, from the same commit.
+4. The home page says what the product is, why it exists and what it does,
+   offers the download for the visitor's system as well as the browser can tell
+   which, and never needs a script for it. Every page is static HTML with the
+   titles, descriptions, preview tags, structured data and sitemap that search
+   engines and social networks read.
+5. The site holds the whole user guide, from the same source as the in-app one
+   (A11Y-10.4): every function, setting and shortcut on every platform, and a
+   page for each supported way of using the app, by assistive technology and by
+   need, with recommended settings. Each of those pages says what a person has
+   tried and what only automated checks cover.
+6. The Linux packages install the guide as man pages, and each release offers it
+   as a tagged PDF and the man pages as a zip.
 
 #### US-8.2 — Build provenance
 
