@@ -48,8 +48,8 @@ export interface ReviewFieldOptions {
     readonly onNewOutput: () => void;
     /** The user selected this text, or a command did for them (P-130); not called for what find selects. */
     readonly onSelected?: ((text: string) => void) | undefined;
-    /** A copy took this many lines, more than the page that the OS sees selected (A11Y-04.7). */
-    readonly onCopyCapped?: (lines: number) => void;
+    /** A copy took this many lines, of which the OS sees only `seen` selected, those on the page (A11Y-04.7). */
+    readonly onCopyCapped?: (lines: number, seen: number) => void;
     /** Whether the pointer needs the row under it as text of the page's own to be read, as on Windows (A11Y-13.4). */
     readonly lineUnderPointer?: boolean;
     /** Whether Shift+Home and Shift+End select to the ends of the whole text, as in macOS' text fields. */
@@ -237,7 +237,15 @@ export class ReviewField {
         }
         event.preventDefault();
         event.clipboardData.setData('text/plain', selectedText(this.#lines, this.#selection, COPIED_LINE_BREAK));
-        this.#options.onCopyCapped?.(end.line - start.line + 1);
+        this.#options.onCopyCapped?.(end.line - start.line + 1, this.#linesSeen());
+    }
+
+    /** How many of the selected lines are on the page. */
+    #linesSeen(): number {
+        const { selectionStart, selectionEnd } = this.element;
+        return selectionStart === selectionEnd
+            ? 0
+            : this.#page.positionAt(selectionEnd).line - this.#page.positionAt(selectionStart).line + 1;
     }
 
     #key(event: KeyboardEvent): void {

@@ -23,7 +23,7 @@ import { OutputAnnouncer, type OutputSpeech } from './output-announcer';
 import { encodePaste, pastedLines } from './paste';
 import { PrimarySelection } from './primary-selection';
 import { registerQueryFilters } from './query-filter';
-import { REVIEW_PAGE_LINES, ReviewField } from './review-field';
+import { ReviewField } from './review-field';
 import { SharedSize } from './shared-size';
 import { SurfaceCursor } from './surface-cursor';
 import { SCROLLBAR_WIDTH, TerminalGeometry } from './terminal-geometry';
@@ -251,7 +251,7 @@ export class TerminalView {
             onClose: () => this.toggleReview(),
             onNewOutput: () => this.#options.onNotice?.({ kind: 'review-output' }),
             onSelected: primary === undefined ? undefined : (text) => primary.changed(text),
-            onCopyCapped: (lines) => this.#options.onNotice?.({ kind: 'copy-capped', lines, seen: REVIEW_PAGE_LINES }),
+            onCopyCapped: (lines, seen) => this.#options.onNotice?.({ kind: 'copy-capped', lines, seen }),
             lineUnderPointer: this.#options.lineUnderPointer === true,
             isMac: this.#options.isMac,
         });

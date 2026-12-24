@@ -85,6 +85,7 @@ describe('The text surface over the drawn cells, whatever the letters (A11Y-04.5
         ['ideographs outside the first plane', '𠮷𠮷𠮷𠮷'],
         ['emoji', '😀🚀✅⌚'.repeat(3)],
         ['emoji of several characters', '👩‍👩‍👧👍🏽🇯🇵👩🏽‍💻'.repeat(3)],
+        ['emoji of one cell with a skin tone', '☝🏽✌🏽☝🏿'.repeat(3)],
         ['emoji that are letters by themselves', '❤️☀️✔️1️⃣'.repeat(3)],
         ['symbols', '─│┌█▒➜→✔✗\ue0b0…'.repeat(3)],
         ['combining marks', 'e\u0301x\u0302\u0323か\u3099'.repeat(3)],

@@ -20,7 +20,7 @@ interface Review {
     readonly element: HTMLTextAreaElement;
     readonly field: ReviewField;
     readonly buffer: { lines: string[]; dropped: number };
-    readonly capped: number[];
+    readonly capped: { readonly lines: number; readonly seen: number }[];
 }
 
 /** Review mode over numbered lines, with the caret at the start of `cursorLine`. */
@@ -33,7 +33,7 @@ async function open(
     host.style.setProperty('--trc-terminal-padding', '0px');
     document.body.append(host);
     const buffer = { lines: numbered(0, TOTAL), dropped: 0 };
-    const capped: number[] = [];
+    const capped: Review['capped'] = [];
     const read = () => {
         const { lines, dropped } = buffer;
         buffer.dropped = 0;
@@ -43,7 +43,7 @@ async function open(
         ...options,
         onClose: () => undefined,
         onNewOutput: () => undefined,
-        onCopyCapped: (lines) => capped.push(lines),
+        onCopyCapped: (lines, seen) => capped.push({ lines, seen }),
     });
     field = review;
     review.open('Review');
@@ -177,7 +177,19 @@ describe('Select All in review mode (A11Y-04.1, A11Y-04.7)', () => {
         expect(seen(review.element)).toBe(review.element.value);
         expect(copied(review)).toBe(numbered(0, TOTAL).join(EOL));
         expect(copied(review, 'cut')).toBe(numbered(0, TOTAL).join(EOL));
-        expect(review.capped).toEqual([TOTAL, TOTAL]);
+        expect(review.capped).toEqual([
+            { lines: TOTAL, seen: REVIEW_PAGE_LINES },
+            { lines: TOTAL, seen: REVIEW_PAGE_LINES },
+        ]);
+    });
+
+    it('says how many of the copied lines assistive technology sees, when they fill only a part of the page', async () => {
+        const review = await open(700);
+        await press('{Shift>}{ArrowDown}{/Shift}', 420);
+        const visible = seen(review.element).split('\n').length;
+        copied(review);
+        expect(visible).toBeLessThan(421);
+        expect(review.capped).toEqual([{ lines: 421, seen: visible }]);
     });
 
     it('works from a selection that already fills the page, and from the keyboard', async () => {

@@ -13,6 +13,8 @@ const PICTURE = 5;
 /** The two parts, a mark and a letter, that the browser takes the Thai and Lao vowel "am" apart into. */
 const AM_MARK = 6;
 const AM_LETTER = 7;
+/** A skin tone, which makes the emoji before it take two cells whatever it took. */
+const TONE = 8;
 
 /** As many units as a font may have, as the rounding of one letter's width adds up over a row. */
 const UNITS_PER_EM = 16_384;
@@ -22,8 +24,12 @@ const WIDEST = 0xffff;
 const ASCENT = Math.round(1.09 * UNITS_PER_EM);
 const DESCENT = Math.round(0.29 * UNITS_PER_EM);
 
-/** Glyphs that take no cell together: what a joiner adds to an emoji, and "am", whose mark goes before a tone's. */
+/**
+ * Glyphs with a width of their own together: an emoji of one cell with a skin tone takes two; what a joiner adds to an
+ * emoji takes none, nor does "am", whose mark goes before a tone's.
+ */
 const LIGATURES: readonly Ligature[] = [
+    { glyphs: [PICTURE, TONE], into: WIDE },
     { glyphs: [JOINER, WIDE], into: NOTHING },
     { glyphs: [JOINER, PICTURE], into: NOTHING },
     { glyphs: [AM_MARK, NOTHING, AM_LETTER], into: NOTHING },
@@ -36,6 +42,7 @@ const SPECIAL: ReadonlyMap<number, number> = new Map([
     [0x0e32, AM_LETTER],
     [0x0ecd, AM_MARK],
     [0x0eb2, AM_LETTER],
+    ...[0x1f3fb, 0x1f3fc, 0x1f3fd, 0x1f3fe, 0x1f3ff].map((tone): [number, number] => [tone, TONE]),
 ]);
 /** Asks for the character before it as an emoji, which takes two cells whatever the character. */
 const EMOJI_SELECTOR = 0xfe0f;
@@ -98,7 +105,7 @@ function addFont(advance: number): string | undefined {
         unitsPerEm: UNITS_PER_EM,
         ascent: ASCENT,
         descent: DESCENT,
-        advances: [advance, advance, advance * 2, 0, 0, advance, 0, advance],
+        advances: [advance, advance, advance * 2, 0, 0, advance, 0, advance, 0],
         characters: glyphs.characters,
         variation: { selector: EMOJI_SELECTOR, characters: glyphs.emoji, glyph: WIDE },
         ligatures: LIGATURES,
