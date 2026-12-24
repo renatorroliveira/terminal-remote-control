@@ -254,11 +254,12 @@ async fn an_attached_app_follows_a_restart_of_a_session_whose_holder_kept_ending
     let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
     let session = create(&mut client, 1, spec("build", None, None)).await;
     let stream = attach(&mut client, 2, &session.id).await;
-    for ending in 1..=MAX_ENDINGS {
+    let mut shell = None;
+    for _ in 0..MAX_ENDINGS {
+        // A new process tells the next shell from late news of the one before, such as the title it set.
+        let is_next = |info: &SessionInfo| info.state == SessionState::Running && info.pid != shell;
+        shell = until_updated(&mut client, is_next).await.pid;
         kill_holders(&installed);
-        if ending < MAX_ENDINGS {
-            until_updated(&mut client, |info| info.state == SessionState::Running).await;
-        }
     }
     until_updated(&mut client, |info| info.state == SessionState::FailedToStart).await;
     client.settle().await;
