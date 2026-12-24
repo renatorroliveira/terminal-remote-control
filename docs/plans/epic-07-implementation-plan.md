@@ -325,6 +325,8 @@ notice that said how many copied lines assistive technology sees and was wrong, 
 changes themselves had caused or left (`86fbda7`, `58efced`). The audit's two high ones are the paragraph above and that
 nothing had run on Windows or macOS yet, which CI and the accessibility suites must do before the release. The
 end-to-end suite then found an old defect: an app that quit at once forgot that it had shown its notice (`c91c697`).
+The first release run, whose checks failed before anything was published, found another: a session whose holder died while
+it started could not be restarted until the core was (`bcd6729`).
 Medium findings that 0.10.0 has too stay open for the owner.
 
 A pass with JAWS by hand stays open: reports about web pages disagree on whether JAWS speaks `ariaNotify`, which the app
