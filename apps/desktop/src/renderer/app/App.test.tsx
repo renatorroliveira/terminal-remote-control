@@ -365,6 +365,8 @@ describe('App: notifications and context menus (A11Y-11.11, A11Y-12)', () => {
         await noViolations();
         await list.getByRole('button', { name: /^Dismiss: Couldn’t connect/ }).click();
         await expect.poll(() => list.element().textContent).toContain('No notifications.');
+        // The button that had focus is gone, and until the dialog moves focus to Close, no key reaches it.
+        await expect.element(list.getByRole('button', { name: 'Close' })).toHaveFocus();
         await userEvent.keyboard('{Escape}');
         await expect.element(screen.getByRole('button', { name: 'Notifications 0' })).toHaveFocus();
     });

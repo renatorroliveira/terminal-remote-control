@@ -297,3 +297,8 @@ replace `trc-desktop` and leave nothing of it, and on Gentoo the new ebuild inst
 code review and one audit found nothing critical or high; the one medium finding, `pnpm release` calling a release failed
 when only the overlay's job had, is fixed. The 68 end-to-end tests passed on the test hosts, with 0.9.1's second fix in,
 which had not run there before.
+
+0.10.0 shipped as v0.10.0 (`3728898`) on 2026-12-23, and its `overlay` job made the overlay's first package. The guide's
+commands then installed it from there in a clean Gentoo container. Two Windows jobs failed on the release's first
+attempt and passed on the second: the x64 app showed no window within 30 s, cause unknown, and a test pressed Escape
+before the notification list had moved focus to Close, which it now waits for.
