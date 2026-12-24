@@ -137,17 +137,17 @@ const HELP = {
     mac: {
         keys: 'Option+F1',
         button: 'VoiceOver quick start',
-        heading: { level: 2, name: 'Quick start with VoiceOver' },
+        heading: { level: 3, name: 'How to use it with VoiceOver' },
     },
     windows: {
         keys: 'Alt+F1',
         button: 'Screen reader quick start',
-        heading: { level: 3, name: 'Quick start with NVDA, JAWS or Narrator' },
+        heading: { level: 3, name: 'Find your page' },
     },
     linux: {
         keys: 'Ctrl+Shift+F1',
         button: 'Orca quick start',
-        heading: { level: 3, name: 'Quick start with Orca' },
+        heading: { level: 3, name: 'How to use it with Orca' },
     },
 }[keymapPlatformOf(process.platform)];
 

@@ -1,82 +1,119 @@
 /**
- * Renders the Markdown subset `USER_GUIDE.md` uses as accessible HTML (A11Y-10.4, P-18): headings with GitHub's
- * ids, paragraphs, nested lists, fenced code, tables with column headers, and inline code, bold and links.
+ * Reads the Markdown subset the user guide is written in (A11Y-10.4, P-151): headings with GitHub's ids, paragraphs,
+ * nested lists, fenced code, tables with a header row, and inline code, bold and links. The guide's HTML page, its man
+ * pages and its PDF are rendered from what this returns; Hugo reads the same files for the website.
  */
 
-/** How links render. */
-export interface RenderOptions {
-    /** Where relative links point: a file of the repository on its main branch. */
-    readonly repositoryUrl: string;
+/** A run of text inside a block. */
+export type Inline =
+    | { readonly kind: 'text'; readonly text: string }
+    | { readonly kind: 'code'; readonly text: string }
+    | { readonly kind: 'strong'; readonly children: readonly Inline[] }
+    | { readonly kind: 'link'; readonly target: string; readonly children: readonly Inline[] };
+
+/** One item of a list; a tight one has no blank lines, so its text is no paragraph. */
+export interface ListItem {
+    readonly blocks: readonly Block[];
+    readonly tight: boolean;
 }
 
-/** How a whole page renders. */
-export interface DocumentOptions extends RenderOptions {
-    /** The stylesheet the page links to. */
-    readonly stylesheet: string;
-}
+/** A block of a page. */
+export type Block =
+    | { readonly kind: 'heading'; readonly level: number; readonly id: string; readonly content: readonly Inline[] }
+    | { readonly kind: 'paragraph'; readonly content: readonly Inline[] }
+    | { readonly kind: 'code'; readonly language: string; readonly text: string }
+    | {
+          readonly kind: 'table';
+          readonly header: readonly (readonly Inline[])[];
+          readonly rows: readonly (readonly (readonly Inline[])[])[];
+      }
+    | { readonly kind: 'list'; readonly ordered: boolean; readonly items: readonly ListItem[] };
 
-interface Context {
-    readonly options: RenderOptions;
-    readonly slugs: Map<string, number>;
-}
-
-interface Block {
-    readonly html: string;
+interface Read {
+    readonly block: Block;
     readonly next: number;
 }
 
-type Reader = (lines: readonly string[], start: number, context: Context) => Block | undefined;
+type Slugs = Map<string, number>;
+type Reader = (lines: readonly string[], start: number, slugs: Slugs) => Read | undefined;
 
 const FENCE = /^(\s*)```(\w*)\s*$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const LIST_ITEM = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
 const TABLE_SEPARATOR = /^\|[\s|:-]+\|$/;
+/** A comment on a line of its own, such as the marks around a generated table: no output shows it. */
+const COMMENT = /^<!--.*-->$/;
+const INLINE = /`([^`]+)`|\[((?:`[^`]*`|[^\]`])+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*/g;
 
-/** The HTML of a Markdown fragment, one block per line group. */
-export function renderMarkdown(markdown: string, options: RenderOptions): string {
-    return renderBlocks(markdown.replaceAll('\r\n', '\n').split('\n'), { options, slugs: new Map() }).join('\n');
+/** The blocks of a page. */
+export function parseMarkdown(markdown: string): readonly Block[] {
+    return readBlocks(markdown.replaceAll('\r\n', '\n').split('\n'), new Map());
 }
 
-/** A whole page: its language, its title from the first heading, the stylesheet, and the content in `<main>`. */
-export function renderDocument(markdown: string, options: DocumentOptions): string {
-    const title = /^#\s+(.*)$/m.exec(markdown)?.[1] ?? '';
-    return [
-        '<!doctype html>',
-        '<html lang="en">',
-        '<head>',
-        '<meta charset="utf-8">',
-        '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        `<title>${escapeHtml(plainText(title))}</title>`,
-        `<link rel="stylesheet" href="${escapeHtml(options.stylesheet)}">`,
-        '</head>',
-        '<body>',
-        '<main>',
-        renderMarkdown(markdown, options),
-        '</main>',
-        '</body>',
-        '</html>',
-        '',
-    ].join('\n');
+/** The text of `content` without its formatting. */
+export function plainText(content: readonly Inline[]): string {
+    return content.map((part) => ('children' in part ? plainText(part.children) : part.text)).join('');
+}
+
+/** Inline code, links and bold in a line of text. */
+export function parseInline(text: string): readonly Inline[] {
+    const parts: Inline[] = [];
+    let end = 0;
+    for (const match of text.matchAll(INLINE)) {
+        if (match.index > end) {
+            parts.push({ kind: 'text', text: text.slice(end, match.index) });
+        }
+        parts.push(inlinePart(match));
+        end = match.index + match[0].length;
+    }
+    return end < text.length ? [...parts, { kind: 'text', text: text.slice(end) }] : parts;
+}
+
+/** GitHub's id for a heading: lower case, without punctuation, spaces as hyphens. */
+export function slugOf(heading: string): string {
+    return heading
+        .toLowerCase()
+        .replace(/[^a-z0-9 _-]/g, '')
+        .replaceAll(' ', '-');
+}
+
+function inlinePart(match: RegExpExecArray): Inline {
+    const [, code, label, target, bold] = match;
+    if (code !== undefined) {
+        return { kind: 'code', text: code };
+    }
+    return label !== undefined && target !== undefined
+        ? { kind: 'link', target, children: parseInline(label) }
+        : { kind: 'strong', children: parseInline(bold ?? '') };
 }
 
 const READERS: readonly Reader[] = [readFence, readHeading, readTable, readList, readParagraph];
 
-function renderBlocks(lines: readonly string[], context: Context): string[] {
-    const blocks: string[] = [];
+function readBlocks(lines: readonly string[], slugs: Slugs): readonly Block[] {
+    const blocks: Block[] = [];
     let index = 0;
     while (index < lines.length) {
-        if ((lines[index] ?? '').trim() === '') {
-            index += 1;
-            continue;
+        const line = (lines[index] ?? '').trim();
+        const read = line === '' || COMMENT.test(line) ? undefined : firstRead(lines, index, slugs);
+        if (read !== undefined) {
+            blocks.push(read.block);
         }
-        const block = READERS.map((reader) => reader(lines, index, context)).find((found) => found !== undefined);
-        blocks.push(block?.html ?? '');
-        index = block?.next ?? index + 1;
+        index = read?.next ?? index + 1;
     }
     return blocks;
 }
 
-function readFence(lines: readonly string[], start: number): Block | undefined {
+function firstRead(lines: readonly string[], start: number, slugs: Slugs): Read | undefined {
+    for (const reader of READERS) {
+        const read = reader(lines, start, slugs);
+        if (read !== undefined) {
+            return read;
+        }
+    }
+    return undefined;
+}
+
+function readFence(lines: readonly string[], start: number): Read | undefined {
     const open = FENCE.exec(lines[start] ?? '');
     if (open === null) {
         return undefined;
@@ -88,67 +125,58 @@ function readFence(lines: readonly string[], start: number): Block | undefined {
         code.push(dedent(lines[index] ?? '', indent));
         index += 1;
     }
-    const language = open[2] === '' ? '' : ` class="language-${open[2]}"`;
-    return { html: `<pre><code${language}>${escapeHtml(code.join('\n'))}</code></pre>`, next: index + 1 };
+    return { block: { kind: 'code', language: open[2] ?? '', text: code.join('\n') }, next: index + 1 };
 }
 
-function readHeading(lines: readonly string[], start: number, context: Context): Block | undefined {
+function readHeading(lines: readonly string[], start: number, slugs: Slugs): Read | undefined {
     const heading = HEADING.exec(lines[start] ?? '');
     if (heading === null) {
         return undefined;
     }
-    const level = heading[1]?.length ?? 1;
-    const text = heading[2] ?? '';
-    const id = uniqueSlug(text, context.slugs);
-    return { html: `<h${level} id="${id}">${inline(text, context.options)}</h${level}>`, next: start + 1 };
+    const content = parseInline(heading[2] ?? '');
+    const id = uniqueSlug(plainText(content), slugs);
+    return { block: { kind: 'heading', level: heading[1]?.length ?? 1, id, content }, next: start + 1 };
 }
 
-function readTable(lines: readonly string[], start: number, context: Context): Block | undefined {
+function readTable(lines: readonly string[], start: number): Read | undefined {
     const header = lines[start] ?? '';
     if (!header.startsWith('|') || !TABLE_SEPARATOR.test((lines[start + 1] ?? '').trim())) {
         return undefined;
     }
     let index = start + 2;
-    const rows: string[] = [];
+    const rows: (readonly (readonly Inline[])[])[] = [];
     while (index < lines.length && (lines[index] ?? '').startsWith('|')) {
-        rows.push(
-            `<tr>${cells(lines[index] ?? '')
-                .map((cell) => `<td>${inline(cell, context.options)}</td>`)
-                .join('')}</tr>`,
-        );
+        rows.push(cells(lines[index] ?? ''));
         index += 1;
     }
-    const headers = cells(header).map((cell) => `<th scope="col">${inline(cell, context.options)}</th>`);
-    const html = ['<table>', `<thead><tr>${headers.join('')}</tr></thead>`, '<tbody>', ...rows, '</tbody>', '</table>'];
-    return { html: html.join('\n'), next: index };
+    return { block: { kind: 'table', header: cells(header), rows }, next: index };
 }
 
-function readList(lines: readonly string[], start: number, context: Context): Block | undefined {
+function readList(lines: readonly string[], start: number, slugs: Slugs): Read | undefined {
     const first = LIST_ITEM.exec(lines[start] ?? '');
     if (first === null) {
         return undefined;
     }
     const base = first[1]?.length ?? 0;
     const ordered = /\d/.test(first[2] ?? '');
-    const items: string[] = [];
+    const items: ListItem[] = [];
     let index = start;
     while (isItem(lines[index], base, ordered)) {
         const item = listItem(lines, index, base);
-        items.push(renderItem(item.body, context));
+        items.push({ blocks: readBlocks(item.body, slugs), tight: !item.body.some((line) => line.trim() === '') });
         index = item.next;
     }
-    const tag = ordered ? 'ol' : 'ul';
-    return { html: [`<${tag}>`, ...items, `</${tag}>`].join('\n'), next: index };
+    return { block: { kind: 'list', ordered, items }, next: index };
 }
 
-function readParagraph(lines: readonly string[], start: number, context: Context): Block {
+function readParagraph(lines: readonly string[], start: number): Read {
     const text: string[] = [];
     let index = start;
     while (index < lines.length && (index === start || continuesParagraph(lines, index))) {
         text.push((lines[index] ?? '').trim());
         index += 1;
     }
-    return { html: `<p>${inline(text.join(' '), context.options)}</p>`, next: index };
+    return { block: { kind: 'paragraph', content: parseInline(text.join(' ')) }, next: index };
 }
 
 function continuesParagraph(lines: readonly string[], index: number): boolean {
@@ -188,55 +216,19 @@ function belongsToItem(lines: readonly string[], index: number, base: number): b
     return indentOf(line) > base;
 }
 
-function renderItem(body: readonly string[], context: Context): string {
-    const blocks = renderBlocks(body, context);
-    const tight = !body.some((line) => line.trim() === '');
-    const shown = tight ? blocks.map((block) => block.replace(/^<p>([\s\S]*)<\/p>$/, '$1')) : blocks;
-    return `<li>${shown.join('\n')}</li>`;
-}
-
-function cells(row: string): string[] {
+function cells(row: string): readonly (readonly Inline[])[] {
     return row
         .trim()
         .replace(/^\||\|$/g, '')
         .split('|')
-        .map((cell) => cell.trim());
+        .map((cell) => parseInline(cell.trim()));
 }
 
-function inline(text: string, options: RenderOptions): string {
-    return text
-        .split('`')
-        .map((part, index) => (index % 2 === 1 ? `<code>${escapeHtml(part)}</code>` : prose(part, options)))
-        .join('');
-}
-
-function prose(text: string, options: RenderOptions): string {
-    return escapeHtml(text)
-        .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label: string, target: string) => {
-            return `<a href="${linkTarget(target, options)}">${label}</a>`;
-        })
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-}
-
-function linkTarget(target: string, options: RenderOptions): string {
-    if (target.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(target)) {
-        return target;
-    }
-    return `${options.repositoryUrl}/blob/main/${target}`;
-}
-
-function uniqueSlug(text: string, slugs: Map<string, number>): string {
-    const slug = plainText(text)
-        .toLowerCase()
-        .replace(/[^a-z0-9 _-]/g, '')
-        .replaceAll(' ', '-');
+function uniqueSlug(text: string, slugs: Slugs): string {
+    const slug = slugOf(text);
     const seen = slugs.get(slug) ?? 0;
     slugs.set(slug, seen + 1);
     return seen === 0 ? slug : `${slug}-${seen}`;
-}
-
-function plainText(text: string): string {
-    return text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '');
 }
 
 function dedent(line: string, width: number): string {
@@ -245,8 +237,4 @@ function dedent(line: string, width: number): string {
 
 function indentOf(line: string): number {
     return line.length - line.trimStart().length;
-}
-
-function escapeHtml(text: string): string {
-    return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }

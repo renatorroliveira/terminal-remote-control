@@ -10,6 +10,8 @@
             "!**/target",
             "!**/.vitest",
             "!**/generated",
+            "!website/layouts",
+            "!website/assets/css/fonts.css",
             "!apps/desktop/lang",
             "!apps/desktop/src/renderer/i18n/compiled"
         ]
@@ -34,5 +36,11 @@
             },
             "suspicious": { "noConsole": { "level": "error", "options": { "allow": ["error", "warn"] } } }
         }
-    }
+    },
+    "overrides": [
+        {
+            "includes": ["apps/desktop/resources/docs/index.html"],
+            "linter": { "rules": { "a11y": { "noRedundantRoles": "off" } } }
+        }
+    ]
 }

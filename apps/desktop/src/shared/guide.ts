@@ -4,9 +4,9 @@ export const GUIDE_SECTION_NAMES = ['voiceover', 'windows-screen-readers', 'orca
 /** A section of the user guide the app opens directly. */
 export type GuideSection = (typeof GUIDE_SECTION_NAMES)[number];
 
-/** Each section's heading id in the guide. */
+/** Each section's heading id in the guide: a page's own name, or its name and the heading's in it (P-151). */
 export const GUIDE_SECTIONS: Readonly<Record<GuideSection, string>> = {
-    voiceover: 'quick-start-with-voiceover',
-    'windows-screen-readers': 'quick-start-with-nvda-jaws-or-narrator',
-    orca: 'quick-start-with-orca',
+    voiceover: 'voiceover',
+    'windows-screen-readers': 'how-to-find-your-page',
+    orca: 'orca',
 };

@@ -77,7 +77,44 @@ td {
     border: 1px solid GrayText;
     text-align: start;
     vertical-align: top;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+}
+
+/* In a narrow window, as at 400% zoom, each row is a block and each cell but the first starts with its column's name, so no
+   word breaks in a thin column. The name has an empty text alternative, as assistive technology still reads the headers. */
+@media (max-width: 40em) {
+    table,
+    tbody,
+    tr,
+    td {
+        display: block;
+    }
+
+    thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    tr {
+        padding: 0.375rem 0.5rem;
+        border: 1px solid GrayText;
+    }
+
+    td {
+        padding: 0;
+        border: 0;
+    }
+
+    td:first-child {
+        font-weight: bold;
+    }
+
+    td:not(:first-child)::before {
+        content: attr(data-column) ': ' / '';
+    }
 }
 
 @media (prefers-reduced-motion: no-preference) {
