@@ -463,6 +463,13 @@ async fn leaves_failed_a_session_whose_holder_keeps_ending_until_restarted_below
         .await;
         restored = info.restored;
     }
+    let size = TerminalSize { cols: 100, rows: 30 };
+    client.send(&ClientMessage::Resize {
+        request_id: 3,
+        session: session.id.clone(),
+        size,
+    });
+    until_updated(&mut client, |info| info.size == size).await;
     kill_holders(&installed);
     let failed = until_updated(&mut client, |info| info.state == SessionState::FailedToStart).await;
     assert!(failed.failure.unwrap_or_default().contains("kept ending"));
@@ -476,6 +483,11 @@ async fn leaves_failed_a_session_whose_holder_keeps_ending_until_restarted_below
     assert!(
         text.contains("TRC-SAVED-42") && text.contains("[Restarted at "),
         "{text}"
+    );
+    assert_eq!(
+        listed(&mut client).await[0].size,
+        size,
+        "it starts at the size its window had"
     );
     stop(core);
 }

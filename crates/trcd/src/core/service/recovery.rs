@@ -196,9 +196,10 @@ struct Recovered {
     restore: HolderRestore,
 }
 
-/// Sets a session up to start its shell again at its last size, as its history is laid out, and in its last folder, which its new holder checks first and gives up for
-/// the home folder, with a line that says why, when it is gone or, on Windows, leads off the drive letters (SEC-06):
-/// looking at it here would hold up the core, and every session with it, on a slow drive.
+/// Sets a session up to start its shell again at its last size, as its history is laid out, and in its last folder. Its
+/// new holder checks that folder first and gives it up for the home folder, with a line that says why, when it is gone
+/// or, on Windows, leads off the drive letters (SEC-06): looking at it here would hold up the core, and every session
+/// with it, on a slow drive.
 fn restoring(info: &mut SessionInfo, spec: &mut HolderSpec, after_host_restart: bool, now: u64) -> HolderRestore {
     let lines = vec![restore_marker(after_host_restart, now)];
     spec.size = info.size;

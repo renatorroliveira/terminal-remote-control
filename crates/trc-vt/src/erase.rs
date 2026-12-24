@@ -13,15 +13,10 @@ enum State {
     #[default]
     Ground,
     Escape,
-    Csi(Parameter),
-}
-
-/// What a control sequence's parameters say so far.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Parameter {
-    None,
-    Three,
-    Other,
+    /// In a control sequence, and whether a 3 was among its parameters.
+    Csi {
+        three: bool,
+    },
 }
 
 impl EraseScanner {
@@ -37,13 +32,13 @@ impl EraseScanner {
     fn step(&mut self, byte: u8) -> bool {
         let (next, erased) = match (self.state, byte) {
             (_, 0x1b) => (State::Escape, false),
-            (State::Escape, b'[') => (State::Csi(Parameter::None), false),
+            (State::Escape, b'[') => (State::Csi { three: false }, false),
             (State::Escape, b'c') => (State::Ground, true),
-            (State::Csi(Parameter::None), b'3') => (State::Csi(Parameter::Three), false),
-            (State::Csi(_), 0x20..=0x3f) => (State::Csi(Parameter::Other), false),
-            (State::Csi(parameter), b'J') => (State::Ground, parameter == Parameter::Three),
-            // Other control characters act within a sequence without ending it; CAN and SUB end it.
-            (State::Csi(_), 0x00..=0x17 | 0x19 | 0x1c..=0x1f) => (self.state, false),
+            (State::Csi { .. }, b'3') => (State::Csi { three: true }, false),
+            // `03`, `3;` and `?3` count too. So does a 33, which erases nothing: the file is then written again, no more.
+            (State::Csi { three }, b'J') => (State::Ground, three),
+            // Other parameters and control characters do not end the sequence; CAN and SUB do.
+            (State::Csi { .. }, 0x00..=0x17 | 0x19 | 0x1c..=0x3f) => (self.state, false),
             _ => (State::Ground, false),
         };
         self.state = next;
@@ -68,14 +63,21 @@ mod tests {
         assert!(finds(&[b"\x1b]0;title\x1b[3J"]));
     }
 
+    /// libghostty-vt takes these for the same.
+    #[test]
+    fn finds_the_other_ways_to_write_it() {
+        for output in [&b"\x1b[?3J"[..], b"\x1b[03J", b"\x1b[3;J", b"\x1b[3;1J"] {
+            assert!(finds(&[output]), "{output:?}");
+        }
+    }
+
     #[test]
     fn passes_over_sequences_that_leave_the_scrollback() {
         for output in [
             &b"\x1b[2J"[..],
             b"\x1b[J",
             b"\x1b[3K",
-            b"\x1b[33J",
-            b"\x1b[1;3J",
+            b"\x1b[1;2J",
             b"\x1b[3\x18J",
             b"\x1b(c",
             b"[3J",

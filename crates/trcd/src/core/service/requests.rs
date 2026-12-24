@@ -409,6 +409,7 @@ impl Core {
             let (mut spec, name) = (record.spec.clone(), record.info.custom_name.clone());
             // Its folder may be one a session reported, or one a 0.8.0 holder never checked: the new holder checks it.
             spec.cwd_reported |= spec.cwd.is_some();
+            spec.size = record.info.size;
             self.ended_holders.forget(session);
             self.launch(session.clone(), spec, name, Some(restarted()));
             return ServerMessage::Done { request_id };
