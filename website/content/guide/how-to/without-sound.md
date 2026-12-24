@@ -57,6 +57,8 @@ These messages show nowhere on the screen yet. None is lost work, but it helps t
   one, the shell doesn't mark its commands, or a full-screen program is running. [Commands](../commands.md) lists the reasons.
 - **Why New session does nothing:** no host is connected.
 - **Why a link doesn't open, or the list of links doesn't:** TRC refuses that kind of link, or none is on the screen.
+- **New output while review mode is open.** It waits at the end of the text, where Ctrl+End or Command-Down Arrow goes.
+- **A copy of more lines than assistive technology sees.** All of them are copied.
 - **The next key goes to the terminal,** after Send next key.
 - **A program put text on the clipboard,** on a host where you allow that.
 - **Input from another client:** someone, or you on another computer, types in the same session. When the other computer

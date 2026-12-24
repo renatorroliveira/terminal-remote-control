@@ -2,7 +2,7 @@
 title: 'Terminal Remote Control'
 description: 'Terminal sessions on your own computer and your servers that keep running when you disconnect, in an app built to work with screen readers, magnifiers and voice control.'
 tagline: 'an accessible terminal manager'
-lead: 'Terminal sessions on your own computer and on your servers, in one window. They keep running when you close the app or lose the network, and the app is built to work with screen readers, magnifiers and voice control.'
+lead: 'Terminal sessions on your own computer and on your servers, in one window. On most hosts they keep running when you close the app or lose the network, and the app is built to work with screen readers, magnifiers and voice control.'
 screenshotAlt: 'The app’s window. On the left, sessions under two hosts, devbox and build-1. On the right, the open session’s terminal, with a list of files and the disk’s free space.'
 features:
     - title: 'Sessions that outlive the app'

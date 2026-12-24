@@ -29,7 +29,7 @@ With a screen reader, TRC already says both. On Windows, notifications need the 
 2. Start a session with a name: press Shift-Command-T on macOS, or Ctrl+Shift+Space on Windows and Linux. Choose the
    server, type a name such as `build`, and choose Create.
 3. Start the work, for example `make all`.
-4. Open another session, also if you then go on in another app: TRC tells you nothing about the session you have open.
+4. Open another session, also if you then go on in another app: TRC posts no notification and sets no badge for the session you have open.
    When the command finishes, the row of its session in the sidebar shows "command finished" until you open it. With the
    settings above, your system notifies you too, and the Notifications list keeps a line such as "Session build on
    devbox: command finished, exit code 1.", which a screen reader also says.
@@ -66,7 +66,7 @@ once: both see the output, and both can type. [How to use it from two computers]
   and on Linux with systemd unless your user has lingering on. [This computer](../this-computer.md#what-survives) has
   the details.
 - **TRC tells you about a finished command only while it runs and is connected to the server.** For one that finished
-  while you were away, do steps 7 and 8.
+  while you were away, do steps 7 to 9.
 - **Telling you how a command ended needs shell integration.** bash, zsh, fish and PowerShell have it. In other shells,
   such as `sh`, you still hear that a session ended. See [Commands](../commands.md).
 - **Output beyond the scrollback is gone.** For a log you must have whole, write it to a file, as in

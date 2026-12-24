@@ -1195,7 +1195,7 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <p>It adds no shell startup line and nothing that starts at boot. On a Linux host, apart from that folder in <code>/tmp</code>, it adds nothing outside the install location.</p>
 <h3 id="files-removing-trc-by-hand">Removing TRC by hand</h3>
 <p>Remove daemon from host, in the details of a host or of This computer, does all of this for you, except for deleting the app's own files. <a href="#install-remove-the-app">Remove the app</a> says how to remove the app. Use the steps below where the app isn't there. They end the daemon's sessions and delete their saved scrollback.</p>
-<p><strong>Quit TRC first,</strong> on every computer that uses this one. While the app runs, it takes the end of the daemon for a lost connection, connects again and installs the daemon again.</p>
+<p><strong>Quit TRC first,</strong> on every computer that uses this one. While the app runs, it takes the end of the daemon for a lost connection, connects again and installs the daemon again. Before you open TRC again elsewhere, know that it connects to every host in its list, and so installs the daemon there: forget the host in TRC as well.</p>
 <p><strong>Look before you delete.</strong> Remove daemon from host deletes only what TRC made. The commands below delete whole folders, with anything of yours in them. They are safe in <code>~/.trc</code>, unless you put files there. If you moved the install location or <code>TRC_HOME</code> to a folder that holds other things, such as your home folder or a project, don't run them there. Delete only these, by hand:</p>
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Folder</th><th scope="col" role="columnheader">What TRC made in it</th></tr></thead>
@@ -1231,7 +1231,7 @@ done</code></pre>
 <pre><code class="language-sh">systemctl --user stop 'trcd-*.service'</code></pre>
 <p>Then end what is left and delete its folders.</p>
 <h4 id="files-delete-the-daemon-on-macos-and-linux">Delete the daemon on macOS and Linux</h4>
-<p>This is for bash, zsh and sh. If you moved the install location, read <a href="#files-removing-trc-by-hand">Look before you delete</a>, then put its full path between the quotes of the first line.</p>
+<p>This is for bash, zsh and sh; in fish, run <code>bash</code> first. If you moved the install location, or <code>TRC_HOME</code> names another folder, read <a href="#files-removing-trc-by-hand">Look before you delete</a>, then put its full path between the quotes of the first line.</p>
 <pre><code class="language-sh">trc=&quot;$HOME/.trc&quot;
 (cd -P &quot;${trc:?}&quot; &amp;&amp; pkill -f &quot;$PWD/versions/&quot;)
 sleep 2
@@ -3037,6 +3037,8 @@ alias tests='npm test'</code></pre>
 <li><strong>Why moving between commands, or copying output, does nothing:</strong> no command has run yet, there is no earlier or later one, the shell doesn't mark its commands, or a full-screen program is running. <a href="#commands">Commands</a> lists the reasons.</li>
 <li><strong>Why New session does nothing:</strong> no host is connected.</li>
 <li><strong>Why a link doesn't open, or the list of links doesn't:</strong> TRC refuses that kind of link, or none is on the screen.</li>
+<li><strong>New output while review mode is open.</strong> It waits at the end of the text, where Ctrl+End or Command-Down Arrow goes.</li>
+<li><strong>A copy of more lines than assistive technology sees.</strong> All of them are copied.</li>
 <li><strong>The next key goes to the terminal,</strong> after Send next key.</li>
 <li><strong>A program put text on the clipboard,</strong> on a host where you allow that.</li>
 <li><strong>Input from another client:</strong> someone, or you on another computer, types in the same session. When the other computer sets the size, the status bar does say &quot;Size set by another client&quot;.</li>
@@ -3232,7 +3234,7 @@ alias tests='npm test'</code></pre>
 <li>Add the server if TRC doesn't have it. In the sidebar, type it in the New host field as you would after <code>ssh</code>, and choose Add host. Then connect it with its button in the Hosts list, &quot;Connect&quot; and its name, which Shift-Tab reaches from the field. TRC installs its daemon there, with no root and no packages.</li>
 <li>Start a session with a name: press Shift-Command-T on macOS, or Ctrl+Shift+Space on Windows and Linux. Choose the server, type a name such as <code>build</code>, and choose Create.</li>
 <li>Start the work, for example <code>make all</code>.</li>
-<li>Open another session, also if you then go on in another app: TRC tells you nothing about the session you have open. When the command finishes, the row of its session in the sidebar shows &quot;command finished&quot; until you open it. With the settings above, your system notifies you too, and the Notifications list keeps a line such as &quot;Session build on devbox: command finished, exit code 1.&quot;, which a screen reader also says.</li>
+<li>Open another session, also if you then go on in another app: TRC posts no notification and sets no badge for the session you have open. When the command finishes, the row of its session in the sidebar shows &quot;command finished&quot; until you open it. With the settings above, your system notifies you too, and the Notifications list keeps a line such as &quot;Session build on devbox: command finished, exit code 1.&quot;, which a screen reader also says.</li>
 <li>Close the laptop, or quit TRC. The first time you quit while sessions run, TRC says that they keep running. Choose Quit, not Quit and Stop All Sessions.</li>
 <li>Come back. When your computer wakes, TRC reconnects by itself. If you quit it, open it: it connects to every host, and your sessions are in the list.</li>
 <li>Go to the session: press Command-P on macOS, or Ctrl+Shift+G on Windows and Linux, type part of <code>build</code>, and press Return or Enter. The terminal has the output written while you were away.</li>
@@ -3247,7 +3249,7 @@ alias tests='npm test'</code></pre>
 <li><strong>A restart of the server ends your command.</strong> TRC brings the session back in the same folder, with a new shell below the saved output, and never runs a command again. If the work can carry on from where it stopped, start it again yourself.</li>
 <li><strong>Some servers end your programs when you disconnect.</strong> Where <code>KillUserProcesses=yes</code> is set and lingering is off for your user, the host's status says &quot;Connected; programs end when its last connection closes&quot;, and TRC warns you before your first session there. Ask the administrator to run <code>loginctl enable-linger</code> for your user. Until then, the work ends when you quit TRC or the connection drops.</li>
 <li><strong>This computer</strong> runs sessions the same way, but your work pauses while it sleeps. Logging out ends it on Windows, and on Linux with systemd unless your user has lingering on. <a href="#this-computer-what-survives">This computer</a> has the details.</li>
-<li><strong>TRC tells you about a finished command only while it runs and is connected to the server.</strong> For one that finished while you were away, do steps 7 and 8.</li>
+<li><strong>TRC tells you about a finished command only while it runs and is connected to the server.</strong> For one that finished while you were away, do steps 7 to 9.</li>
 <li><strong>Telling you how a command ended needs shell integration.</strong> bash, zsh, fish and PowerShell have it. In other shells, such as <code>sh</code>, you still hear that a session ended. See <a href="#commands">Commands</a>.</li>
 <li><strong>Output beyond the scrollback is gone.</strong> For a log you must have whole, write it to a file, as in <code>make all &gt; build.log 2&gt;&amp;1</code>, and follow it with <code>tail -f build.log</code> in another session.</li>
 <li><strong>The output is saved on the server's disk</strong>, in a folder no other user can read. For work that prints secrets, turn off Save scrollback to disk in the session's <a href="#restore-what-each-session-keeps">settings</a>.</li>

@@ -137,7 +137,8 @@ app's own files. [Remove the app](install.md#remove-the-app) says how to remove 
 app isn't there. They end the daemon's sessions and delete their saved scrollback.
 
 **Quit TRC first,** on every computer that uses this one. While the app runs, it takes the end of the daemon for a lost
-connection, connects again and installs the daemon again.
+connection, connects again and installs the daemon again. Before you open TRC again elsewhere, know that it connects to every
+host in its list, and so installs the daemon there: forget the host in TRC as well.
 
 **Look before you delete.** Remove daemon from host deletes only what TRC made. The commands below delete whole folders,
 with anything of yours in them. They are safe in `~/.trc`, unless you put files there. If you moved the install location
@@ -198,7 +199,8 @@ Then end what is left and delete its folders.
 
 ### Delete the daemon on macOS and Linux
 
-This is for bash, zsh and sh. If you moved the install location, read [Look before you delete](#removing-trc-by-hand),
+This is for bash, zsh and sh; in fish, run `bash` first. If you moved the install location, or `TRC_HOME` names another
+folder, read [Look before you delete](#removing-trc-by-hand),
 then put its full path between the quotes of the first line.
 
 ```sh
