@@ -1,8 +1,12 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { KnownHost } from '../shared/hosts';
 import { KnownHosts } from './known-hosts';
+
+/** Whether a mode of 0 keeps this process from reading its own file: not on Windows, nor for root. */
+const MODES_REFUSE = process.platform !== 'win32' && process.getuid?.() !== 0;
 
 function directory(): string {
     return mkdtempSync(join(tmpdir(), 'trc-hosts-'));
@@ -184,5 +188,88 @@ describe('KnownHosts: This computer (US-4.1, US-4.2.1, P-56)', () => {
         );
         const [local] = await new KnownHosts(home, { localRoot: home }).list();
         expect(local?.installRoot).toBe(home);
+    });
+});
+
+const first: KnownHost = {
+    id: 'host-0123456789abcdef',
+    address: { destination: 'build' },
+    installRoot: '~/.trc',
+    allowClipboardWrites: true,
+};
+const second: KnownHost = {
+    id: 'host-fedcba9876543210',
+    address: { destination: 'devbox', port: 2222 },
+    installRoot: '/scratch/me/trc',
+    defaultShell: { id: 'detected:zsh', name: 'zsh' },
+};
+
+/** A home whose `hosts.json` holds `text`. */
+function homeWith(text: string): string {
+    const home = directory();
+    writeFileSync(join(home, 'hosts.json'), text);
+    return home;
+}
+
+/** The names and contents of the copies kept beside `hosts.json`. */
+function keptAside(home: string): Readonly<Record<string, string>> {
+    const names = readdirSync(home).filter((name) => name !== 'hosts.json');
+    return Object.fromEntries(names.map((name) => [name, readFileSync(join(home, name), 'utf8')]));
+}
+
+describe('KnownHosts: a hosts.json it cannot use, in part or at all (P-18)', () => {
+    it('keeps every host when a later version added a field to a default shell', async () => {
+        const later = { ...second, defaultShell: { ...second.defaultShell, args: ['-l'] } };
+        const home = homeWith(JSON.stringify({ hosts: [first, later] }));
+        const hosts = new KnownHosts(home);
+        expect(await hosts.list()).toEqual([first, second]);
+        await hosts.setClipboardWrites(first.id, true);
+        expect(await new KnownHosts(home).list()).toEqual([first, second]);
+        expect(keptAside(home)).toEqual({});
+    });
+
+    it('loses only the host it cannot read, and keeps the file that had it before the next change', async () => {
+        const text = JSON.stringify({
+            hosts: [first, { ...second, address: { destination: 42 } }, { ...second, id: 'host-00000000000000aa' }],
+            recent: ['build', 7],
+        });
+        const home = homeWith(text);
+        const hosts = new KnownHosts(home);
+        expect((await hosts.list()).map((host) => host.id)).toEqual([first.id, 'host-00000000000000aa']);
+        expect(await hosts.recent()).toEqual(['build']);
+        expect(keptAside(home)).toEqual({});
+        await hosts.add('new-box', '~/.trc');
+        expect(await new KnownHosts(home).list()).toHaveLength(3);
+        expect(keptAside(home)).toEqual({ 'hosts.unusable-1.json': text });
+    });
+});
+
+describe('KnownHosts: a hosts.json it cannot read (P-18)', () => {
+    it('keeps a mistyped file aside before the next change replaces it, once', async () => {
+        const typo = JSON.stringify({ hosts: [first, second] }).replace('}]', '},]');
+        const home = homeWith(typo);
+        const hosts = new KnownHosts(home);
+        expect(await hosts.list()).toEqual([]);
+        expect(readFileSync(join(home, 'hosts.json'), 'utf8')).toBe(typo);
+        await hosts.add('new-box', '~/.trc');
+        await hosts.add('other-box', '~/.trc');
+        expect(await new KnownHosts(home).list()).toHaveLength(2);
+        expect(keptAside(home)).toEqual({ 'hosts.unusable-1.json': typo });
+    });
+
+    it.runIf(MODES_REFUSE)('never replaces a file it may not read, and says why a change failed', async () => {
+        const text = JSON.stringify({ hosts: [first, second] });
+        const home = homeWith(text);
+        const file = join(home, 'hosts.json');
+        chmodSync(file, 0o000);
+        const hosts = new KnownHosts(home);
+        expect(await hosts.list()).toEqual([]);
+        await expect(hosts.add('new-box', '~/.trc')).rejects.toThrow(/hosts\.json.*EACCES/);
+        chmodSync(file, 0o600);
+        expect(readFileSync(file, 'utf8')).toBe(text);
+        expect(await hosts.list()).toEqual([first, second]);
+        await hosts.add('new-box', '~/.trc');
+        expect(await hosts.list()).toHaveLength(3);
+        expect(keptAside(home)).toEqual({});
     });
 });

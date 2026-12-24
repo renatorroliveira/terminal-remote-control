@@ -308,6 +308,15 @@ describe('LinkService: opening links from the terminal (US-1.12.3, US-1.12.4, SE
         expect((await links.check('https://github.com/other'))?.trusted).toBe(false);
     });
 
+    it('keeps the user’s file aside when trusting a site replaces one with entries it cannot use', async () => {
+        const written = JSON.stringify(['https://github.com/trc/', { prefix: 'https://later.example' }]);
+        const { home, links } = service(written);
+        await links.open('https://google.com/a', true);
+        const stored = JSON.parse(readFileSync(join(home, 'accept_urls.json'), 'utf8'));
+        expect(stored).toEqual(['https://github.com/trc/', 'https://google.com']);
+        expect(readFileSync(join(home, 'accept_urls.unusable-1.json'), 'utf8')).toBe(written);
+    });
+
     it('treats an unreadable file as no trusted prefixes', async () => {
         const { links } = service('{ not json');
         expect((await links.check('https://google.com'))?.trusted).toBe(false);

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
+import type { AppLogger } from '../connection-host/logging/app-log';
 import {
     type LinkCheck,
     linkOrigin,
@@ -9,24 +10,24 @@ import {
     reachesNetworkShare,
 } from '../shared/links';
 import { fileLinkAction, type InspectPath } from './file-links';
-import { JsonStore } from './json-store';
+import { JsonStore, usable } from './json-store';
 
 /** Opens a URL in the app the OS assigns to its scheme, as `shell.openExternal` does. */
 export type OpenExternal = (url: string) => Promise<void>;
 
-/** How the service reaches the files `file:` links name. */
-export interface FileActions {
+/** How the service reaches the files `file:` links name, and where it logs a list of trusted links it cannot use. */
+export interface LinkServiceOptions {
     /** Shows the file selected in its folder, as `shell.showItemInFolder` does, without opening it. */
     readonly reveal: (path: string) => void;
     /** Finds what a path leads to, following links. */
     readonly inspect: InspectPath;
+    readonly log?: AppLogger | undefined;
 }
 
-const PREFIXES: z.ZodType<readonly string[]> = z
-    .array(z.unknown())
-    .transform((items) =>
-        items.filter((item): item is string => typeof item === 'string' && item.length <= MAX_LINK_LENGTH),
-    );
+const PREFIX = z.string().max(MAX_LINK_LENGTH);
+const PREFIXES: z.ZodType<readonly string[]> = z.array(PREFIX);
+/** The prefixes that can be used among entries that cannot. */
+const PREFIXES_SALVAGE: z.ZodType<readonly string[]> = z.array(z.unknown()).transform((items) => usable(PREFIX, items));
 
 /**
  * Opens links from the terminal (US-1.12.3, US-1.12.4). A link opens without asking only when it starts with a
@@ -39,12 +40,13 @@ export class LinkService {
     readonly #store: JsonStore<readonly string[]>;
     readonly #openExternal: OpenExternal;
     readonly #platform: NodeJS.Platform;
-    readonly #files: FileActions;
+    readonly #files: LinkServiceOptions;
     #last: Promise<unknown> = Promise.resolve();
 
     /** Links trusted in `home`'s `accept_urls.json`, opened with `openExternal` on `platform`, or by `files`. */
-    constructor(home: string, openExternal: OpenExternal, platform: NodeJS.Platform, files: FileActions) {
-        this.#store = new JsonStore(join(home, 'accept_urls.json'), PREFIXES, []);
+    constructor(home: string, openExternal: OpenExternal, platform: NodeJS.Platform, files: LinkServiceOptions) {
+        const options = { salvage: PREFIXES_SALVAGE, log: files.log };
+        this.#store = new JsonStore(join(home, 'accept_urls.json'), PREFIXES, [], options);
         this.#openExternal = openExternal;
         this.#platform = platform;
         this.#files = files;
@@ -92,12 +94,12 @@ export class LinkService {
     }
 
     #trust(prefix: string): Promise<void> {
-        const next = this.#last.then(async () => {
-            const prefixes = await this.#store.read();
-            if (!prefixes.includes(prefix)) {
-                await this.#store.write([...prefixes, prefix]);
-            }
-        });
+        const next = this.#last.then(() =>
+            this.#store.update((prefixes) => ({
+                value: prefixes.includes(prefix) ? prefixes : [...prefixes, prefix],
+                result: undefined,
+            })),
+        );
         this.#last = next.catch(() => undefined);
         return next;
     }

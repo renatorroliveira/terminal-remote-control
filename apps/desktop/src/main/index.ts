@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, BrowserWindow, clipboard, ipcMain, Menu, Notification, protocol, screen, session, shell } from 'electron';
-import { createAppLogger } from '../connection-host/logging/app-log';
+import { type AppLogger, createAppLogger } from '../connection-host/logging/app-log';
 import { APP_IDENTITY } from '../shared/app-identity';
 import { APP_COMMAND_CHANNEL, NOTIFICATION_CHOSEN_CHANNEL, QUIT_REQUESTED_CHANNEL } from '../shared/contract';
 import type { ThemePreference } from '../shared/display';
@@ -105,9 +105,9 @@ async function start(): Promise<void> {
     if (!app.isPackaged && !background) {
         app.dock?.setIcon(appIconPath(resources));
     }
-    const home = await privateTrcHome();
+    const { home, log } = await privateTrcHome();
     await migrateLegacyState({ appData: app.getPath('appData'), home });
-    const config = new AppConfigFile(home);
+    const config = new AppConfigFile(home, log);
     const stored = await config.read();
     const { theme, screenReaderMode } = stored;
     keymap = keymapFor(stored, KEYMAP_PLATFORM);
@@ -119,7 +119,7 @@ async function start(): Promise<void> {
         save: (mode) => config.update({ screenReaderMode: mode }),
     });
     const localRoot = localHostRoot({ platform: process.platform, testBuild: __TRC_TEST_SEAM__, seam: testSeam, home });
-    const knownHosts = new KnownHosts(home, localRoot === undefined ? {} : { localRoot });
+    const knownHosts = new KnownHosts(home, { localRoot, log });
     const osNotifications = new OsNotifications({
         supported: () => Notification.isSupported(),
         create: (options) => new Notification(options),
@@ -160,11 +160,11 @@ async function start(): Promise<void> {
                 await clipboard.selection.writeText(text);
                 return true;
             },
-            ...linkHandlers(home),
+            ...linkHandlers(home, log),
             ...hostHandlers(knownHosts),
             ...sidebarHandlers(config),
             ...settingsHandlers(config, display),
-            ...sessionHandlers(new SessionCacheFile(home)),
+            ...sessionHandlers(new SessionCacheFile(home, log)),
             ...quitHandlers(quitGuard),
         },
         (event) => isAppPage((event as Electron.IpcMainInvokeEvent).senderFrame?.url, devServer),
@@ -178,20 +178,21 @@ async function start(): Promise<void> {
  * The TRC home, made private to the user with the app's data folder (SEC-05, D-68); a folder it could not make
  * private is logged in `main.log` by its role and the reason, never its path (SEC-08).
  */
-async function privateTrcHome(): Promise<string> {
+async function privateTrcHome(): Promise<{ readonly home: string; readonly log: AppLogger | undefined }> {
     const home = trcHome(process.env, app.getPath('home'));
     const userData = app.getPath('userData');
     const refused = await makeFoldersPrivate(
         { 'trc-home': home, 'app-data': userData },
         { platform: process.platform, trcd: windowsTrcd(resources, process.arch), profile: app.getPath('home') },
     );
+    let log: AppLogger | undefined;
     try {
-        const log = createAppLogger(join(userData, 'logs'), undefined, 'main.log');
+        log = createAppLogger(join(userData, 'logs'), undefined, 'main.log');
         for (const { name, reason } of refused) {
             log.warn('folder-not-private', { folder: name, reason });
         }
     } catch {}
-    return home;
+    return { home, log };
 }
 
 /**
@@ -241,7 +242,10 @@ type HostHandlers = Pick<
 >;
 
 /** Checks and opens links (US-1.12.3, US-1.12.4), and opens the user guide in its own window (A11Y-10.4). */
-function linkHandlers(home: string): Pick<InvokeHandlers, 'links:check' | 'links:open' | 'help:open-guide'> {
+function linkHandlers(
+    home: string,
+    log: AppLogger | undefined,
+): Pick<InvokeHandlers, 'links:check' | 'links:open' | 'help:open-guide'> {
     const openExternal = openExternalFor({
         openedLinks: testSeam.openedLinks,
         shellOpen: (url) => shell.openExternal(url),
@@ -250,7 +254,7 @@ function linkHandlers(home: string): Pick<InvokeHandlers, 'links:check' | 'links
         openedLinks: testSeam.openedLinks,
         shellReveal: (path) => shell.showItemInFolder(path),
     });
-    const links = new LinkService(home, openExternal, process.platform, { reveal, inspect: inspectPath });
+    const links = new LinkService(home, openExternal, process.platform, { reveal, inspect: inspectPath, log });
     const guide = new GuideWindow({ icon: appIconPath(resources), openExternal, background });
     return {
         'links:check': (target) => links.check(target),

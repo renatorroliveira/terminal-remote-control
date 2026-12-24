@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COMMAND_IDS } from '../shared/keymap';
 import { AppConfigFile, DEFAULT_APP_CONFIG, settingsOf } from './app-config';
 
 /** The settings-page defaults every config holds beside the fields a test checks (A11Y-10.3). */
@@ -120,6 +121,39 @@ describe('AppConfigFile: values it cannot use', () => {
             terminalZoom: 100,
             terminalAppearance: expect.objectContaining({ cursorStyle: 'block' }),
         });
+    });
+});
+
+describe('AppConfigFile: a file with something it does not know (P-18, A11Y-05.7)', () => {
+    const [command = 'app.settings', other = 'app.quit'] = COMMAND_IDS;
+
+    it('keeps the user’s other shortcuts when one names a command this version does not have', async () => {
+        const directory = home();
+        const shortcuts = { [command]: 'Ctrl+Shift+1', 'later.command': 'Ctrl+Shift+2', [other]: 7 };
+        const text = JSON.stringify({ theme: 'dark', shortcuts });
+        writeFileSync(join(directory, 'config.json'), text);
+        const config = new AppConfigFile(directory);
+        expect((await config.read()).shortcuts).toEqual({ [command]: 'Ctrl+Shift+1' });
+        await config.update({ sidebarWidth: 300 });
+        expect(await new AppConfigFile(directory).read()).toMatchObject({
+            theme: 'dark',
+            sidebarWidth: 300,
+            shortcuts: { [command]: 'Ctrl+Shift+1' },
+        });
+        expect(readFileSync(join(directory, 'config.unusable-1.json'), 'utf8')).toBe(text);
+    });
+
+    it('keeps no copy of a file that only lacks fields, or has fields of a later version', async () => {
+        const directory = home();
+        const terminalAppearance = { cursorBlink: true, later: 1 };
+        writeFileSync(join(directory, 'config.json'), JSON.stringify({ theme: 'dark', later: {}, terminalAppearance }));
+        await new AppConfigFile(directory).update({ sidebarWidth: 300 });
+        expect(await new AppConfigFile(directory).read()).toMatchObject({
+            theme: 'dark',
+            sidebarWidth: 300,
+            terminalAppearance: { cursorBlink: true, cursorStyle: 'block' },
+        });
+        expect(readdirSync(directory)).toEqual(['config.json']);
     });
 });
 

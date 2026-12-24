@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
+import type { AppLogger } from '../connection-host/logging/app-log';
 import { DESTINATION_PATTERN, formatHostAddress, parseHostAddress } from '../shared/host-address';
 import { type DefaultShell, HOST_ID_PATTERN, isInstallRoot, type KnownHost, LOCAL_HOST_ID } from '../shared/hosts';
-import { JsonStore } from './json-store';
+import { type Change, JsonStore, usable } from './json-store';
 
 interface HostsFile {
     readonly hosts: readonly KnownHost[];
@@ -14,10 +15,10 @@ interface HostsFile {
 /** How many recent addresses `hosts.json` keeps. */
 const RECENT_LIMIT = 20;
 
-/** A host's default shell, as `hosts.json` keeps it and the page may set it (US-7.3.3). */
-export const DEFAULT_SHELL_SCHEMA: z.ZodType<DefaultShell> = z
-    .object({ id: z.string().min(1).max(4096), name: z.string().min(1).max(1024) })
-    .strict();
+const DEFAULT_SHELL = z.object({ id: z.string().min(1).max(4096), name: z.string().min(1).max(1024) });
+
+/** A host's default shell as the page may set it, exact (US-7.3.3). */
+export const DEFAULT_SHELL_SCHEMA: z.ZodType<DefaultShell> = DEFAULT_SHELL.strict();
 
 /** A later version's fields are left out rather than refused, which would lose the whole list on going back to this one. */
 const HOST_SCHEMA: z.ZodType<KnownHost> = z.object({
@@ -30,18 +31,29 @@ const HOST_SCHEMA: z.ZodType<KnownHost> = z.object({
     allowClipboardWrites: z.boolean().exactOptional(),
     shellIntegrationOff: z.boolean().exactOptional(),
     daemonRemoved: z.boolean().exactOptional(),
-    defaultShell: DEFAULT_SHELL_SCHEMA.exactOptional(),
+    defaultShell: DEFAULT_SHELL.exactOptional(),
     local: z.literal(true).exactOptional(),
 });
 
+const RECENT_SCHEMA = z.string().max(1024);
+
 const FILE_SCHEMA: z.ZodType<HostsFile> = z.object({
     hosts: z.array(HOST_SCHEMA).max(1000),
-    recent: z.array(z.string().max(1024)).max(RECENT_LIMIT).exactOptional(),
+    recent: z.array(RECENT_SCHEMA).max(RECENT_LIMIT).exactOptional(),
 });
 
-/** Where This computer's daemon installs, when the app has one (US-4.1, P-56). */
+/** Every host and recent address that can be used, so one that cannot does not lose the others. */
+const FILE_SALVAGE: z.ZodType<HostsFile> = z
+    .object({ hosts: z.array(z.unknown()).max(1000), recent: z.array(z.unknown()).catch([]) })
+    .transform(({ hosts, recent }) => ({
+        hosts: usable(HOST_SCHEMA, hosts),
+        recent: usable(RECENT_SCHEMA, recent).slice(0, RECENT_LIMIT),
+    }));
+
+/** Where This computer's daemon installs, when the app has one (US-4.1, P-56), and where a damaged file is logged. */
 export interface KnownHostsOptions {
-    readonly localRoot?: string;
+    readonly localRoot?: string | undefined;
+    readonly log?: AppLogger | undefined;
 }
 
 /**
@@ -56,7 +68,12 @@ export class KnownHosts {
 
     /** The hosts kept in `home`. */
     constructor(home: string, options: KnownHostsOptions = {}) {
-        this.#store = new JsonStore(join(home, 'hosts.json'), FILE_SCHEMA, { hosts: [] });
+        this.#store = new JsonStore(
+            join(home, 'hosts.json'),
+            FILE_SCHEMA,
+            { hosts: [] },
+            { salvage: FILE_SALVAGE, log: options.log },
+        );
         this.#localRoot = options.localRoot;
     }
 
@@ -72,7 +89,7 @@ export class KnownHosts {
 
     /** Adds the host at `addressText`, or returns the known one with the same address and install location. */
     add(addressText: string, installRoot: string): Promise<KnownHost> {
-        return this.#serially(() => this.#add(addressText, installRoot));
+        return this.#serially((file) => added(file, addressText, installRoot));
     }
 
     /** Forgets a host; its address stays among the recent ones (A11Y-11.9). This computer cannot be forgotten. */
@@ -80,10 +97,10 @@ export class KnownHosts {
         if (id === LOCAL_HOST_ID) {
             return Promise.reject(new Error('This computer cannot be forgotten'));
         }
-        return this.#serially(async () => {
-            const file = await this.#store.read();
-            await this.#store.write({ ...file, hosts: file.hosts.filter((host) => host.id !== id) });
-        });
+        return this.#serially((file) => ({
+            value: { ...file, hosts: file.hosts.filter((host) => host.id !== id) },
+            result: undefined,
+        }));
     }
 
     /** Moves a host's install location, for a home directory that cannot run programs (US-1.4.3). */
@@ -126,17 +143,15 @@ export class KnownHosts {
     }
 
     #change(id: string, change: (host: KnownHost) => KnownHost): Promise<KnownHost> {
-        return this.#serially(async () => {
-            const file = await this.#store.read();
+        return this.#serially((file) => {
             const hosts = this.#withLocal(file.hosts);
             const host = hosts.find((entry) => entry.id === id);
             if (host === undefined) {
                 throw new Error(`no host ${id}`);
             }
-            const changed = change(host);
-            const kept = hosts.map((entry) => (entry.id === id ? changed : entry)).filter(isSaved);
-            await this.#store.write({ ...file, hosts: kept });
-            return changed;
+            const result = change(host);
+            const kept = hosts.map((entry) => (entry.id === id ? result : entry)).filter(isSaved);
+            return { value: { ...file, hosts: kept }, result };
         });
     }
 
@@ -157,27 +172,27 @@ export class KnownHosts {
         return [local, ...others];
     }
 
-    #serially<T>(change: () => Promise<T>): Promise<T> {
-        const next = this.#last.then(change);
+    /** Changes the file after any change still in progress; resolves with the change's result once it is kept. */
+    #serially<R>(change: (file: HostsFile) => Change<HostsFile, R>): Promise<R> {
+        const next = this.#last.then(() => this.#store.update(change));
         this.#last = next.catch(() => undefined);
         return next;
     }
+}
 
-    async #add(addressText: string, installRoot: string): Promise<KnownHost> {
-        const address = parseHostAddress(addressText);
-        if (address === undefined) {
-            throw new Error(`not a host address: ${JSON.stringify(addressText)}`);
-        }
-        const file = await this.#store.read();
-        const key = formatHostAddress(address);
-        const recent = [key, ...(file.recent ?? []).filter((entry) => entry !== key)].slice(0, RECENT_LIMIT);
-        const known = file.hosts.find(
-            (host) => formatHostAddress(host.address) === key && host.installRoot === installRoot,
-        );
-        const host: KnownHost = known ?? { id: `host-${randomBytes(8).toString('hex')}`, address, installRoot };
-        await this.#store.write({ hosts: known === undefined ? [...file.hosts, host] : file.hosts, recent });
-        return host;
+/** The file with the host at `addressText`, and that host: the known one, or a new one. */
+function added(file: HostsFile, addressText: string, installRoot: string): Change<HostsFile, KnownHost> {
+    const address = parseHostAddress(addressText);
+    if (address === undefined) {
+        throw new Error(`not a host address: ${JSON.stringify(addressText)}`);
     }
+    const key = formatHostAddress(address);
+    const recent = [key, ...(file.recent ?? []).filter((entry) => entry !== key)].slice(0, RECENT_LIMIT);
+    const known = file.hosts.find(
+        (host) => formatHostAddress(host.address) === key && host.installRoot === installRoot,
+    );
+    const result: KnownHost = known ?? { id: `host-${randomBytes(8).toString('hex')}`, address, installRoot };
+    return { value: { hosts: known === undefined ? [...file.hosts, result] : file.hosts, recent }, result };
 }
 
 /** Whether `hosts.json` keeps a host: every host the user added, and This computer only for a setting of its own. */

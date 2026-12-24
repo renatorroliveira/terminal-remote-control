@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -37,6 +37,18 @@ describe('SessionCacheFile (P-30, SEC-05.1)', () => {
         expect(await new SessionCacheFile(dir).read()).toEqual({});
         writeFileSync(join(dir, 'sessions.json'), '{"hosts": {"host-0123456789abcdef": [{"id": "x"}]}}');
         expect(await new SessionCacheFile(dir).read()).toEqual({});
+    });
+
+    it('shows the sessions it can read when one entry, or a later version’s field, is unknown to it', async () => {
+        const dir = home();
+        const file = join(dir, 'sessions.json');
+        const [running, exited] = cache[HOST] ?? [];
+        const hosts = { [HOST]: [{ ...running, later: 1 }, { id: 'x' }, exited], '../hosts': [running], local: 'none' };
+        writeFileSync(file, JSON.stringify({ hosts, later: 1 }));
+        expect(await new SessionCacheFile(dir).read()).toEqual(cache);
+        await new SessionCacheFile(dir).write({});
+        expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ hosts: {} });
+        expect(readdirSync(dir)).toEqual(['sessions.json']);
     });
 
     it('takes only what the list shows: no folder, environment, size or process of a session', () => {
