@@ -308,16 +308,24 @@ or block the app, and the accessibility defects of high severity. The owner chos
 and an exception to the 14-day rule for libghostty-vt 1.1.0 (D-78). Nothing on the way to 1.0.0 is part of it.
 
 - **Sessions and data:** output no longer ends a session (`c1b2064`); apps stay with a session through its restore
-  (`4839b03`); sessions have the user's own umask (`92a5bf6`); a cleared scrollback stays cleared (`9f7e9ec`); a damaged state file keeps what it held (`1e59b02`).
-- **Connections:** a moved install location counts at once (`5e414c9`); any SSH config connects (`1c461ad`); one host key
-  is asked about at a time, by its machine's name (`c819d89`).
-- **Terminal and accessibility:** pasted text stays text (`d68b5d2`); the caret is right after wide characters
-  (`8abd20e`, D-79); the cursor's settings, review mode and terminal names work (`e191fcd`), and so do contrast themes,
-  the window title and the sidebar's width (`1bbefdd`); the accessibility suites listen for announcements (`31c6dff`).
+  (`4839b03`); sessions have the user's own umask (`92a5bf6`); a cleared scrollback stays cleared (`9f7e9ec`); a damaged
+  state file keeps what it held (`ca7be9e`).
+- **Connections:** a moved install location counts at once (`47063d9`); any SSH config connects (`b802a5e`); one host key
+  is asked about at a time, by its machine's name (`ac0b4eb`).
+- **Terminal and accessibility:** pasted text stays text (`a1839f1`); the caret is right after wide characters
+  (`75fbbdd`, D-79); the cursor's settings, review mode and terminal names work (`fb62d8d`), and so do contrast themes,
+  the window title and the sidebar's width (`da8f4e3`); the accessibility suites listen for announcements (`e525e74`).
 
 A session keeps the process it was started in, with its code, through an update and a Restart, so sessions from before
-0.10.1 keep their umask, their way to clear the scrollback and the old engine, which some output can crash, until they are closed. No holder protocol
-change marks this, as the core could not do these for an older holder.
+0.10.1 keep their umask, their way to clear the scrollback and the old engine, which some output can crash, until they
+are closed. No holder protocol change marks this, as the core could not do these for an older holder.
+
+Three code reviews and an audit of these commits on 2026-12-23 found nothing critical. The one high code finding, a
+notice that said how many copied lines assistive technology sees and was wrong, is fixed (`bf7b168`), as are the ones the
+changes themselves had caused or left (`86fbda7`, `58efced`). The audit's two high ones are the paragraph above and that
+nothing had run on Windows or macOS yet, which CI and the accessibility suites must do before the release. The
+end-to-end suite then found an old defect: an app that quit at once forgot that it had shown its notice (`c91c697`).
+Medium findings that 0.10.0 has too stay open for the owner.
 
 A pass with JAWS by hand stays open: reports about web pages disagree on whether JAWS speaks `ariaNotify`, which the app
 announces with, and none is about Electron.
