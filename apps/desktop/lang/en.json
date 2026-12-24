@@ -2209,6 +2209,10 @@
     "defaultMessage": "No hosts yet.",
     "description": "Shown in the hosts area before any host is added."
   },
+  "sidebar.hostNotSaved": {
+    "defaultMessage": "TRC couldn’t save the host. Check that you can read and change hosts.json in the TRC home.",
+    "description": "Error shown when the typed host is valid and its file could not be read or written."
+  },
   "sidebar.hosts": {
     "defaultMessage": "Hosts",
     "description": "Heading of the sidebar area that lists known hosts."

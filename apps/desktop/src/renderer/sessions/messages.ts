@@ -49,6 +49,11 @@ export const sidebarMessages = defineMessages({
         defaultMessage: 'Not a host address. Type an SSH alias, or user@host:port.',
         description: 'Error shown when the typed host cannot be used.',
     },
+    hostNotSaved: {
+        id: 'sidebar.hostNotSaved',
+        defaultMessage: 'TRC couldn’t save the host. Check that you can read and change hosts.json in the TRC home.',
+        description: 'Error shown when the typed host is valid and its file could not be read or written.',
+    },
     trust: {
         id: 'sidebar.trust',
         defaultMessage: 'Trust',

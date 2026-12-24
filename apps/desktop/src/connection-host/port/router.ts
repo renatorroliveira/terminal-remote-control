@@ -44,6 +44,8 @@ interface HostRoute {
     readonly connection: HostConnectionLike;
     readonly target: ConnectTarget;
     readonly reconnector: Reconnector;
+    /** Whether a daemon answered there, so the host's sessions are that daemon's. */
+    answered: boolean;
 }
 
 /**
@@ -132,7 +134,7 @@ export class ConnectionRouter {
             case 'remove-daemon':
                 this.#removeDaemon(
                     request.hostId,
-                    this.#connectionFor(request.hostId, request.target),
+                    this.#connectionToDaemon(request.hostId, request.target),
                     request.graceMs,
                 );
                 break;
@@ -209,6 +211,15 @@ export class ConnectionRouter {
         return connection;
     }
 
+    /**
+     * The connection to the daemon to remove: the one that has the host's sessions, even while the host reconnects to it
+     * and the user has moved the location since, or else one at `target`.
+     */
+    #connectionToDaemon(hostId: string, target: ConnectTarget): HostConnectionLike {
+        const existing = this.#hosts.get(hostId);
+        return existing?.answered === true ? existing.connection : this.#connectionFor(hostId, target);
+    }
+
     #createReconnector(hostId: string): Reconnector {
         return new Reconnector(
             () => void this.#hosts.get(hostId)?.connection.connect(),
@@ -237,12 +248,16 @@ export class ConnectionRouter {
                 }
             },
         });
-        this.#hosts.set(hostId, { connection, target, reconnector });
+        this.#hosts.set(hostId, { connection, target, reconnector, answered: false });
         return connection;
     }
 
     #onState(hostId: string, reconnector: Reconnector, state: ConnectionState): void {
         this.#batcher.flushAll();
+        const route = this.#hosts.get(hostId);
+        if (route !== undefined && state.status === 'connected') {
+            route.answered = true;
+        }
         if (!reconnector.retries(state)) {
             this.#post({ type: 'state', hostId, state });
         }

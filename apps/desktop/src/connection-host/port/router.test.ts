@@ -266,6 +266,16 @@ describe('ConnectionRouter: a location moved while the host is connected (US-1.4
         expect(created[1]?.calls).toEqual(['connect', 'close']);
         expect(created[2]).toMatchObject({ target: moved, calls: ['remove'] });
     });
+
+    it('removes the daemon that has the host’s sessions, not one in the new location, while it reconnects', () => {
+        const { router, created } = setup();
+        router.handle({ type: 'connect', hostId: 'h1', target });
+        created[0]?.report(connected);
+        created[0]?.report(lost);
+        router.handle({ type: 'remove-daemon', hostId: 'h1', target: moved });
+        expect(created).toHaveLength(1);
+        expect(created[0]?.calls).toEqual(['connect', 'remove']);
+    });
 });
 
 describe('ConnectionRouter events', () => {

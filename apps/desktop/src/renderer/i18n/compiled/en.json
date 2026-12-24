@@ -5645,6 +5645,12 @@
       "value": "No hosts yet."
     }
   ],
+  "sidebar.hostNotSaved": [
+    {
+      "type": 0,
+      "value": "TRC couldn’t save the host. Check that you can read and change hosts.json in the TRC home."
+    }
+  ],
   "sidebar.hosts": [
     {
       "type": 0,

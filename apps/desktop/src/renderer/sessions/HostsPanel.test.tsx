@@ -90,6 +90,16 @@ describe('HostsPanel (US-1.1.1, US-1.2, US-1.5)', () => {
         await expect.element(screen.getByRole('combobox', { name: 'New host' })).toHaveValue('');
     });
 
+    it('says that a host was not saved, not that its address is wrong', async () => {
+        const hosts = new FakeKnownHostStore();
+        hosts.add = () => Promise.reject(new Error('hosts.json exists but cannot be read (EACCES)'));
+        const { screen } = await renderPanel(hosts);
+        await screen.getByRole('combobox', { name: 'New host' }).fill('devbox-1');
+        await screen.getByRole('button', { name: 'Add host' }).click();
+        await expect.element(screen.getByText(/^TRC couldn’t save the host\./)).toBeVisible();
+        await expect.element(screen.getByText(/^Not a host address/)).not.toBeInTheDocument();
+    });
+
     it('puts Add host to the right of the field, on its row, with no user field of its own (US-1.1.6)', async () => {
         const { screen } = await renderPanel();
         const field = screen.getByRole('combobox', { name: 'New host' }).element().getBoundingClientRect();

@@ -135,6 +135,12 @@ function copies(file: string): readonly string[] {
 }
 
 describe('JsonStore: files it cannot use (P-18, SEC-08)', () => {
+    it('reads a file that a Windows editor saved with a byte order mark', async () => {
+        const { store, lines } = damaged('\ufeff{"width": 7, "collapsed": true}');
+        expect(await store.read()).toEqual({ width: 7, collapsed: true });
+        expect(lines).toEqual([]);
+    });
+
     it('keeps each damaged version once, five at most, the first ones for good', async () => {
         const { file, widen } = damaged('{ 1');
         await widen(1);

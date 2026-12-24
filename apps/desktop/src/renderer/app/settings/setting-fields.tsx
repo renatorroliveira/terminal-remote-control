@@ -81,13 +81,14 @@ export function NumberSetting(
         readonly min: number;
         readonly max: number;
         readonly step: number;
-        /** Whether a value may lie between the steps, as the width a drag ends at does. */
+        /** Whether any whole number is a value, not only the steps, as for the width a drag ends at. */
         readonly betweenSteps?: boolean;
         readonly onChange: (value: number) => void;
     },
 ) {
     const change = (typed: number): void => {
-        const value = Math.min(props.max, Math.max(props.min, typed));
+        const whole = props.betweenSteps === true ? Math.round(typed) : typed;
+        const value = Math.min(props.max, Math.max(props.min, whole));
         if (Number.isFinite(value) && value !== props.value) {
             props.onChange(value);
         }

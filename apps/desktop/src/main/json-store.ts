@@ -63,6 +63,8 @@ type Found<T> =
     | { readonly kind: 'usable'; readonly value: T }
     | { readonly kind: 'damaged'; readonly value: T; readonly bytes: Buffer; readonly problem: string };
 
+/** What some Windows editors start a UTF-8 file with, and JSON does not allow. */
+const BYTE_ORDER_MARK = /^\ufeff/;
 /** How many damaged versions of a file are kept, so a file damaged again and again cannot fill the folder. */
 const KEPT_ASIDE = 5;
 
@@ -143,7 +145,7 @@ export class JsonStore<T> {
         }
         let json: unknown;
         try {
-            json = JSON.parse(bytes.toString('utf8'));
+            json = JSON.parse(bytes.toString('utf8').replace(BYTE_ORDER_MARK, ''));
         } catch {
             return { kind: 'damaged', value: this.#defaults, bytes, problem: 'not-json' };
         }

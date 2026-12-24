@@ -13,6 +13,7 @@ import {
 } from 'react-aria-components';
 import { type IntlShape, useIntl } from 'react-intl';
 import { useStore } from 'zustand';
+import { parseHostAddress } from '../../shared/host-address';
 import { useShell } from '../app/shell-context';
 import { contextMenuMessages } from '../app/shell-messages';
 import { hostActions } from '../app/workspace-actions';
@@ -99,7 +100,7 @@ function HostRow({ host, workspace }: { readonly host: HostEntry; readonly works
 function AddHostForm({ workspace }: HostsPanelProps) {
     const intl = useIntl();
     const [address, setAddress] = useState('');
-    const [problem, setProblem] = useState<'address' | undefined>();
+    const [problem, setProblem] = useState<'address' | 'save' | undefined>();
     const suggestions = useSuggestions(workspace);
     const { contains } = useFilter({ sensitivity: 'base' });
     const shown = useRef(address);
@@ -113,7 +114,7 @@ function AddHostForm({ workspace }: HostsPanelProps) {
                     setAddress('');
                 }
             },
-            () => stillShown() && setProblem('address'),
+            () => stillShown() && setProblem(parseHostAddress(address.trim()) === undefined ? 'address' : 'save'),
         );
     };
     const edited = (): void => setProblem(undefined);
@@ -127,7 +128,7 @@ function AddHostForm({ workspace }: HostsPanelProps) {
                 }}
                 allowsCustomValue
                 isRequired
-                isInvalid={problem === 'address'}
+                isInvalid={problem !== undefined}
                 items={suggestions.filter((suggestion) => contains(suggestion, address)).map((id) => ({ id }))}
                 className={styles['combo'] ?? ''}
             >
@@ -142,7 +143,7 @@ function AddHostForm({ workspace }: HostsPanelProps) {
                     {intl.formatMessage(sidebarMessages.newHostHint)}
                 </Text>
                 <FieldError className={styles['error'] ?? ''}>
-                    {intl.formatMessage(sidebarMessages.badAddress)}
+                    {intl.formatMessage(problem === 'save' ? sidebarMessages.hostNotSaved : sidebarMessages.badAddress)}
                 </FieldError>
                 <Popover className={styles['popover'] ?? ''}>
                     <ListBox className={styles['suggestions'] ?? ''}>

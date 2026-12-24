@@ -138,6 +138,14 @@ describe('The sidebar width setting (US-1.6.3, A11Y-11.3, WCAG 2.5.7)', () => {
         expect(saved).toEqual([523, 800]);
     });
 
+    it('rounds a typed fraction, as the width is kept in whole pixels', async () => {
+        const { field, saved } = await widthSetting();
+        await field.fill('410.6');
+        await userEvent.keyboard('{Enter}');
+        await expect.element(field).toHaveValue('411');
+        expect(saved).toEqual([411]);
+    });
+
     it('takes back a width that could not be kept, and says so (WCAG 3.3.1)', async () => {
         let readOnly = false;
         const keepWidth = () => (readOnly ? Promise.reject(new Error('read-only')) : Promise.resolve());
