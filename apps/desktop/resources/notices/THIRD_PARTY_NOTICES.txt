@@ -4549,7 +4549,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-Highway in libghostty-vt 1.0.1
+Highway in libghostty-vt 1.1.0
 License: Apache-2.0 OR BSD-3-Clause
 
 Apache License
@@ -5792,7 +5792,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-libghostty-vt 1.0.1
+libghostty-vt 1.1.0
 License: MIT
 
 MIT License
@@ -10103,7 +10103,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-simdutf in libghostty-vt 1.0.1
+simdutf in libghostty-vt 1.1.0
 License: Apache-2.0 OR MIT
 
 Apache License
@@ -13272,7 +13272,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-uucode in libghostty-vt 1.0.1
+uucode in libghostty-vt 1.1.0
 License: MIT
 
 # uucode license
@@ -13793,7 +13793,7 @@ MIT License
     SOFTWARE
 
 ================================================================================
-Wuffs in libghostty-vt 1.0.1
+Wuffs in libghostty-vt 1.1.0
 License: Apache-2.0 OR MIT
 
 This software is distributed under the terms of both the MIT license and the

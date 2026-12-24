@@ -1,4 +1,4 @@
-[?1004h[3g[9GH[17GH[25GH[33GH[41GH[49GH[57GH[65GH[73GH[HWindows PowerShell 5.1
+[?1004h[?9001h[3g[9GH[17GH[25GH[33GH[41GH[49GH[57GH[65GH[73GH[HWindows PowerShell 5.1
 Copyright (C) Microsoft Corporation. All rights reserved.
                                                                                 
 PS C:\Windows> [0m[38;5;15m1[0m[38;5;8m..[0m[38;5;15m20[0m | [0m[38;5;11m%[0m { [0m[38;5;11mWrite-Progress[0m [0m[38;5;8m-Activity[0m Copying [0m[38;5;8m-Status[0m [0m[38;5;6m"[0m[38;5;10m$_[0m[38;5;6m of 20"[0m [0m[38;5;8m-[0m

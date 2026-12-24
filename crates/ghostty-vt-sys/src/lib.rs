@@ -14,7 +14,7 @@ mod bindings;
 pub use bindings::*;
 
 /// The libghostty-vt release these bindings were generated from.
-pub const LIBGHOSTTY_VT_VERSION: &str = "1.0.1";
+pub const LIBGHOSTTY_VT_VERSION: &str = "1.1.0";
 
 #[cfg(test)]
 #[path = "../build/triple.rs"]
@@ -25,8 +25,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn targets_libghostty_vt_1_0_1() {
-        assert_eq!(LIBGHOSTTY_VT_VERSION, "1.0.1");
+    fn targets_libghostty_vt_1_1_0() {
+        assert_eq!(LIBGHOSTTY_VT_VERSION, "1.1.0");
     }
 
     #[test]

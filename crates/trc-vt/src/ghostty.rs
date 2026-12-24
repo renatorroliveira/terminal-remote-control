@@ -18,6 +18,9 @@ use crate::{CommandStep, Rgb, TerminalConfig, TerminalEvent, TerminalSize, Termi
 const GRAPHEME_CLUSTER_MODE: sys::GhosttyMode = 2027;
 /// Extra lines asked of libghostty-vt so that whole-page pruning never keeps fewer than the configured limit.
 const PAGE_SLACK_LINES: usize = 1024;
+/// The bytes of images a terminal keeps: none, which also turns the Kitty graphics protocol off. The app draws no images,
+/// so a program that asks must hear that it cannot send any and fall back to text (NFR-09).
+const NO_IMAGES: u64 = 0;
 /// Every formatter extra except the palette, so a snapshot restores modes, cursor, styles and character sets but
 /// never overrides the app's theme colors (A11Y-07).
 pub(crate) const SNAPSHOT_EXTRAS: sys::GhosttyFormatterExtras = 0xfff & !1;
@@ -96,6 +99,7 @@ impl GhosttyTerminal {
         let lines = config.scrollback_lines.saturating_add(PAGE_SLACK_LINES);
         self.set_value(Opt::GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines)?;
         self.set_value(Opt::GHOSTTY_TERMINAL_OPT_TITLE_REPORT, &false)?;
+        self.set_value(Opt::GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &NO_IMAGES)?;
         let grapheme = sys::GhosttyTerminalModeConfig {
             mode: GRAPHEME_CLUSTER_MODE,
             value: true,

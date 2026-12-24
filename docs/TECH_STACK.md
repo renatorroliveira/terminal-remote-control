@@ -571,7 +571,7 @@ either way.
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------- |
 | Async runtime, sockets, named pipes, processes                          | tokio 1.54 (MIT); tokio-util 0.7 (MIT) for framing               | —                                |
 | PTY                                                                     | our own spawn on rustix 1.1 (D-23); ConPTY on windows-sys (E6)   | —                                |
-| VT emulator, snapshots, persistence format                              | libghostty-vt 1.0.1 (MIT) through our own thin FFI crate         | alacritty_terminal 0.26 (S1, S9) |
+| VT emulator, snapshots, persistence format                              | libghostty-vt 1.1.0 (MIT) through our own thin FFI crate         | alacritty_terminal 0.26 (S1, S9) |
 | Unix calls (PTYs, setsid, modes, flock, fdatasync, poll, pipes, uname)  | rustix 1.1 (Apache-2.0/MIT)                                      | —                                |
 | macOS calls rustix lacks (`proc_pidinfo`, `sysctlbyname`, `getpwuid_r`) | libc 0.2 (MIT/Apache-2.0), macOS only                            | —                                |
 | Windows calls (pipe client PID, SIDs, ACLs, jobs)                       | windows-sys 0.61 (MIT/Apache-2.0)                                | —                                |
@@ -595,14 +595,20 @@ Not used:
 screen and scrollback. It uses them for reattach, shared sessions, resync after
 a flood, restore after a reboot and terminal query replies.
 
-**libghostty-vt 1.0.1.** Its C ABI has been stable since 2026-11-06, and
+**libghostty-vt 1.1.0.** Its C ABI has been stable since 2026-11-06, and
 Ghostty is its reference implementation.
 
 - It handles grapheme clusters, reflow, OSC 8 and the alternate screen.
 - Its formatter re-emits the state as VT for replay into xterm.js.
+- The Kitty graphics protocol is off (an image limit of 0): the app draws no
+  images, so programs that ask must fall back to text.
 - Cells take 8 bytes. That is about 10 MB per 10,000 lines of 120 columns,
   which supports NFR-10.
-- Our FFI crate's bindings are generated once with bindgen 0.73 and checked in.
+- Our FFI crate's bindings are generated once per release with bindgen 0.73
+  and checked in: `ghostty/vt.h` with `--default-enum-style moduleconsts
+--use-core --no-doc-comments --no-layout-tests --rust-edition 2024
+--rust-target 1.85`, allowing `ghostty_.*`, `Ghostty.*` and `GHOSTTY_.*`,
+  then `rustfmt`.
 - **Build (D-14).** `tools/fetch-libghostty.sh` downloads the release
   tarballs named in `tools/libghostty.manifest`, checks minisign and SHA-256,
   and extracts them into `~/.cache/trc/libghostty-vt/<version>/`
@@ -1702,6 +1708,7 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 | D-75 | On Linux the app sets `ACCESSIBILITY_ENABLED=1` for itself before Chromium starts, removes it from child processes, and polls `app.accessibilitySupportEnabled`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Chromium reads the accessibility bus's state once, at startup, so an app started before the screen reader stays invisible to it, and Electron raises `accessibility-support-changed` on macOS and Windows only. S10 checks it with Orca                                                                                                                                                                       | R3, A11Y-01, A11Y-10.2 (P-127)                                                                                                                |
 | D-76 | The Linux accessibility tree is read by `tools/atspi-probe`, a Rust CLI that calls AT-SPI2 over D-Bus with zbus 6.6.0, run by `pnpm test:ax:linux`; it is its own workspace and never ships                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | PRD §11.2 asks for an AT-SPI2 probe from E7. Rust adds no language to the project, as for `uia-probe` (D-69), and zbus needs no system library, where libatspi would need GLib's headers on every machine that builds it                                                                                                                                                                                      | A11Y-13.5 (P-132)                                                                                                                             |
 | D-77 | The Linux packages are called `terminal-remote-control` and start with `terminal-remote-control-desktop`; macOS and Windows files keep `TRC-`. Gentoo users get the ebuild from an overlay, the repository `renatorroliveira/terminal-remote-control-overlay`, which the release workflow updates with a deploy key that can write to that repository alone, kept in the environment `gentoo-overlay`, which only runs from `main` can use. Amends D-73                                                                                                                                                                                                                                                                                                                                                        | Owner, 2026-12-23. The names say what the package is, and Portage gets new versions with the system's own updates. A workflow's own token cannot write to another repository, and a branch of this one cannot be added with `eselect repository`                                                                                                                                                              |
+| D-78 | libghostty-vt 1.1.0 replaces 1.0.1 in 0.10.1, with Kitty graphics turned off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Output could abort 1.0.1's reflow in a wider window and end the session with its shell, and an image transfer that never ended grew the holder without bound. **Owner, 2026-12-23:** a one-time exception to the rule that a dependency is more than two weeks old, as 1.1.0 came out on 2026-12-10; its signature and hashes are checked as ever (D-14)                                                      | SEC-06, NFR-09, NFR-11                                                                                                                        |
 
 ## 13. Versions (verified 2026-11-11; ConPTY and pwsh pins 2026-12-14)
 
@@ -1736,7 +1743,7 @@ Results: [S1](spikes/S1.md), [S2](spikes/S2.md), [S3a](spikes/S3.md), [S4](spike
 | minisign (dev only)                | 0.12           | colima (dev only)                  | 0.10.3                |
 | docker CLI (dev only)              | 29.8.1         | tart (dev only)                    | 2.42.0                |
 | cargo-zigbuild                     | 0.24.1         | sha2                               | 0.11.1                |
-| libghostty-vt                      | 1.0.1          | libc (macOS only)                  | 0.2.191               |
+| libghostty-vt                      | 1.1.0          | libc (macOS only)                  | 0.2.191               |
 | lima, `limactl usernet` (dev only) | 2.2.0          | Docker Desktop (dev only, Windows) | 4.61.0, engine 29.2.1 |
 | alacritty_terminal (fallback)      | 0.26.0         | tracing                            | 0.1.44                |
 | tokio                              | 1.54.1         | tracing-subscriber                 | 0.3.23                |
