@@ -15,7 +15,7 @@
         "build": "electron-vite build",
         "typecheck": "tsc -p tsconfig.main.json --pretty false && tsc -p tsconfig.preload.json --pretty false && tsc -p tsconfig.connection-host.json --pretty false && tsc -p tsconfig.renderer.json --pretty false && tsc -p tsconfig.test.json --pretty false",
         "build:test": "electron-vite build --mode test",
-        "dist": "electron-vite build && electron-builder --publish never",
+        "dist": "electron-vite build && node ../../tools/user-docs/man.ts out/man --gzip && electron-builder --publish never",
         "test:e2e": "pnpm build:test && node ../../tools/private-desktop/private-desktop.ts node node_modules/@playwright/test/cli.js test",
         "i18n": "node ../../tools/i18n/i18n.ts",
         "i18n:check": "node ../../tools/i18n/i18n.ts --check"

@@ -20,10 +20,12 @@ const LINUX_PACKAGES: readonly ((arch: string) => string)[] = [
     (arch) => `linux-${arch === 'x64' ? 'amd64' : 'arm64'}.deb`,
     (arch) => `linux-${arch === 'x64' ? 'x86_64' : 'aarch64'}.rpm`,
 ];
+/** The user guide to read apart from the app: the whole of it as a PDF, and as man pages (P-153, P-154). */
+const GUIDES = ['user-guide.pdf', 'man-pages.zip'] as const;
 
 /**
- * The packages a release ships, in order: the macOS dmg and zip, the Windows installer and zip, then the Linux AppImage,
- * deb and rpm, each for arm64 and x64 (P-19, P-87, P-118). Fails when `files` lacks one, so a release never goes out incomplete.
+ * The files a release ships, in order: the macOS dmg and zip, the Windows installer and zip, then the Linux AppImage, deb
+ * and rpm, each for arm64 and x64 (P-19, P-87, P-118), and the user guide as a PDF and as man pages. Fails when `files` lacks one, so a release never goes out incomplete.
  */
 export function releaseAssets(files: readonly string[], version: string): readonly string[] {
     const named = (product: string, packages: readonly ((arch: string) => string)[]): readonly string[] =>
@@ -32,6 +34,7 @@ export function releaseAssets(files: readonly string[], version: string): readon
         ...named('TRC', MAC_PACKAGES),
         ...named('TRC', WINDOWS_PACKAGES),
         ...named('terminal-remote-control', LINUX_PACKAGES),
+        ...GUIDES.map((guide) => `terminal-remote-control-${version}-${guide}`),
     ];
     const missing = expected.filter((name) => !files.includes(name));
     if (missing.length > 0) {

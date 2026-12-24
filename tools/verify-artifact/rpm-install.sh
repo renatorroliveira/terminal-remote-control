@@ -34,7 +34,8 @@ check 'after the install'
 rpm --upgrade --force --nosignature "$package"
 check 'after an upgrade'
 rpm --erase terminal-remote-control
-if [ -e "$app" ] || [ -L "$command" ] || [ -e /etc/apparmor.d/terminal-remote-control-desktop ]; then
+left=$(find /usr/share/man -name 'terminal-remote-control*')
+if [ -e "$app" ] || [ -L "$command" ] || [ -e /etc/apparmor.d/terminal-remote-control-desktop ] || [ -n "$left" ]; then
     fail 'removing the package left files behind'
 fi
 # shellcheck disable=SC1091

@@ -2,7 +2,7 @@
  * Brings the Gentoo overlay to a release (P-149): `packaging/gentoo` with its ebuild named for the version, beside the
  * version before it, and a `Manifest` of the debs both install, so Portage checks what it downloads. The release
  * workflow runs it in a checkout of github.com/renatorroliveira/terminal-remote-control-overlay, which users add to
- * Portage (USER_GUIDE.md). Run `node tools/release/gentoo.ts <version> <packages folder> <overlay folder>` to make one
+ * Portage (website/content/guide/install.md). Run `node tools/release/gentoo.ts <version> <packages folder> <overlay folder>` to make one
  * from packages at hand.
  */
 import { createHash } from 'node:crypto';

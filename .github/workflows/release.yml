@@ -3,7 +3,8 @@ name: release
 # Cuts a release entirely in GitHub Actions (P-21, D-42), from the Run workflow button or `pnpm release <bump>`. The
 # prepare job commits the version; CI, the daemons, the macOS packages and a smoke test on each architecture's own
 # runner, and the Windows and Linux packages built and verified on each architecture's own runner (P-87, P-118), all check
-# that commit; only then does the publish job tag, push and publish it, and the overlay job offer it to Gentoo (P-149).
+# that commit; only then does the publish job tag, push and publish it with the user guide's PDF and man pages (P-153,
+# P-154), the overlay job offer it to Gentoo (P-149), and the website job put it on the website (P-151).
 # A dry run stops before publish, and pushes nothing. Installs skip dependency lifecycle scripts wherever a job commits or pushes. A failed
 # publish resumes when the job is re-run (tools/release/publish.ts).
 on:
@@ -255,9 +256,38 @@ jobs:
                       apps/desktop/dist/terminal-remote-control-*-linux-*.rpm
                   if-no-files-found: error
 
+    guide:
+        name: user guide (PDF and man pages)
+        needs: prepare
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        env:
+            NAME: terminal-remote-control-${{ needs.prepare.outputs.version }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/release-commit
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24
+            - run: corepack enable pnpm
+            - run: pnpm install --frozen-lockfile --ignore-scripts
+            - run: pnpm exec playwright install --with-deps chromium-headless-shell
+            - run: pnpm docs:pdf "$RUNNER_TEMP/guide/$NAME-user-guide.pdf"
+            - run: |
+                  pnpm docs:man "$RUNNER_TEMP/man/$NAME-man-pages"
+                  cd "$RUNNER_TEMP/man"
+                  zip --quiet -X --recurse-paths "$RUNNER_TEMP/guide/$NAME-man-pages.zip" "$NAME-man-pages"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: packages-guide
+                  path: ${{ runner.temp }}/guide
+                  if-no-files-found: error
+
     publish:
         name: publish
-        needs: [prepare, checks, smoke, windows, linux]
+        needs: [prepare, checks, smoke, windows, linux, guide]
         if: ${{ format('{0}', inputs.dry-run) == 'false' }}
         runs-on: ubuntu-24.04
         timeout-minutes: 15
@@ -324,3 +354,12 @@ jobs:
                   fi
                   git commit --quiet --message "chore(release): offer terminal-remote-control $VERSION"
                   git push origin HEAD:main
+
+    website:
+        name: website
+        needs: publish
+        permissions:
+            contents: read
+            pages: write
+            id-token: write
+        uses: ./.github/workflows/website.yml

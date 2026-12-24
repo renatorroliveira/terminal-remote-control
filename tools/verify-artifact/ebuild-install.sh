@@ -39,8 +39,11 @@ emerge --nodeps --quiet "$package" >/tmp/merged 2>&1 || fail "it does not instal
 [ -x "$app/resources/bin/askpass" ] || fail 'the ssh helper cannot run'
 grep -q "^Exec=$command " /usr/share/applications/dev.trc.desktop.desktop || fail 'no desktop entry'
 [ -z "$(find "$app" -perm /6000)" ] || fail 'it holds a set-user-ID file'
+for page in "man1/$name-desktop.1" "man7/$name.7"; do
+    ls "/usr/share/man/$page"* >/dev/null 2>&1 || fail "no man page $page"
+done
 emerge --unmerge --quiet "$package" >/dev/null 2>&1 || fail 'it does not uninstall'
-if [ -e "$app" ] || [ -L "$command" ]; then
+if [ -e "$app" ] || [ -L "$command" ] || [ -n "$(find /usr/share/man -name "$name*")" ]; then
     fail 'removing it left files behind'
 fi
 echo "✓ the ebuild resolves, installs and uninstalls on $(cat /etc/gentoo-release)"

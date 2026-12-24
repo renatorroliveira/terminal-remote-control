@@ -13,19 +13,22 @@ export interface ListedRun {
     readonly createdAt: string;
 }
 
-/** How a release run ended, and its publish and overlay jobs: GitHub's word for it, or '' for a job that never ran. */
+/** How a release run ended, and its publish, overlay and website jobs: GitHub's word for it, or '' for a job that never ran. */
 export interface RunConclusions {
     readonly run: string;
     readonly publish: string;
     readonly overlay: string;
+    readonly website: string;
 }
 
 const WORKFLOW = 'release.yml';
 const CLOCK_SKEW_MS = 10_000;
+/** The called workflow's job that publishes the website, as the run names it. */
+const WEBSITE_JOB = 'website / publish to GitHub Pages';
 
 /**
  * Dispatches the workflow from `main`, follows the caller's newest run created no more than 10 s before the dispatch
- * (to allow for clock skew), and fails when it did not release or did not update the Gentoo overlay.
+ * (to allow for clock skew), and fails when it did not release or did not update the Gentoo overlay or the website.
  */
 export async function release(options: ReleaseOptions): Promise<void> {
     run('gh', ['auth', 'status']);
@@ -57,15 +60,13 @@ export function startedRun(runs: readonly ListedRun[], since: number): string | 
 }
 
 /**
- * What went wrong with a finished run, and what to do about it; undefined when it released and updated the overlay, or
- * was a dry run that passed. Once the publish job has started, a version may be out, and another run would release the
+ * What went wrong with a finished run, and what to do about it; undefined when it released and updated the overlay and the
+ * website, or was a dry run that passed. Once the publish job has started, a version may be out, and another run would release the
  * next one, so only the failed job may run again.
  */
 export function runProblem(options: ReleaseOptions, ended: RunConclusions): string | undefined {
     if (ended.publish === 'success') {
-        return ended.overlay === 'success'
-            ? undefined
-            : `the version is released, but the Gentoo overlay job ${outcome(ended.overlay)}: re-run that job from the run's page`;
+        return afterReleaseProblem(ended);
     }
     if (options.dryRun) {
         return ended.run === 'success' ? undefined : `the dry run ${outcome(ended.run)}`;
@@ -74,6 +75,16 @@ export function runProblem(options: ReleaseOptions, ended: RunConclusions): stri
         return `the release run ${outcome(ended.run)} without publishing, so nothing was released`;
     }
     return `the publish job ${outcome(ended.publish)}, maybe part way: re-run that job from the run's page`;
+}
+
+/** What failed once the version was out: the jobs that offer it to Gentoo and on the website. */
+function afterReleaseProblem({ overlay, website }: RunConclusions): string | undefined {
+    const failed = Object.entries({ 'the Gentoo overlay job': overlay, 'the website job': website })
+        .filter(([, conclusion]) => conclusion !== 'success')
+        .map(([job, conclusion]) => `${job} ${outcome(conclusion)}`);
+    return failed.length === 0
+        ? undefined
+        : `the version is released, but ${failed.join(' and ')}: re-run the failed jobs from the run's page`;
 }
 
 function outcome(conclusion: string): string {
@@ -107,7 +118,7 @@ async function ownRun(user: string, since: number): Promise<string> {
 
 function runConclusions(runId: string): RunConclusions {
     const job = (name: string): string => `([.jobs[] | select(.name == "${name}") | .conclusion][0] // "")`;
-    const wanted = `{run: .conclusion, publish: ${job('publish')}, overlay: ${job('Gentoo overlay')}}`;
+    const wanted = `{run: .conclusion, publish: ${job('publish')}, overlay: ${job('Gentoo overlay')}, website: ${job(WEBSITE_JOB)}}`;
     return JSON.parse(
         capture('gh', ['run', 'view', runId, '--json', 'conclusion,jobs', '--jq', wanted]),
     ) as RunConclusions;

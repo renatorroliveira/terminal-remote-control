@@ -72,4 +72,8 @@ src_install() {
 	domenu "${T}"/dev.trc.desktop.desktop
 	insinto /usr/share/icons
 	doins -r usr/share/icons/hicolor
+
+	# Portage compresses man pages itself.
+	gunzip usr/share/man/man*/*.gz || die
+	doman usr/share/man/man*/*
 }

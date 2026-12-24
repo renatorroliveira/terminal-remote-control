@@ -32,7 +32,8 @@ runs:
               command=terminal-remote-control-desktop
               pnpm verify:artifact "/usr/bin/$command"
               sudo apt-get remove -y terminal-remote-control
-              for left in '/opt/Terminal Remote Control' "/usr/bin/$command" "/etc/apparmor.d/$command"; do
+              for left in '/opt/Terminal Remote Control' "/usr/bin/$command" "/etc/apparmor.d/$command" \
+                  "/usr/share/man/man1/$command.1.gz" /usr/share/man/man7/terminal-remote-control.7.gz; do
                   if [ -e "$left" ] || [ -L "$left" ]; then echo "::error::removing the deb left $left"; exit 1; fi
               done
               sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

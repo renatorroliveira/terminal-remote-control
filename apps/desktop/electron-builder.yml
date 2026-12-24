@@ -7,6 +7,8 @@ directories:
     buildResources: resources/icons
 files:
     - out/**/*
+    # The guide's man pages, which only the deb and the rpm install (P-153).
+    - '!out/man'
     - package.json
     - '!**/node_modules/**/*'
 extraResources:
@@ -94,7 +96,7 @@ linux:
 deb:
     packageName: terminal-remote-control
     # The package's name before 0.10.0, whose files these are.
-    fpm: [--conflicts=trc-desktop, --replaces=trc-desktop]
+    fpm: [--conflicts=trc-desktop, --replaces=trc-desktop, out/man/=/usr/share/man]
     packageCategory: utils
     afterInstall: resources/linux/after-install.sh
     afterRemove: resources/linux/after-remove.sh
@@ -117,7 +119,7 @@ rpm:
     afterRemove: resources/linux/after-remove.sh
     # The folders the app's files are in belong to the package too, or removing it would leave them behind. The package
     # replaces the one it was called before 0.10.0.
-    fpm: ['--directories=/opt/Terminal Remote Control', '--replaces=trc-desktop < 0.10.0']
+    fpm: ['--directories=/opt/Terminal Remote Control', '--replaces=trc-desktop < 0.10.0', out/man/=/usr/share/man]
     # Library names rather than packages, which each distribution names in its own way.
     depends:
         - libasound.so.2()(64bit)

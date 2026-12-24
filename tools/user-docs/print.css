@@ -1,0 +1,102 @@
+/* The user guide on paper and in the PDF (P-154): black on white, with the app's own fonts. `FONTS/` is the folder that
+   holds them, which pdf.ts fills in. */
+@font-face {
+    font-family: 'Atkinson Hyperlegible Next';
+    src: url('FONTS/atkinson-hyperlegible-next.ttf') format('truetype');
+    font-weight: 200 800;
+}
+
+@font-face {
+    font-family: 'Intel One Mono';
+    src: url('FONTS/intel-one-mono.ttf') format('truetype');
+    font-weight: 300 700;
+}
+
+@page {
+    size: A4;
+    margin: 20mm 18mm 22mm;
+}
+
+body {
+    margin: 0;
+    color: #000000;
+    font-family: 'Atkinson Hyperlegible Next', sans-serif;
+    font-size: 12pt;
+    line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+    line-height: 1.25;
+    break-after: avoid;
+}
+
+h1 {
+    font-size: 28pt;
+}
+
+/* Each page of the guide starts a page of the book. */
+h2 {
+    font-size: 21pt;
+    break-before: page;
+}
+
+h3 {
+    font-size: 16pt;
+}
+
+h4 {
+    font-size: 13.5pt;
+}
+
+h5 {
+    font-size: 12pt;
+}
+
+a {
+    color: #0b3d75;
+}
+
+code,
+pre {
+    font-family: 'Intel One Mono', monospace;
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+}
+
+pre {
+    white-space: pre-wrap;
+    padding: 3mm;
+    border: 1px solid #595959;
+    break-inside: avoid;
+}
+
+pre code {
+    font-size: 1em;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+thead {
+    display: table-header-group;
+}
+
+tr {
+    break-inside: avoid;
+}
+
+th,
+td {
+    padding: 1.5mm 2mm;
+    border: 1px solid #595959;
+    text-align: start;
+    vertical-align: top;
+    /* Unlike `anywhere`, this keeps a narrow column as wide as its longest word. */
+    overflow-wrap: break-word;
+}

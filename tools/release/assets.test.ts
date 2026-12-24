@@ -20,10 +20,12 @@ describe('release assets', () => {
         'terminal-remote-control-0.2.0-linux-arm64.AppImage',
         'terminal-remote-control-0.2.0-linux-arm64.deb',
         'terminal-remote-control-0.2.0-linux-aarch64.rpm',
+        'terminal-remote-control-0.2.0-man-pages.zip',
+        'terminal-remote-control-0.2.0-user-guide.pdf',
         'builder-debug.yml',
     ];
 
-    it('picks the macOS, Windows and Linux packages of both architectures, in order (P-87, P-118)', () => {
+    it('picks the macOS, Windows and Linux packages of both architectures, then the guide, in order (P-87, P-118, P-154)', () => {
         expect(releaseAssets(files, '0.2.0')).toEqual([
             'TRC-0.2.0-mac-arm64.dmg',
             'TRC-0.2.0-mac-arm64.zip',
@@ -39,6 +41,8 @@ describe('release assets', () => {
             'terminal-remote-control-0.2.0-linux-x86_64.AppImage',
             'terminal-remote-control-0.2.0-linux-amd64.deb',
             'terminal-remote-control-0.2.0-linux-x86_64.rpm',
+            'terminal-remote-control-0.2.0-user-guide.pdf',
+            'terminal-remote-control-0.2.0-man-pages.zip',
         ]);
     });
 
@@ -49,6 +53,8 @@ describe('release assets', () => {
         expect(() => releaseAssets(withoutInstaller, '0.2.0')).toThrow(/TRC-0.2.0-win-arm64-setup.exe/);
         const withoutRpm = files.filter((file) => !file.endsWith('aarch64.rpm'));
         expect(() => releaseAssets(withoutRpm, '0.2.0')).toThrow(/terminal-remote-control-0.2.0-linux-aarch64.rpm/);
+        const withoutGuide = files.filter((file) => !file.endsWith('.pdf'));
+        expect(() => releaseAssets(withoutGuide, '0.2.0')).toThrow(/terminal-remote-control-0.2.0-user-guide.pdf/);
     });
 
     it('lists the SHA-256 sums the way shasum -c reads them', () => {

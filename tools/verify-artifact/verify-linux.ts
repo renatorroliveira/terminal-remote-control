@@ -14,12 +14,14 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const INSTALLED = '/opt/Terminal Remote Control';
 /** Where the package's install script finds the profile Ubuntu 24.04 and later ask for (P-124). */
 const APPARMOR_PROFILE = 'resources/apparmor-profile';
+/** Two of the guide's man pages: the command's, and the one that lists the others (P-153). */
+const MAN_PAGES = [`man1/${EXECUTABLE}.1`, 'man7/terminal-remote-control.7'] as const;
 /** What the app says when it refuses to run without its sandbox (`src/main/strings.ts`, P-124). */
 const REFUSAL = 'cannot run safely here';
 
 /**
  * Every problem a Linux package has, so none means it may ship (P-118, SEC-01, SEC-04.2, SEC-07). A deb and an rpm are
- * unpacked, and checked for the app's own files, the desktop entry, the icons and the AppArmor profile. An AppImage is
+ * unpacked, and checked for the app's own files, the desktop entry, the icons, the man pages and the AppArmor profile. An AppImage is
  * unpacked and checked too, must refuse `--no-sandbox` (P-124), and then runs, or refuses by itself where the system
  * blocks user namespaces. Any other path is the installed app's command, which is checked where it is and runs.
  * Launched with every debugging switch, the app must start This computer's daemon (US-7.2) while none of its processes
@@ -56,6 +58,7 @@ async function packageProblems(target: string, scratch: string): Promise<readonl
         ),
         ...missingFrom(scratch, [
             `usr/share/icons/hicolor/256x256/apps/${EXECUTABLE}.png`,
+            ...MAN_PAGES.map((page) => `usr/share/man/${page}.gz`),
             join(INSTALLED, APPARMOR_PROFILE),
         ]),
         ...setUserIdProblems(scratch),
