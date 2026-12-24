@@ -254,11 +254,12 @@ async fn an_attached_app_follows_a_restart_of_a_session_whose_holder_kept_ending
     let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
     let session = create(&mut client, 1, spec("build", None, None)).await;
     let stream = attach(&mut client, 2, &session.id).await;
-    let mut shell = None;
+    let mut shells = Vec::new();
     for _ in 0..MAX_ENDINGS {
-        // A new process tells the next shell from late news of the one before, such as the title it set.
-        let is_next = |info: &SessionInfo| info.state == SessionState::Running && info.pid != shell;
-        shell = until_updated(&mut client, is_next).await.pid;
+        // A new process tells the next shell from late news of any before it, such as a title one set.
+        let is_next = |info: &SessionInfo| info.state == SessionState::Running && !shells.contains(&info.pid);
+        let next = until_updated(&mut client, is_next).await;
+        shells.push(next.pid);
         kill_holders(&installed);
     }
     until_updated(&mut client, |info| info.state == SessionState::FailedToStart).await;
@@ -273,6 +274,35 @@ async fn an_attached_app_follows_a_restart_of_a_session_whose_holder_kept_ending
         .await;
     client.input(stream, "echo TRC-AFTER-$((40+2))\r");
     client.until(|c| c.text(stream).contains("TRC-AFTER-42")).await;
+    stop(core);
+}
+
+/// A holder that dies before the core connects to it leaves its socket behind, which must not refuse the next holder:
+/// Restart would fail for good.
+#[tokio::test]
+async fn restarts_a_session_whose_last_holder_died_leaving_its_socket() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+    let real = installed.binary.with_file_name("trcd-real");
+    std::fs::rename(&installed.binary, &real).unwrap();
+    std::fs::write(&installed.binary, "#!/bin/sh\nexit 1\n").unwrap();
+    std::fs::set_permissions(&installed.binary, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let session = create(&mut client, 1, spec("build", None, None)).await;
+    until_updated(&mut client, |info| info.state == SessionState::FailedToStart).await;
+    std::fs::rename(&real, &installed.binary).unwrap();
+    let socket = installed
+        .root
+        .join("run/holders")
+        .join(format!("{}.sock", session.id.0));
+    drop(std::os::unix::net::UnixListener::bind(&socket).unwrap());
+    assert!(socket.exists());
+    client.send(&ClientMessage::Restart {
+        request_id: 2,
+        session: session.id.clone(),
+    });
+    let after = until_updated(&mut client, |info| info.state != SessionState::Starting).await;
+    assert_eq!((after.state, after.failure), (SessionState::Running, None));
     stop(core);
 }
 

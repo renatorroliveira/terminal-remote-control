@@ -50,10 +50,14 @@ mod platform {
     use rustix::fs::Mode;
     use tokio::process::Child;
 
+    use super::super::adopt::still_served;
     use super::{HOLDER_START_TIMEOUT, HolderStart};
     use crate::ipc::{Stream, connect_with_retry};
 
+    /// A holder that died before the core connected to it left its socket, which would refuse every later one, so
+    /// `still_served` removes a socket that no process serves before each start.
     pub async fn launch(binary: &Path, socket: &Path, how: &HolderStart) -> io::Result<Stream> {
+        still_served(socket).await;
         if let Some(launcher) = &how.scope {
             let session = socket.file_stem().map(|stem| stem.to_string_lossy().into_owned());
             let args = launcher.arguments(session.as_deref().unwrap_or("session"), binary, socket);
@@ -62,6 +66,7 @@ mod platform {
                 Ok(stream) => return Ok(stream),
                 Err(error) => tracing::warn!(%error, "a holder scope did not start; starting the holder directly"),
             }
+            still_served(socket).await;
         }
         let args: Vec<OsString> = vec!["holder".into(), "--socket".into(), socket.into()];
         let child = spawn(binary, &args, &[], how.umask)?;
