@@ -1,6 +1,6 @@
 {
     "name": "terminal-remote-control",
-    "version": "0.10.1-dev",
+    "version": "0.10.1",
     "private": true,
     "type": "module",
     "packageManager": "pnpm@12.18.0",
