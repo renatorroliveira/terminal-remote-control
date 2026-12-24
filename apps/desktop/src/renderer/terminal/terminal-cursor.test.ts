@@ -96,17 +96,18 @@ async function drawn(view: TerminalView): Promise<{ readonly shape: Drawn; reado
     const shape = shapeOf({
         left: isCursor(0, center),
         center: isCursor(middle, center),
-        right: isCursor(width - 1, center),
+        // Not its right edge: without WebGL a cell can end between two pixels, as on Windows.
+        top: isCursor(middle, 0),
         bottom: isCursor(middle, height - 1),
     });
     return { shape, barWidth };
 }
 
-function shapeOf(edges: Readonly<Record<'left' | 'center' | 'right' | 'bottom', boolean>>): Drawn {
+function shapeOf(edges: Readonly<Record<'left' | 'center' | 'top' | 'bottom', boolean>>): Drawn {
     if (edges.center) {
         return 'block';
     }
-    if (edges.right) {
+    if (edges.top) {
         return 'outline';
     }
     return edges.left ? 'bar' : edges.bottom ? 'underline' : 'nothing';
