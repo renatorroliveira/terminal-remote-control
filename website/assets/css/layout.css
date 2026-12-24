@@ -113,6 +113,10 @@ main,
     min-width: 0;
 }
 
+.panel[hidden] {
+    display: none;
+}
+
 /* Navigation at the side has a fixed width, and what is next to it takes the rest. */
 .with-side {
     display: flex;

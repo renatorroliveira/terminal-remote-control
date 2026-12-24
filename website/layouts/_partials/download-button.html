@@ -14,7 +14,7 @@
     data-windows-arm64="{{ $offered.windowsArm64 }}"
     data-windows-x64="{{ $offered.windowsX64 }}"
     data-linux="{{ $downloads }}#linux">
-    <a class="button" href="{{ $downloads }}{{ if eq .RelPermalink $downloads }}#{{ (index .Params.systems 0).id }}{{ end }}">Choose your download</a>
+    <a class="button" href="{{ $downloads }}">Choose your download</a>
     <p class="download-note" hidden></p>
     {{- if ne .RelPermalink $downloads }}
     <p><a href="{{ $downloads }}">All downloads, for every system</a></p>

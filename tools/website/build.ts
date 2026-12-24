@@ -30,9 +30,12 @@ if (!(serve && existsSync(RELEASE))) {
 }
 const program = await fetchHugo();
 const address = process.env['TRC_SITE_URL'];
-rmSync(OUTPUT, { recursive: true, force: true });
+if (!serve) {
+    rmSync(OUTPUT, { recursive: true, force: true });
+}
+// The served pages stay in memory, as they have Hugo's reloading script, which must not reach the built site.
 const options = serve
-    ? ['server', '--bind', '127.0.0.1']
+    ? ['server', '--bind', '127.0.0.1', '--renderToMemory']
     : ['build', '--minify', ...(address === undefined ? [] : ['--baseURL', address])];
 const { status } = spawnSync(program, [...options, '--source', WEBSITE], { stdio: 'inherit', windowsHide: true });
 if (status !== 0) {

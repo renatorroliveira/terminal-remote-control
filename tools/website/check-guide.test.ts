@@ -38,4 +38,12 @@ describe('guideProblems: the website says what the guide’s other forms say (P-
     it('reads headings with their ids, and takes any run of spaces as one', () => {
         expect(outline('<h2 class="a" id="b">C\n  d</h2>')).toEqual(['<h2 id="b">', 'C d']);
     });
+
+    it('keeps the lines and the indentation of code, and tells where bold text ends', () => {
+        const code = ['<pre>', '<code>', 'a\n    b', '</code>', '</pre>'];
+        expect(outline('<pre><code class="language-sh">a\n    b\n</code></pre>')).toEqual(code);
+        expect(outline('<strong>a <code>b</code></strong> c')).not.toEqual(
+            outline('<strong>a <code>b</code> c</strong>'),
+        );
+    });
 });

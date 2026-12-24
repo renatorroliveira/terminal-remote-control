@@ -60,8 +60,16 @@ export function readPage(path: string, text: string): GuidePage & { readonly wei
         description: required(fields, 'description', path),
         weight: Number(required(fields, 'weight', path)),
         howTo: path.startsWith('how-to/'),
-        blocks: parseMarkdown(source.slice(matter[0].length)),
+        blocks: blocksOf(source.slice(matter[0].length), path),
     };
+}
+
+function blocksOf(markdown: string, path: string): readonly Block[] {
+    try {
+        return parseMarkdown(markdown);
+    } catch (error) {
+        throw new Error(`${path}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
 }
 
 /** What a link of the page at `from` leads to: a page of the guide and a heading in it, or neither for another address. */

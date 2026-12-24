@@ -24,6 +24,7 @@ describe('the pages of the guide (P-151)', () => {
 
     it('refuses a page without its front matter, or with a line it does not know', () => {
         expect(() => readPage('hosts.md', 'Text.')).toThrow(/no front matter/);
+        expect(() => readPage('hosts.md', `${FRONT}\nSince\n2024. It`)).toThrow(/^hosts\.md: .*starts at 1/);
         expect(() => readPage('hosts.md', FRONT.replace('weight: 30', 'draft: true'))).toThrow(/draft: true/);
         expect(() => readPage('hosts.md', FRONT.replace("title: 'Hosts'\n", ''))).toThrow(/no title/);
     });

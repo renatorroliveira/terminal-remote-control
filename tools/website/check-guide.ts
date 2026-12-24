@@ -3,8 +3,9 @@ import type { GuidePage } from '../user-docs/pages.ts';
 import type { Site } from './check-site.ts';
 
 const CONTENT = /<div class="prose">([\s\S]*?)<\/div>/;
-/** An element's start, or the text up to the next one; the ends say nothing that the starts after them do not. */
+/** An element's start or end, or the text up to the next one. */
 const PART = /<([a-z][a-z0-9]*)([^>]*)>|<\/[a-z0-9]+>|([^<]+)/g;
+const TOLD_END = /^<\/(?:ol|ul|table|pre|code|strong|em|a)>$/;
 const ENTITIES: Readonly<Record<string, string>> = { quot: '"', amp: '&', lt: '<', gt: '>', nbsp: '\u00a0' };
 
 /**
@@ -23,30 +24,38 @@ export function guideProblems(pages: readonly GuidePage[], site: Site): readonly
     });
 }
 
-/** The elements of `html` in order, headings with their ids, and its text, without what only spaces it. */
+/**
+ * The elements of `html` in order, headings with their ids, and its text, where a run of spaces counts as one but in a code
+ * block. The ends of lists, tables and what stands inside a line are told too, as they say what belongs to it.
+ */
 export function outline(html: string): readonly string[] {
     const parts: string[] = [];
     let text = '';
+    let code = false;
     const endText = (): void => {
-        if (text.trim() !== '') {
-            parts.push(text.replace(/\s+/g, ' ').trim());
-        }
+        const shown = code ? text.replace(/\n$/, '') : text.replace(/\s+/g, ' ').trim();
+        parts.push(...(shown === '' ? [] : [shown]));
         text = '';
     };
     for (const [whole, name, attributes, words] of html.matchAll(PART)) {
         if (words !== undefined) {
             text += decoded(words);
-        } else {
-            endText();
+            continue;
         }
-        if (name !== undefined) {
-            parts.push(`<${name}${/ id="[^"]*"/.exec(attributes ?? '')?.[0] ?? ''}>`);
-        } else if (/^<\/(?:ol|ul|table)>$/.test(whole)) {
-            parts.push(whole);
-        }
+        endText();
+        code = name === 'pre' || (code && whole !== '</pre>');
+        parts.push(...(name === undefined ? toldEnd(whole) : [`<${name}${idOf(attributes ?? '')}>`]));
     }
     endText();
     return parts;
+}
+
+function toldEnd(tag: string): readonly string[] {
+    return TOLD_END.test(tag) ? [tag] : [];
+}
+
+function idOf(attributes: string): string {
+    return / id="[^"]*"/.exec(attributes)?.[0] ?? '';
 }
 
 function firstDifference(website: readonly string[], others: readonly string[]): string | undefined {

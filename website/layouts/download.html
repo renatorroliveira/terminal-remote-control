@@ -10,7 +10,8 @@
 </div>
 <div class="panels">
     <div class="span-8 home-main">
-        <section class="panel" aria-labelledby="for-you">
+        {{- /* `download.js` shows it once it can tell the visitor's system: the page has every file below. */ -}}
+        <section class="panel" aria-labelledby="for-you" hidden>
             <h2 class="panel-title" id="for-you">For this computer</h2>
             {{ partial "download-button.html" . }}
         </section>

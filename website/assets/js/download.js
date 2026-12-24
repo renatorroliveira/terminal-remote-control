@@ -75,5 +75,6 @@ if (place && found) {
         const text = place.querySelector('.download-note');
         text.textContent = note ?? '';
         text.hidden = note === undefined;
+        place.closest('[hidden]')?.removeAttribute('hidden');
     }
 }
