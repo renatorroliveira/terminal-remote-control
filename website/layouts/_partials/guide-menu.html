@@ -1,0 +1,25 @@
+{{- $guide := site.GetPage "/guide" }}
+{{- $howTo := site.GetPage "/guide/how-to" }}
+{{- $current := . }}
+<nav class="side" aria-label="User guide">
+    <details class="guide-menu" open>
+        <summary>All pages of the guide</summary>
+        <ul role="list">
+            <li><a href="{{ $guide.RelPermalink }}"{{ if eq $current $guide }} aria-current="page"{{ end }}>{{ $guide.Title }}</a></li>
+            {{- range $guide.RegularPages }}
+            <li><a href="{{ .RelPermalink }}"{{ if eq $current . }} aria-current="page"{{ end }}>{{ .Title }}</a></li>
+            {{- end }}
+            <li>
+                <a href="{{ $howTo.RelPermalink }}"{{ if eq $current $howTo }} aria-current="page"{{ end }}>{{ $howTo.Title }}</a>
+                <ul role="list">
+                    {{- range $howTo.RegularPages }}
+                    <li><a href="{{ .RelPermalink }}"{{ if eq $current . }} aria-current="page"{{ end }}>{{ replaceRE "^How to use it " "" .Title | strings.FirstUpper }}</a></li>
+                    {{- end }}
+                </ul>
+            </li>
+        </ul>
+    </details>
+    {{- with resources.Get "js/guide-menu.js" | minify | fingerprint }}
+    <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+    {{- end }}
+</nav>

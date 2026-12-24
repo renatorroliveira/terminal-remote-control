@@ -1,0 +1,20 @@
+# {{ site.Title }}
+
+> {{ site.Params.description }}
+
+Version {{ hugo.Data.release.version }}, MIT License. Source: {{ site.Params.repository }}
+
+## Site
+
+- [Downloads]({{ (site.GetPage "/download").Permalink }}): {{ (site.GetPage "/download").Description }}
+
+## User guide
+
+{{ range (site.GetPage "/guide").RegularPages -}}
+- [{{ .Title }}]({{ .Permalink }}): {{ .Description }}
+{{ end }}
+## How to use it
+
+{{ range (site.GetPage "/guide/how-to").RegularPages -}}
+- [{{ .Title }}]({{ .Permalink }}): {{ .Description }}
+{{ end -}}

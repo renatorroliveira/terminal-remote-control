@@ -1,0 +1,168 @@
+/* The bar at the top, the page frame, the panels and the footer. 56.25em is 900 pixels at the default text size. */
+.skip {
+    position: absolute;
+    left: -100vw;
+    z-index: 2;
+    padding: 0.75rem 1rem;
+    background: var(--surface);
+}
+
+.skip:focus {
+    left: 1rem;
+    top: 1rem;
+}
+
+.site-header-row,
+main,
+.site-footer {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 1.25rem;
+}
+
+.site-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    min-height: 5.5rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--boundary);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-height: 3rem;
+    color: var(--text-primary);
+    font-size: 1.3125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-decoration: none;
+}
+
+.brand img {
+    width: 3rem;
+    height: 3rem;
+}
+
+.main-menu ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    font-family: var(--mono);
+}
+
+.main-menu a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 3px 1rem;
+    color: var(--text-primary);
+    font-size: 1.125rem;
+    text-decoration: none;
+}
+
+/*
+ * The current item has a border, because color alone is not enough and high contrast modes remove shadows. The others
+ * have none, because the same modes paint a transparent border too. Their padding keeps the text in place.
+ */
+.main-menu a[aria-current] {
+    padding-bottom: 0;
+    border-bottom: 3px solid var(--focus);
+    color: var(--focus);
+    font-weight: 700;
+}
+
+.brand:hover,
+.main-menu a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+}
+
+.panels {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3rem 2.5rem;
+}
+
+.span-4 {
+    grid-column: span 4;
+}
+
+.span-8 {
+    grid-column: span 8;
+}
+
+.home-main,
+.home-side {
+    display: flex;
+    flex-direction: column;
+    gap: 3rem;
+    min-width: 0;
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.125rem;
+    min-width: 0;
+}
+
+/* Navigation at the side has a fixed width, and what is next to it takes the rest. */
+.with-side {
+    display: flex;
+    gap: 2.5rem;
+    align-items: flex-start;
+}
+
+.side {
+    flex: 0 0 17.5rem;
+}
+
+.guide-page {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    min-width: 0;
+}
+
+.site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    margin-top: 1.5rem;
+    color: var(--text-secondary);
+    font-family: var(--mono);
+    font-size: 1.0625rem;
+}
+
+@media (max-width: 56.25em) {
+    .panels {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .panels > * {
+        grid-column: auto;
+    }
+
+    .main-menu a {
+        padding-inline: 0.5rem;
+    }
+
+    .with-side {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .side {
+        flex: none;
+    }
+}

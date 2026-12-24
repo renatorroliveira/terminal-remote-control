@@ -1,0 +1,21 @@
+{{- /* A link to the Downloads page, which `download.js` turns into the file for the visitor's computer when it can tell. */ -}}
+{{- $release := hugo.Data.release -}}
+{{- $downloads := (site.GetPage "/download").RelPermalink -}}
+{{- $files := dict -}}
+{{- range $release.assets }}{{ $files = merge $files (dict .name .url) }}{{ end -}}
+{{- $version := $release.version -}}
+<div class="download" data-download
+    data-macos-arm64="{{ index $files (printf "TRC-%s-mac-arm64.dmg" $version) }}"
+    data-macos-x64="{{ index $files (printf "TRC-%s-mac-x64.dmg" $version) }}"
+    data-windows-arm64="{{ index $files (printf "TRC-%s-win-arm64-setup.exe" $version) }}"
+    data-windows-x64="{{ index $files (printf "TRC-%s-win-x64-setup.exe" $version) }}"
+    data-linux="{{ $downloads }}#linux">
+    <a class="button" href="{{ $downloads }}#macos">Choose your download</a>
+    <p class="download-note" hidden></p>
+    {{- if ne .RelPermalink $downloads }}
+    <p><a href="{{ $downloads }}">All downloads, for every system</a></p>
+    {{- end }}
+</div>
+{{- with resources.Get "js/download.js" | minify | fingerprint }}
+<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" type="module"></script>
+{{- end }}

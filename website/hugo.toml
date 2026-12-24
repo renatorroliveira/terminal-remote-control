@@ -1,0 +1,68 @@
+# The product's website (US-8.1, P-151), which GitHub Pages serves. `pnpm site` builds it, with the pinned Hugo.
+# Moving it to a domain of its own changes this address, and the custom domain in the repository's Pages settings.
+baseURL = "https://renatorroliveira.github.io/terminal-remote-control/"
+locale = "en-US"
+title = "Terminal Remote Control"
+enableRobotsTXT = true
+# The sitemap's and the pages' dates are those of the last commit that changed each page.
+enableGitInfo = true
+disableKinds = ["taxonomy", "term", "rss"]
+# A broken link to another page stops the build (layouts/_markup/render-link.html).
+panicOnWarning = true
+
+[params]
+description = "Terminal sessions on your own computer and your servers that keep running when you disconnect, in an app built to work with screen readers, magnifiers and voice control."
+repository = "https://github.com/renatorroliveira/terminal-remote-control"
+overlay = "https://github.com/renatorroliveira/terminal-remote-control-overlay"
+author = "Renato Oliveira"
+
+[outputs]
+home = ["html", "llms"]
+section = ["html"]
+
+[outputFormats.llms]
+mediaType = "text/plain"
+baseName = "llms"
+isPlainText = true
+notAlternative = true
+
+[markup.goldmark.extensions]
+# Typographic replacements would turn shortcuts such as Command-- into a dash.
+typographer = false
+# Nor would an address that a setting's text quotes become a link; the guide's other outputs make none either.
+linkify = false
+
+[markup.goldmark.parser]
+autoHeadingIDType = "github"
+
+[markup.highlight]
+# Code has one color: highlighting would need its own contrast checks in every theme, and inline styles the CSP refuses.
+codeFences = false
+
+[markup.tableOfContents]
+startLevel = 2
+endLevel = 2
+
+[[menus.main]]
+name = "Home"
+pageRef = "/"
+weight = 10
+
+[[menus.main]]
+name = "Downloads"
+pageRef = "/download"
+weight = 20
+
+[[menus.main]]
+name = "User guide"
+pageRef = "/guide"
+weight = 30
+
+[minify]
+minifyOutput = true
+
+[minify.tdewolff.html]
+# Attribute quotes and end tags stay, so the page source is as readable as the templates.
+keepQuotes = true
+keepEndTags = true
+keepDocumentTags = true

@@ -1,0 +1,13 @@
+{{- /* A narrow window shows each row as a block, its cells named after their columns (content.css). Explicit roles keep it a
+       table for assistive technology, which browsers forget once its display changes. */ -}}
+{{- $head := index .THead 0 -}}
+<table role="table">
+    <thead role="rowgroup">
+        <tr role="row">{{ range $head }}<th scope="col" role="columnheader">{{ .Text }}</th>{{ end }}</tr>
+    </thead>
+    <tbody role="rowgroup">
+        {{- range .TBody }}
+        <tr role="row">{{ range $index, $cell := . }}<td role="cell" data-column="{{ (index $head $index).Text | plainify }}">{{ $cell.Text }}</td>{{ end }}</tr>
+        {{- end }}
+    </tbody>
+</table>

@@ -57,6 +57,12 @@ build/
 # Electron app generated resources
 apps/desktop/resources/daemon/
 
+# The website's build, and the release data it fetches
+website/public/
+website/resources/
+website/data/release.json
+website/.hugo_build.lock
+
 # Test outputs
 test-results/
 nfr-results/

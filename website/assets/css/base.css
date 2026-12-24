@@ -1,0 +1,179 @@
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+/* Sizes are in rem, so the page follows the text size chosen in the browser. */
+body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-family: var(--sans);
+    font-size: 1.1875rem;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+    text-wrap: pretty;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+table {
+    margin: 0;
+}
+
+h1,
+h2,
+h3 {
+    line-height: 1.25;
+}
+
+ul[role='list'] {
+    padding: 0;
+    list-style: none;
+}
+
+img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+a {
+    color: var(--accent-text);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+}
+
+a:hover {
+    text-decoration-thickness: 3px;
+}
+
+:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+}
+
+/* The skip link moves the focus here. The whole page doesn't need a frame. */
+main:focus {
+    outline: none;
+}
+
+::selection {
+    background: var(--selection);
+    color: var(--text-primary);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+code,
+pre {
+    font-family: var(--mono);
+}
+
+/* A long path or command breaks where it must, so nothing scrolls sideways and no block needs a stop for the keyboard. */
+code {
+    font-size: 0.9375em;
+    overflow-wrap: anywhere;
+}
+
+pre {
+    margin: 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--boundary);
+    border-radius: 4px;
+    background: var(--code-surface);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+pre code {
+    font-size: 1em;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1.125rem;
+    line-height: 1.5;
+}
+
+caption {
+    padding-bottom: 0.5rem;
+    color: var(--text-secondary);
+    font-family: var(--mono);
+    font-size: 1rem;
+    text-align: start;
+}
+
+th,
+td {
+    padding: 0.625rem 1rem 0.625rem 0;
+    border-bottom: 1px solid var(--boundary);
+    text-align: start;
+    vertical-align: top;
+}
+
+th {
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/*
+ * On a narrow window, as at 400% zoom, each row is a block and each cell but the first starts with its column's name. The
+ * name has an empty text alternative, as assistive technology still reads the column headers. The templates give every part
+ * of a table its role, which browsers drop when its display changes.
+ */
+@media (max-width: 40em) {
+    table,
+    caption,
+    tbody,
+    tr,
+    td {
+        display: block;
+    }
+
+    thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    tr {
+        padding-block: 0.75rem;
+        border-bottom: 1px solid var(--boundary);
+    }
+
+    td {
+        padding: 0;
+        border: 0;
+    }
+
+    td:first-child {
+        font-weight: 700;
+    }
+
+    td:not(:first-child)::before {
+        content: attr(data-column) ': ' / '';
+        color: var(--text-secondary);
+    }
+}

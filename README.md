@@ -8,7 +8,8 @@
   <a href="https://github.com/renatorroliveira/terminal-remote-control/releases/latest"><img src="https://img.shields.io/github/v/release/renatorroliveira/terminal-remote-control?sort=semver&label=release" alt="Latest release"></a>
 </p>
 
-An accessible desktop terminal manager whose sessions outlive the app, the network and the client computer.
+An accessible desktop terminal manager whose sessions outlive the app, the network and the client computer. See the
+[website](https://renatorroliveira.github.io/terminal-remote-control/) for downloads and the user guide.
 
 > **Status: alpha.** Version 0.6 delivers Epics 1 to 5: a macOS app that runs terminal sessions on the Mac itself
 > and on Linux and macOS hosts it adds over SSH, installing its daemon on each, with VoiceOver, Zoom, Voice Control
@@ -93,19 +94,23 @@ Desktop app (Electron)                        Host
    Applications. 0.x releases are alpha, experimental builds, ad-hoc signed until 1.0.0, so the first launch needs
    Open Anyway in System Settings, Privacy & Security. On Windows 11 (x64 or arm64), from 0.7, run the
    `-setup.exe` instead: it installs for you alone, without administrator rights; the user guide's
-   [On Windows](USER_GUIDE.md#on-windows) covers SmartScreen's warning and the OpenSSH agent.
+   [On Windows](website/content/guide/install.md#on-windows) covers SmartScreen's warning and the OpenSSH agent, and
+   [On Linux](website/content/guide/install.md#on-linux) the Linux packages.
 2. Make sure `ssh <host>` works in Terminal with a key in your SSH agent and no password.
-3. Open the app, type the host in the Hosts field (an SSH alias or `user@host:port`) and choose Add host.
+3. Open the app, type the host in the New host field (an SSH alias or `user@host:port`), choose Add host, then its
+   Connect button.
 4. Choose the + next to the host to start a session.
 
 The app keeps its settings in `~/.trc` (`config.json`, `hosts.json` and the session cache `sessions.json`); set
 `TRC_HOME` to use another folder. On
-each host, it installs its daemon under `~/.trc` for your user. The [user guide](USER_GUIDE.md) covers everything
+each host, it installs its daemon under `~/.trc` for your user. The [user guide](website/content/guide/_index.md) covers everything
 the app does today.
 
 ## Documentation
 
-- [User guide](USER_GUIDE.md): installing, adding hosts, sessions, the terminal, settings and troubleshooting.
+- [User guide](website/content/guide/_index.md): installing, adding hosts, sessions, the terminal, settings, every
+  shortcut and troubleshooting, and [how to use it](website/content/guide/how-to/_index.md) with each screen reader, with
+  low vision, with a keyboard or your voice alone, and for several kinds of work.
 
 - [Product requirements (PRD)](docs/PRD.md): goals, global accessibility, security and performance requirements,
   and every epic's user stories.
@@ -189,11 +194,12 @@ daemons against their manifest, and no listening sockets). The Windows installer
 same way on `windows-2025` and `windows-11-arm`, the installer also installed, for the current user only, and
 uninstalled. Only when all of that passes does it tag and push the
 release commit, publish the [GitHub Release](https://github.com/renatorroliveira/terminal-remote-control/releases)
-`TRC v<version>` with the notes, the packages and `SHA256SUMS.txt` (a draft until every file is up), and push
-the next `-dev` version. Last, it adds the version to the
-[Gentoo overlay](https://github.com/renatorroliveira/terminal-remote-control-overlay). If `main` moved during the run, the push is refused and nothing is published. A version
+`TRC v<version>` with the notes, the packages, the user guide as a PDF and as man pages, and `SHA256SUMS.txt` (a
+draft until every file is up), and push the next `-dev` version. Last, it adds the version to the
+[Gentoo overlay](https://github.com/renatorroliveira/terminal-remote-control-overlay) and publishes the website, whose
+Downloads page then offers it. If `main` moved during the run, the push is refused and nothing is published. A version
 below the one `main` carries is refused too. If the publish job fails part way, re-run it from the run's page: it
-skips each step that is already done (the tag, the release, the `-dev` version). The overlay's job can be re-run the
+skips each step that is already done (the tag, the release, the `-dev` version). The overlay's and the website's jobs can be re-run the
 same way.
 
 CI builds the project and runs the unit tests on every push to `main` and every pull request, on Linux, macOS and

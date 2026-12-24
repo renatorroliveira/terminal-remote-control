@@ -1,0 +1,76 @@
+{{ define "main" }}
+{{- $release := hugo.Data.release }}
+{{- $files := dict }}
+{{- range $release.assets }}{{ $files = merge $files (dict .name .) }}{{ end }}
+{{- $install := (site.GetPage "/guide/install").RelPermalink }}
+{{ partial "breadcrumb.html" . }}
+<div class="page-intro">
+    <h1>{{ .Title }}</h1>
+    <p>Version {{ $release.version }}, released on <time datetime="{{ $release.date }}">{{ time.Format "January 2, 2006" $release.date }}</time>. <a href="{{ $release.url }}">What’s new in {{ $release.version }}</a></p>
+</div>
+<div class="panels">
+    <div class="span-8 home-main">
+        {{- range .Params.systems }}
+        <section class="panel" aria-labelledby="{{ .id }}">
+            <h2 class="panel-title" id="{{ .id }}">{{ .title }}</h2>
+            <p>{{ .needs }}</p>
+            <table role="table">
+                <caption>Files for {{ .title }}</caption>
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">For</th><th scope="col" role="columnheader">Download</th><th scope="col" role="columnheader">Size</th></tr></thead>
+                <tbody role="rowgroup">
+                    {{- range .files }}
+                    {{- $name := printf .name $release.version }}
+                    {{- $file := index $files $name }}
+                    {{- if not $file }}{{ errorf "release %s has no file %s" $release.version $name }}{{ end }}
+                    <tr role="row">
+                        <td role="cell" data-column="For">{{ .for }}</td>
+                        <td role="cell" data-column="Download"><a href="{{ $file.url }}">{{ .kind }}<span class="visually-hidden"> for {{ .for }}</span></a></td>
+                        <td role="cell" data-column="Size">{{ partial "size.html" $file.size }}</td>
+                    </tr>
+                    {{- end }}
+                </tbody>
+            </table>
+            <p><a href="{{ $install }}#{{ .guide }}">How to install and update on {{ .title }}</a></p>
+        </section>
+        {{- end }}
+        <div class="prose">{{ .Content }}</div>
+        <section class="panel" aria-labelledby="checksums">
+            <h2 class="panel-title" id="checksums">Checksums of version {{ $release.version }}</h2>
+            <dl class="checksums">
+                {{- range $release.assets }}
+                {{- if .sha256 }}
+                <div><dt>{{ .name }}</dt><dd><code>{{ .sha256 }}</code></dd></div>
+                {{- end }}
+                {{- end }}
+            </dl>
+        </section>
+    </div>
+    <div class="span-4 home-side">
+        <section class="panel" aria-labelledby="for-you">
+            <h2 class="panel-title" id="for-you">For this computer</h2>
+            {{ partial "download-button.html" . }}
+        </section>
+        <section class="panel" aria-labelledby="also">
+            <h2 class="panel-title" id="also">Also in this release</h2>
+            <ul class="link-list" role="list">
+                {{- range $release.assets }}
+                {{- if strings.HasSuffix .name "-user-guide.pdf" }}
+                <li><a href="{{ .url }}">The user guide as a PDF, {{ partial "size.html" .size }}</a></li>
+                {{- else if strings.HasSuffix .name "-man-pages.zip" }}
+                <li><a href="{{ .url }}">Linux man pages, a zip of {{ partial "size.html" .size }}</a></li>
+                {{- else if eq .name "SHA256SUMS.txt" }}
+                <li><a href="{{ .url }}">Checksums, SHA256SUMS.txt</a></li>
+                {{- end }}
+                {{- end }}
+                <li><a href="{{ site.Params.repository }}/releases">Older versions, on GitHub</a></li>
+                <li><a href="{{ site.Params.repository }}">Source code, on GitHub</a></li>
+            </ul>
+        </section>
+        <section class="panel" aria-labelledby="hosts">
+            <h2 class="panel-title" id="hosts">What your servers need</h2>
+            <p>Nothing to install by hand. The app puts its own small program on each host, over SSH and in your home folder, without root.</p>
+            <p><a href="{{ $install }}">Requirements of the app and of hosts</a></p>
+        </section>
+    </div>
+</div>
+{{ end }}

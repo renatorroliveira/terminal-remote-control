@@ -1,0 +1,15 @@
+{{- /* Links between the guide's files, such as `../settings.md#sound`, become links between its pages. */ -}}
+{{- $target := .Destination -}}
+{{- $url := urls.Parse $target -}}
+{{- if and (not $url.IsAbs) (ne $url.Path "") -}}
+    {{- $path := path.Join (path.Dir .PageInner.File.Path) $url.Path -}}
+    {{- $logical := strings.TrimSuffix "/_index" (strings.TrimSuffix ".md" $path) -}}
+    {{- with site.GetPage (printf "/%s" $logical) -}}
+        {{- $target = .RelPermalink -}}
+        {{- with $url.Fragment }}{{ $target = printf "%s#%s" $target . }}{{ end -}}
+    {{- else -}}
+        {{- errorf "%s links to %q, which is no page" .PageInner.File.Path .Destination -}}
+    {{- end -}}
+{{- end -}}
+<a href="{{ $target | safeURL }}">{{ .Text }}</a>
+{{- /* */ -}}

@@ -1,0 +1,54 @@
+/*
+ * The color roles. The dark ones are the A11y Matrix colors: text between 7:1 and 14:1 on black, never pure white. The
+ * light ones are those of the app's light theme. `tools/website/contrast.test.ts` measures every pair.
+ */
+:root {
+    color-scheme: light dark;
+    --surface: #000000;
+    --text-primary: #d2d2d2;
+    --text-secondary: #b3b3b3;
+    --accent-text: #00f33e;
+    --boundary: #007a1f;
+    --selection: #004913;
+    --code-surface: #001806;
+    --button: #004913;
+    --button-text: #d2d2d2;
+    --focus: #ffb000;
+    --sans: 'Atkinson Hyperlegible Next', Verdana, sans-serif;
+    --mono: 'Intel One Mono', ui-monospace, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        --surface: #ffffff;
+        --text-primary: #1f1f1f;
+        --text-secondary: #4a4a4a;
+        --accent-text: #0a4f96;
+        --boundary: #767676;
+        --selection: #cfe3f7;
+        --code-surface: #f3f3f3;
+        --button: #0a4f96;
+        --button-text: #ffffff;
+        --focus: #8a3b00;
+    }
+}
+
+/* For people who ask their system for more contrast. */
+@media (prefers-contrast: more) {
+    :root {
+        --text-primary: #ffffff;
+        --text-secondary: #ffffff;
+        --boundary: #00f33e;
+    }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: light) {
+    :root {
+        --text-primary: #000000;
+        --text-secondary: #000000;
+        --accent-text: #0033a0;
+        --boundary: #000000;
+        --button: #0033a0;
+        --focus: #8b0000;
+    }
+}

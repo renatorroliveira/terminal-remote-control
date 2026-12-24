@@ -1,0 +1,58 @@
+{{ define "main" }}
+{{- $release := hugo.Data.release }}
+<div class="home-intro">
+    <h1>{{ site.Title }}</h1>
+    <p>{{ .Params.lead }}</p>
+</div>
+<div class="panels">
+    <div class="span-8 home-main">
+        {{- with resources.Get "images/screenshot.png" }}
+        <img class="screenshot" src="{{ .RelPermalink }}" width="{{ .Width }}" height="{{ .Height }}" alt="{{ $.Params.screenshotAlt }}">
+        {{- end }}
+        <div class="prose">{{ .Content }}</div>
+        <section class="panel" aria-labelledby="features">
+            <h2 class="panel-title" id="features">Key features</h2>
+            <ul class="features" role="list">
+                {{- range .Params.features }}
+                <li>
+                    <h3>{{ .title }}</h3>
+                    <p>{{ .text | $.RenderString }}</p>
+                </li>
+                {{- end }}
+            </ul>
+        </section>
+    </div>
+    <div class="span-4 home-side">
+        <section class="panel" aria-labelledby="get-it">
+            <h2 class="panel-title" id="get-it">Get it</h2>
+            {{ partial "download-button.html" . }}
+            <dl class="facts">
+                <div><dt>Latest version</dt><dd><a href="{{ $release.url }}">{{ $release.version }}</a></dd></div>
+                <div><dt>Released</dt><dd><time datetime="{{ $release.date }}">{{ time.Format "January 2, 2006" $release.date }}</time></dd></div>
+                <div><dt>Runs on</dt><dd>macOS 15 or later, Windows 11, Linux</dd></div>
+                <div><dt>License</dt><dd>MIT, free of charge</dd></div>
+            </dl>
+            <p>Versions below 1.0 are alpha builds and aren’t signed, so macOS and Windows ask before they open the app for the first time.</p>
+        </section>
+        <section class="panel" aria-labelledby="getting-started">
+            <h2 class="panel-title" id="getting-started">Getting started</h2>
+            <ol class="points">
+                {{- range .Params.start }}
+                <li>{{ . | $.RenderString }}</li>
+                {{- end }}
+            </ol>
+        </section>
+        <section class="panel" aria-labelledby="find-your-page">
+            <h2 class="panel-title" id="find-your-page">How to use it with</h2>
+            <ul class="link-list" role="list">
+                {{- range .Params.journeys }}
+                {{- with site.GetPage (printf "/guide/how-to/%s" .page) }}{{ $url := .RelPermalink }}
+                <li><a href="{{ $url }}">{{ replace .Title "How to use it with " "" | strings.FirstUpper }}</a></li>
+                {{- else }}{{ errorf "the home page lists the how-to page %q, which is missing" .page }}{{ end }}
+                {{- end }}
+                <li><a href="{{ (site.GetPage "/guide/how-to").RelPermalink }}">All how-to pages</a></li>
+            </ul>
+        </section>
+    </div>
+</div>
+{{ end }}

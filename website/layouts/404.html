@@ -1,0 +1,11 @@
+{{ define "main" }}
+<div class="page-intro">
+    <h1>Page not found</h1>
+    <p>There is no page at this address.</p>
+</div>
+<ul class="link-list" role="list">
+    <li><a href="{{ site.Home.RelPermalink }}">Home</a></li>
+    <li><a href="{{ (site.GetPage "/download").RelPermalink }}">Downloads</a></li>
+    <li><a href="{{ (site.GetPage "/guide").RelPermalink }}">User guide</a></li>
+</ul>
+{{ end }}

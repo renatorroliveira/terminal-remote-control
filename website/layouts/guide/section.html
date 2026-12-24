@@ -1,0 +1,39 @@
+{{ define "main" }}
+{{ partial "breadcrumb.html" . }}
+<div class="with-side">
+    {{ partial "guide-menu.html" . }}
+    <article class="guide-page">
+        <div class="page-intro">
+            <h1>{{ .Title }}</h1>
+        </div>
+        <div class="prose">{{ .Content }}</div>
+        {{- if eq .File.Path "guide/_index.md" }}
+        {{- $pdf := slice }}{{ $man := slice }}
+        {{- range hugo.Data.release.assets }}
+            {{- if strings.HasSuffix .name "-user-guide.pdf" }}{{ $pdf = $pdf | append . }}{{ end }}
+            {{- if strings.HasSuffix .name "-man-pages.zip" }}{{ $man = $man | append . }}{{ end }}
+        {{- end }}
+        {{- if or $pdf $man }}
+        <section class="panel" aria-labelledby="offline">
+            <h2 class="panel-title" id="offline">To read offline</h2>
+            <ul class="link-list" role="list">
+                {{- range $pdf }}<li><a href="{{ .url }}">The whole guide as a PDF, {{ partial "size.html" .size }}</a></li>{{ end }}
+                {{- range $man }}<li><a href="{{ .url }}">The guide as Linux man pages, a zip of {{ partial "size.html" .size }}</a></li>{{ end }}
+            </ul>
+        </section>
+        {{- end }}
+        <section class="panel" aria-labelledby="reference">
+            <h2 class="panel-title" id="reference">Pages of the guide</h2>
+            {{ partial "page-list.html" .RegularPages }}
+        </section>
+        {{- with site.GetPage "/guide/how-to" }}
+        <section class="panel" aria-labelledby="how-to-pages">
+            <h2 class="panel-title" id="how-to-pages">How to use it with your tools and for your work</h2>
+            {{ partial "page-list.html" .RegularPages }}
+        </section>
+        {{- end }}
+        {{- end }}
+        {{ partial "guide-end.html" . }}
+    </article>
+</div>
+{{ end }}

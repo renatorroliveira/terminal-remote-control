@@ -1,0 +1,4 @@
+{{- if .IsHome -}}
+    {{- return printf "%s: %s" site.Title .Params.tagline -}}
+{{- end -}}
+{{- return printf "%s | %s" .Title site.Title -}}

@@ -12,3 +12,6 @@ crates/*/tests/corpus/
 apps/desktop/lang/
 apps/desktop/src/renderer/i18n/compiled/
 apps/desktop/resources/docs/index.html
+website/layouts/
+website/public/
+website/assets/css/fonts.css

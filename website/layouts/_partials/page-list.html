@@ -1,0 +1,8 @@
+<dl class="page-list">
+    {{- range . }}
+    <div>
+        <dt><a href="{{ .RelPermalink }}">{{ .Title }}</a></dt>
+        <dd>{{ .Description }}</dd>
+    </div>
+    {{- end }}
+</dl>

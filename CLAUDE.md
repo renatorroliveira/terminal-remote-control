@@ -14,9 +14,11 @@ patch v0.9.1 fixed the text selections that assistive technology did not get. v0
 renames the Linux packages and brings the Gentoo overlay (P-149, P-150), and v0.10.1
 fixes what a review of the whole product before E8 found.
 `docs/plans/epic-07-implementation-plan.md` records E7's stories and status,
-and the E1 to E6 plans sit beside it. Usage is in `USER_GUIDE.md`. The monorepo holds
-the Electron app (`apps/desktop`), the protocol package (`packages/protocol`),
-the Rust crates (`crates/*`) and tooling (`tools/*`).
+and the E1 to E6 plans sit beside it. Of E8, only the website and the guide's man pages and
+PDF are started (`docs/plans/epic-08-implementation-plan.md`); the rest is parked. Usage is in
+`website/content/guide`. The monorepo holds the Electron app (`apps/desktop`), the protocol
+package (`packages/protocol`), the Rust crates (`crates/*`), the website (`website`) and
+tooling (`tools/*`).
 
 ## Commands
 
@@ -25,9 +27,18 @@ the Rust crates (`crates/*`) and tooling (`tools/*`).
 - Lint only: `pnpm lint`. Format: `pnpm format`. Types: `pnpm typecheck`.
 - UI messages: `pnpm --filter @trc/desktop i18n` after changing any
   `defineMessages`; `pnpm check` fails while they are stale.
-- User guide: `pnpm docs:guide` after changing `USER_GUIDE.md`; it renders the
-  in-app guide, `apps/desktop/resources/docs/index.html` (D-41), and
-  `pnpm check` fails while that page is stale.
+- User guide: its one source is `website/content/guide` (D-81), in the Markdown subset
+  `tools/user-docs/markdown.ts` reads: front matter of `title`, `description` and `weight`, no `#` heading, no
+  HTML, images or shortcodes, links between files. `pnpm docs:guide` after changing it or the keymap renders the
+  in-app guide, `apps/desktop/resources/docs/index.html`, and the shortcut tables; `pnpm check` fails while either
+  is stale, or while `settings.md` lacks a key of `config.json`. `pnpm docs:man <folder>` writes the man pages and
+  `pnpm docs:pdf <file>` the PDF. A feature that no release has yet says "From version X", as the site publishes
+  from `main`.
+- Website (`website`, US-8.1): `pnpm site` builds it into `website/public` with the pinned Hugo and checks its
+  links, tags and structure; `pnpm site:check` then checks every page in Chromium (axe, every color scheme, 320 px);
+  `pnpm site:serve` serves it while you edit; `pnpm site:images` makes its pictures of the app (needs the test
+  hosts). `.github/workflows/website.yml` publishes `main` to GitHub Pages, and the release workflow calls it.
+  It loads nothing from other sites and has no inline script or style, which its CSP refuses.
 - Unit and component tests: `pnpm test`; one test:
   `pnpm exec vitest run <file> -t <name>`.
 - Rust: `cargo nextest run --workspace`; one test: `cargo nextest run <name>`.
@@ -97,7 +108,7 @@ the Rust crates (`crates/*`) and tooling (`tools/*`).
   P-21, D-42): `pnpm release <major|minor|patch> [--dry-run]` starts it with
   `gh` and watches it; it commits the version as `github-actions[bot]`, builds,
   runs `pnpm verify:artifact` on each architecture's runner, then tags, pushes
-  and publishes, and updates the Gentoo overlay. CI (`.github/workflows/ci.yml`) builds and unit-tests every
+  and publishes with the guide's PDF and man pages, and updates the Gentoo overlay and the website. CI (`.github/workflows/ci.yml`) builds and unit-tests every
   push and PR, and the release commit.
 - `pnpm install` also brands the development Electron.app (name, icon,
   ad-hoc re-signature) through `tools/dev-electron` (D-35), so menus and the

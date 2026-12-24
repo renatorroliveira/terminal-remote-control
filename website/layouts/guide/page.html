@@ -1,0 +1,19 @@
+{{ define "main" }}
+{{ partial "breadcrumb.html" . }}
+<div class="with-side">
+    {{ partial "guide-menu.html" . }}
+    <article class="guide-page">
+        <div class="page-intro">
+            <h1>{{ .Title }}</h1>
+        </div>
+        {{- if gt (len (findRE `<li>` .TableOfContents)) 1 }}
+        <nav class="contents" aria-labelledby="on-this-page">
+            <h2 class="panel-title" id="on-this-page">On this page</h2>
+            {{ .TableOfContents }}
+        </nav>
+        {{- end }}
+        <div class="prose">{{ .Content }}</div>
+        {{ partial "guide-end.html" . }}
+    </article>
+</div>
+{{ end }}

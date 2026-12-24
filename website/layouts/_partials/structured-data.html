@@ -1,0 +1,53 @@
+{{- /* schema.org data: the app on the home and download pages, an article on the guide's, and every page's place. */ -}}
+{{- $home := site.Home.Permalink -}}
+{{- $site := dict "@type" "WebSite" "@id" (printf "%s#website" $home) "name" site.Title "url" $home "inLanguage" "en" "description" site.Params.description -}}
+{{- $author := dict "@type" "Person" "name" site.Params.author -}}
+{{- $graph := slice $site -}}
+{{- if or .IsHome (eq .Layout "download") -}}
+    {{- $release := hugo.Data.release -}}
+    {{- $app := dict
+        "@type" "SoftwareApplication"
+        "@id" (printf "%s#app" $home)
+        "name" site.Title
+        "alternateName" "TRC"
+        "description" site.Params.description
+        "url" $home
+        "applicationCategory" "DeveloperApplication"
+        "operatingSystem" "macOS 15 or later, Windows 11, Linux"
+        "softwareVersion" $release.version
+        "datePublished" $release.date
+        "releaseNotes" $release.url
+        "downloadUrl" (site.GetPage "/download").Permalink
+        "softwareHelp" (dict "@type" "CreativeWork" "url" (site.GetPage "/guide").Permalink)
+        "license" (printf "%s/blob/main/LICENSE" site.Params.repository)
+        "isAccessibleForFree" true
+        "offers" (dict "@type" "Offer" "price" "0" "priceCurrency" "USD")
+        "author" $author
+        "sameAs" site.Params.repository
+    -}}
+    {{- $graph = $graph | append $app -}}
+{{- end -}}
+{{- if not .IsHome -}}
+    {{- $trail := slice -}}
+    {{- range $index, $page := .Ancestors.Reverse | append . -}}
+        {{- $trail = $trail | append (dict "@type" "ListItem" "position" (add $index 1) "name" (cond $page.IsHome site.Title $page.Title) "item" $page.Permalink) -}}
+    {{- end -}}
+    {{- $graph = $graph | append (dict "@type" "BreadcrumbList" "itemListElement" $trail) -}}
+{{- end -}}
+{{- if eq .Section "guide" -}}
+    {{- $article := dict
+        "@type" "TechArticle"
+        "headline" .Title
+        "description" .Description
+        "url" .Permalink
+        "mainEntityOfPage" .Permalink
+        "inLanguage" "en"
+        "dateModified" (.Lastmod.UTC.Format "2006-01-02T15:04:05Z")
+        "author" $author
+        "isPartOf" (dict "@id" (printf "%s#website" $home))
+        "about" (dict "@type" "SoftwareApplication" "name" site.Title "url" $home "applicationCategory" "DeveloperApplication" "operatingSystem" "macOS, Windows, Linux")
+        "image" (resources.Get "images/share.png").Permalink
+    -}}
+    {{- $graph = $graph | append $article -}}
+{{- end -}}
+{{- return dict "@context" "https://schema.org" "@graph" $graph -}}
