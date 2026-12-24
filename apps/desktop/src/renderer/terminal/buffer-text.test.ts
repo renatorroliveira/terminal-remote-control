@@ -1,6 +1,6 @@
 import { Terminal } from '@xterm/xterm';
 import { afterEach, describe, expect, it } from 'vitest';
-import { bufferText } from './buffer-text';
+import { BufferReader, bufferText } from './buffer-text';
 import { type FindMatch, type FindOptions, findMatches } from './find';
 
 function matchesOf(lines: readonly string[], query: string, options: FindOptions): readonly FindMatch[] {
@@ -71,5 +71,51 @@ describe('findMatches: searching the buffer (US-1.13.1)', () => {
         expect(
             matchesOf(lines, 'x*', { caseSensitive: false, regex: true }).every((match) => match.end > match.start),
         ).toBe(true);
+    });
+});
+
+describe('BufferReader: what is gone since the last reading (A11Y-03.5)', () => {
+    function lines(from: number, to: number): string {
+        return Array.from({ length: to - from }, (_, index) => `line ${from + index}\r\n`).join('');
+    }
+
+    async function scrolledBack() {
+        const terminal = await terminalWith(lines(0, 80));
+        const write = (text: string): Promise<void> => new Promise((done) => terminal.write(text, done));
+        return { terminal, write, reader: new BufferReader(terminal) };
+    }
+
+    it('counts the lines a full scrollback dropped, however they wrap, and none while it only grows', async () => {
+        const { write, reader } = await scrolledBack();
+        const first = reader.read();
+        expect(first).toMatchObject({ dropped: 0 });
+        await write(lines(80, 100));
+        expect(reader.read().dropped).toBe(0);
+        await write(`${'wrapped '.repeat(5)}\r\n${lines(101, 130)}`);
+        const before = first.lines.indexOf('line 60');
+        const later = reader.read();
+        expect(later.dropped).toBeGreaterThan(0);
+        expect(later.lines[before - later.dropped]).toBe('line 60');
+    });
+
+    it('counts them by lines, not rows, when the terminal is resized meanwhile', async () => {
+        const { terminal, write, reader } = await scrolledBack();
+        await write(`${'wide '.repeat(8)}\r\n`);
+        const first = reader.read();
+        terminal.resize(10, 5);
+        await write(lines(81, 100));
+        const before = first.lines.indexOf('line 70');
+        const later = reader.read();
+        expect(later.lines[before - later.dropped]).toBe('line 70');
+    });
+
+    it('says that all is gone once the terminal was reset', async () => {
+        const { terminal, write, reader } = await scrolledBack();
+        const first = reader.read();
+        terminal.reset();
+        reader.reset();
+        await write('fresh');
+        expect(reader.read().dropped).toBe(first.lines.length);
+        expect(reader.read().dropped).toBe(0);
     });
 });

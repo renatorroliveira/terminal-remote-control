@@ -1,7 +1,10 @@
 /** Something a terminal reports for the shell to show or announce. */
 export type TerminalNotice =
-    /** A copy took more lines than the OS sees selected (A11Y-04.7). */
-    | { readonly kind: 'copy-capped'; readonly lines: number }
+    /**
+     * A copy took more lines than the OS sees selected (A11Y-04.7): it sees the first `SELECTION_CAP` of them in the
+     * terminal, and `seen` of them, those on the page around the caret, in review mode.
+     */
+    | { readonly kind: 'copy-capped'; readonly lines: number; readonly seen?: number }
     /** A program on a host that allows it wrote the clipboard (SEC-06.1). */
     | { readonly kind: 'clipboard-written' }
     /** The program rang the bell (A11Y-08.2). */

@@ -24,6 +24,9 @@ const info = (id: string): SessionInfo => ({
     size: { cols: 120, rows: 40 },
 });
 
+/** A session's name as the app gives it: the user's, then the program's title, then the shell's. */
+const nameOf = (session: SessionInfo): string => session.customName ?? session.title ?? session.profile.name;
+
 class FakeTransport implements SessionTransport {
     readonly requests: ClientRequest[] = [];
     /** Sessions whose next attach the daemon refuses. */
@@ -175,10 +178,10 @@ function setup(extra: Partial<TerminalRegistryOptions> = {}) {
         assistiveTechnology: () => false,
         palette: THEMES.midnight.terminal,
         labelFor: (hostId, session) => ({
-            name: `${session.profile.name}, ${hostId}`,
+            name: `${nameOf(session)}, ${hostId}`,
             hint: 'Option F1: accessibility help.',
             outputBelow: 'New output below',
-            review: `Review ${session.profile.name}, ${hostId}`,
+            review: `Review ${nameOf(session)}, ${hostId}`,
             disconnected: `${session.profile.name}, ${hostId}, disconnected`,
             reconnecting: `${session.profile.name}, ${hostId}, reconnecting`,
             inputRefused: 'Disconnected — input not sent',
@@ -636,6 +639,68 @@ describe('TerminalRegistry controls (A11Y-05.3, A11Y-05.4)', () => {
         expect(document.activeElement).toBe(surface);
         registry.attach(area);
         expect(document.activeElement).toBe(surface);
+    });
+});
+
+describe('TerminalRegistry: a session whose name changes (A11Y-01.1)', () => {
+    /** The names the terminal had, one after another, each of which a screen reader speaks while it has the focus. */
+    function namesOf(element: Element): string[] {
+        const names = [element.getAttribute('aria-label') ?? ''];
+        const observer = new MutationObserver((records) => {
+            names.push(...records.map(() => element.getAttribute('aria-label') ?? ''));
+        });
+        observer.observe(element, { attributeFilter: ['aria-label'] });
+        return names;
+    }
+
+    it('names the open terminal and review mode anew when the user renames the session, at once', async () => {
+        const { area, registry } = setup();
+        registry.show('h1/a', 'h1', info('a'));
+        registry.updateSession('h1/a', { ...info('a'), customName: 'build' });
+        expect(visibleSurfaces(area)).toEqual(['build, h1']);
+        registry.toggleReview();
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Review build, h1');
+        registry.updateSession('h1/a', { ...info('a'), customName: 'deploy' });
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Review deploy, h1');
+    });
+
+    it('takes a title the shell sets without a word while the terminal has the focus, and has it when focus is back', async () => {
+        const { area, registry } = setup();
+        const elsewhere = document.createElement('button');
+        document.body.append(elsewhere);
+        registry.show('h1/a', 'h1', info('a'));
+        const terminal = document.activeElement as HTMLElement;
+        const names = namesOf(terminal);
+        for (const title of ['~', 'make', '~/src']) {
+            registry.updateSession('h1/a', { ...info('a'), title });
+            await frames();
+        }
+        expect(names).toEqual(['bash, h1']);
+        elsewhere.focus();
+        expect(visibleSurfaces(area)).toEqual(['~/src, h1']);
+        registry.updateSession('h1/a', { ...info('a'), title: '~/docs' });
+        expect(visibleSurfaces(area)).toEqual(['~/docs, h1']);
+    });
+
+    it('does the same in review mode, whose terminal behind it has the title at once', async () => {
+        const { area, registry } = setup();
+        registry.show('h1/a', 'h1', info('a'));
+        registry.toggleReview();
+        const review = document.activeElement as HTMLElement;
+        registry.updateSession('h1/a', { ...info('a'), title: 'make' });
+        expect(review.getAttribute('aria-label')).toBe('Review bash, h1');
+        expect(visibleSurfaces(area)).toEqual(['make, h1']);
+        review.blur();
+        expect(review.getAttribute('aria-label')).toBe('Review make, h1');
+    });
+
+    it('names a terminal in the background after its title, for when it is shown again', () => {
+        const { area, registry } = setup();
+        registry.show('h1/a', 'h1', info('a'));
+        registry.show('h1/b', 'h1', info('b'));
+        registry.updateSession('h1/a', { ...info('a'), title: 'make' });
+        const names = [...area.querySelectorAll('[role="textbox"]')].map((each) => each.getAttribute('aria-label'));
+        expect(names).toEqual(['make, h1', 'bash, h1']);
     });
 });
 

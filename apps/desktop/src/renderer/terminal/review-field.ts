@@ -1,12 +1,44 @@
 import { keepReadOnly } from '../ui/read-only-text';
 import type { BufferText } from './buffer-text';
 import { LineUnderPointer } from './line-under-pointer';
+import {
+    type FieldSelection,
+    isBefore,
+    ReviewPage,
+    type ReviewPosition,
+    type ReviewSelection,
+    selectedText,
+    selectionBetween,
+} from './review-page';
 import styles from './terminal-view.module.css';
 
-/** How many logical lines review mode holds at once (A11Y-03.2, S3a). */
-export const REVIEW_PAGE_LINES = 500;
-/** How close to a page edge the caret gets before the next page loads. */
-const EDGE_LINES = 50;
+export { REVIEW_PAGE_LINES, type ReviewPosition } from './review-page';
+
+/** The keys that move the caret, or with Shift an end of the selection. */
+const CARET_KEYS: ReadonlySet<string> = new Set([
+    'ArrowLeft',
+    'ArrowUp',
+    'ArrowRight',
+    'ArrowDown',
+    'Home',
+    'End',
+    'PageUp',
+    'PageDown',
+]);
+/** The end of the text these keys go to with Command, and those with Control. */
+const COMMAND_ENDS: Readonly<Record<string, TextEnd | undefined>> = { ArrowUp: 'start', ArrowDown: 'end' };
+const CONTROL_ENDS: Readonly<Record<string, TextEnd | undefined>> = { Home: 'start', End: 'end' };
+/** The line break of copied text, as the browser and xterm.js copy it. */
+const COPIED_LINE_BREAK = navigator.platform.startsWith('Win') ? '\r\n' : '\n';
+const TEXT_START: ReviewPosition = { line: 0, column: 0 };
+
+type TextEnd = 'start' | 'end';
+
+/** What review mode reads: the buffer's text, and how much of what it read before is gone. */
+export interface ReviewText extends BufferText {
+    /** How many of the first lines of the last reading the buffer has dropped since; none without it. */
+    readonly dropped?: number;
+}
 
 /** What review mode reports. */
 export interface ReviewFieldOptions {
@@ -15,41 +47,48 @@ export interface ReviewFieldOptions {
     /** Output arrived while review mode was open: once, until the user goes to the end (A11Y-03.5). */
     readonly onNewOutput: () => void;
     /** The user selected this text, or a command did for them (P-130); not called for what find selects. */
-    readonly onSelected?: (text: string) => void;
+    readonly onSelected?: ((text: string) => void) | undefined;
+    /** A copy took this many lines, more than the page that the OS sees selected (A11Y-04.7). */
+    readonly onCopyCapped?: (lines: number) => void;
     /** Whether the pointer needs the row under it as text of the page's own to be read, as on Windows (A11Y-13.4). */
     readonly lineUnderPointer?: boolean;
+    /** Whether Shift+Home and Shift+End select to the ends of the whole text, as in macOS' text fields. */
+    readonly isMac?: boolean;
 }
-
-/** A place in review mode's text: a logical line, counted from the buffer's first, and a column in it. */
-export interface ReviewPosition {
-    readonly line: number;
-    readonly column: number;
-}
-
-type Position = ReviewPosition;
 
 /**
  * Review mode (A11Y-03): the scrollback and screen as a read-only, multi-line text field that screen readers, braille
  * displays and the keyboard read with their usual text commands. It holds a page of logical lines around the caret
  * and loads the next page as the caret nears an edge; Command+Up and Command+Down (Control+Home and End) reach the
  * start and the end of the whole buffer. Output that arrives while it is open never moves it.
+ *
+ * What is selected can be longer than the page. The field's own selection, which the OS and assistive technology see,
+ * is the part of it on the page (A11Y-04.7); the whole is kept here, follows whatever changes the field's, and is what
+ * a copy takes (A11Y-04.6).
  */
 export class ReviewField {
     /** The text field. */
     readonly element: HTMLTextAreaElement;
     readonly #host: HTMLElement;
-    readonly #read: () => BufferText;
+    readonly #read: () => ReviewText;
     readonly #options: ReviewFieldOptions;
     readonly #cleanups: (() => void)[] = [];
     #lines: readonly string[] = [];
-    #start = 0;
-    #offsets: readonly number[] = [];
+    #page = new ReviewPage([], 0);
+    #selection: ReviewSelection = selectionBetween(TEXT_START, TEXT_START);
+    /** The field's selection as this last set or read it. */
+    #known: FieldSelection | undefined;
+    /** Whether the mouse button is down, and whether what it selects starts afresh there. */
+    #pressed = false;
+    #startsAfresh = false;
+    /** Whether the browser is about to select everything. */
+    #selectsAll = false;
     #noticed = false;
     /** The selection last reported, or that Find made, while it lasts. */
     #reported: string | undefined;
 
     /** A review field for `host`, reading the buffer with `read`. */
-    constructor(host: HTMLElement, read: () => BufferText, options: ReviewFieldOptions) {
+    constructor(host: HTMLElement, read: () => ReviewText, options: ReviewFieldOptions) {
         this.#host = host;
         this.#read = read;
         this.#options = options;
@@ -64,12 +103,13 @@ export class ReviewField {
     /** Opens review mode named `label`, with the caret on the line that holds the terminal cursor (A11Y-03.3). */
     open(label: string): void {
         const text = this.#read();
+        const caret = { line: text.cursorLine, column: 0 };
         this.#lines = text.lines;
         this.#noticed = false;
         this.element.setAttribute('aria-label', label);
         this.#host.append(this.element);
         this.#listen();
-        this.#showAround({ line: text.cursorLine, column: 0 }, { line: text.cursorLine, column: 0 });
+        this.#select(selectionBetween(caret, caret), caret);
         this.element.focus();
     }
 
@@ -86,6 +126,16 @@ export class ReviewField {
         this.element.focus();
     }
 
+    /** Makes a change to how the text looks, such as its size, after which the caret is where it was in view. */
+    restyle(change: () => void): void {
+        if (!this.isOpen) {
+            change();
+            return;
+        }
+        this.#follow();
+        this.#keepInView(movingEnd(this.#selection), change);
+    }
+
     /** Records output that arrived: a notice once, until the user goes to the end (A11Y-03.5). */
     output(): void {
         if (this.isOpen && !this.#noticed) {
@@ -96,152 +146,258 @@ export class ReviewField {
 
     /** Selects columns `start` to `end` of a line, loading its page, as find does (A11Y-03.6). */
     select(line: number, start: number, end: number): void {
-        this.#select({ line, column: start }, { line, column: end });
-        this.#reported = this.#selection();
+        this.#lines = this.#read().lines;
+        this.#select(selectionBetween({ line, column: start }, { line, column: end }), { line, column: start });
+        this.#reported = this.#selectionKey();
     }
 
-    /**
-     * Selects from `anchor` to `focus`, each a line and a column, loading the anchor's page (US-5.2.1); a range longer
-     * than a page ends at the page's end.
-     */
+    /** Selects from `anchor` to `focus`, each a line and a column, loading the anchor's page (US-5.2.1). */
     selectLines(anchor: ReviewPosition, focus: ReviewPosition): void {
-        this.#select(anchor, focus);
+        this.#lines = this.#read().lines;
+        this.#select(selectionBetween(anchor, focus), anchor);
         this.#report();
     }
 
-    /** The line the caret is on, counted from the buffer's first line. */
+    /** The line the caret is on, or where the selection starts, counted from the buffer's first line. */
     caretLine(): number {
-        return this.#position(this.element.selectionStart).line;
-    }
-
-    #select(anchor: ReviewPosition, focus: ReviewPosition): void {
-        this.#lines = this.#read().lines;
-        this.#showAround(anchor, focus);
+        this.#follow();
+        return this.#selection.start.line;
     }
 
     #listen(): void {
-        const onKey = (event: KeyboardEvent): void => this.#key(event);
-        const onMove = (): void => this.#caretMoved();
-        const onSelect = (): void => this.#selected();
-        const events = ['select', 'selectionchange', 'keyup', 'mouseup'] as const;
-        this.element.addEventListener('keydown', onKey);
-        this.element.addEventListener('keyup', onSelect);
-        window.addEventListener('mouseup', onSelect);
-        for (const type of events) {
-            this.element.addEventListener(type, onMove);
+        const stop = new AbortController();
+        const { signal } = stop;
+        const { element } = this;
+        // Before the field takes it over: the line under the pointer, which lies over the field, does so by itself.
+        this.#host.addEventListener('mousedown', (event) => this.#press(event), { signal, capture: true });
+        window.addEventListener('mouseup', () => this.#release(), { signal });
+        // Dragging the selected text itself away ends without a mouseup.
+        element.addEventListener('dragend', () => this.#release(), { signal });
+        element.addEventListener('keydown', (event) => this.#key(event), { signal });
+        element.addEventListener('keyup', () => this.#selected(), { signal });
+        element.addEventListener('selectstart', () => this.#selectionStarts(), { signal });
+        for (const type of ['select', 'selectionchange', 'keyup', 'mouseup'] as const) {
+            element.addEventListener(type, () => this.#follow(), { signal });
+        }
+        for (const type of ['copy', 'cut'] as const) {
+            element.addEventListener(type, (event) => this.#copy(event), { signal });
         }
         if (this.#options.lineUnderPointer === true) {
-            this.#cleanups.push(new LineUnderPointer(this.element).listen());
+            this.#cleanups.push(new LineUnderPointer(element).listen());
         }
-        this.#cleanups.push(() => {
-            this.element.removeEventListener('keydown', onKey);
-            this.element.removeEventListener('keyup', onSelect);
-            window.removeEventListener('mouseup', onSelect);
-            for (const type of events) {
-                this.element.removeEventListener(type, onMove);
-            }
-        });
+        this.#cleanups.push(() => stop.abort());
+    }
+
+    #press({ button, shiftKey }: MouseEvent): void {
+        if (button === 0) {
+            this.#follow();
+            this.#pressed = true;
+            this.#startsAfresh = !shiftKey;
+        }
+    }
+
+    #release(): void {
+        this.#pressed = false;
+        this.#selected();
+    }
+
+    /** Select All starts a selection too, and makes it right after this event; a press with the mouse is no Select All. */
+    #selectionStarts(): void {
+        this.#selectsAll = !this.#pressed;
     }
 
     #selected(): void {
         if (document.activeElement === this.element) {
+            this.#follow();
             this.#report();
         }
     }
 
     /** Reports the selection unless it is the one reported last: PRIMARY may hold another app's since (P-130). */
     #report(): void {
-        const selection = this.#selection();
+        const selection = this.#selectionKey();
         if (selection !== undefined && selection !== this.#reported) {
-            const { selectionStart, selectionEnd, value } = this.element;
-            this.#options.onSelected?.(value.slice(selectionStart, selectionEnd));
+            this.#options.onSelected?.(selectedText(this.#lines, this.#selection, '\n'));
         }
         this.#reported = selection;
     }
 
     /** Where the selection starts and ends in the buffer's text, or undefined when it is empty. */
-    #selection(): string | undefined {
-        const { selectionStart, selectionEnd } = this.element;
-        const [start, end] = [this.#position(selectionStart), this.#position(selectionEnd)];
-        return selectionStart < selectionEnd ? `${start.line}:${start.column}/${end.line}:${end.column}` : undefined;
+    #selectionKey(): string | undefined {
+        const { start, end } = this.#selection;
+        return isBefore(start, end) ? `${start.line}:${start.column}/${end.line}:${end.column}` : undefined;
+    }
+
+    /** Copies a selection that is longer than the page whole; the browser copies any other. */
+    #copy(event: ClipboardEvent): void {
+        this.#follow();
+        const { start, end } = this.#selection;
+        if (event.clipboardData === null || (this.#page.holds(start) && this.#page.holds(end))) {
+            return;
+        }
+        event.preventDefault();
+        event.clipboardData.setData('text/plain', selectedText(this.#lines, this.#selection, COPIED_LINE_BREAK));
+        this.#options.onCopyCapped?.(end.line - start.line + 1);
     }
 
     #key(event: KeyboardEvent): void {
-        const command = event.metaKey && !event.altKey;
-        const toStart = (command && event.key === 'ArrowUp') || (event.ctrlKey && event.key === 'Home');
-        const toEnd = (command && event.key === 'ArrowDown') || (event.ctrlKey && event.key === 'End');
+        const end = this.#textEndOf(event);
         if (event.key === 'Escape') {
             event.preventDefault();
             this.#options.onClose();
-        } else if (toStart) {
+        } else if (end !== undefined) {
             event.preventDefault();
-            this.#lines = this.#read().lines;
-            this.#showAround({ line: 0, column: 0 }, { line: 0, column: 0 });
-        } else if (toEnd) {
-            event.preventDefault();
-            this.#toEnd();
+            this.#goTo(end, event.shiftKey);
+        } else if (CARET_KEYS.has(event.key)) {
+            this.#prepareFor(event);
         }
     }
 
-    #toEnd(): void {
-        this.#lines = this.#read().lines;
-        this.#noticed = false;
-        const line = Math.max(0, this.#lines.length - 1);
-        const column = this.#lines[line]?.length ?? 0;
-        this.#showAround({ line, column }, { line, column });
+    /** The end of the whole text a key goes to, or with Shift selects to. */
+    #textEndOf({ key, altKey, ctrlKey, metaKey, shiftKey }: KeyboardEvent): TextEnd | undefined {
+        const onCommand = metaKey && !altKey ? COMMAND_ENDS[key] : undefined;
+        const onControl = ctrlKey || (shiftKey && this.#options.isMac === true) ? CONTROL_ENDS[key] : undefined;
+        return onCommand ?? onControl;
     }
 
-    #caretMoved(): void {
-        const caret = this.#position(this.element.selectionStart);
-        const end = this.#start + this.#offsets.length;
-        const nearTop = caret.line - this.#start < EDGE_LINES && this.#start > 0;
-        const nearBottom = end - caret.line <= EDGE_LINES && end < this.#lines.length;
-        if (!nearTop && !nearBottom) {
-            return;
+    /**
+     * Loads the page with the end of the selection that a key is about to move, or that it leaves the caret at, so that
+     * the browser starts from there, however far from the page shown that end is.
+     */
+    #prepareFor({ key, shiftKey }: KeyboardEvent): void {
+        this.#startsAfresh = false;
+        this.#follow();
+        const { start, end } = this.#selection;
+        const back = key === 'ArrowLeft' || key === 'ArrowUp';
+        const on = key === 'ArrowRight' || key === 'ArrowDown';
+        const from = shiftKey || !(back || on) ? movingEnd(this.#selection) : back ? start : end;
+        if (!this.#page.holds(from)) {
+            this.#load(from);
         }
-        const anchor = this.#position(this.element.selectionStart);
-        const focus = this.#position(this.element.selectionEnd);
-        const direction = this.element.selectionDirection;
-        this.#page(pageStart(caret.line, this.#lines.length));
-        this.element.setSelectionRange(this.#offset(anchor), this.#offset(focus), direction);
     }
 
-    #showAround(anchor: Position, focus: Position): void {
-        this.#page(pageStart(anchor.line, this.#lines.length));
-        this.element.setSelectionRange(this.#offset(anchor), this.#offset(focus));
+    /** Goes to an end of the whole buffer, or selects to it from the end of the selection that stays. */
+    #goTo(textEnd: TextEnd, select: boolean): void {
+        this.#follow();
+        const stays = this.#stayingEnd(textEnd);
+        const { lines, dropped = 0 } = this.#read();
+        this.#lines = lines;
+        this.#noticed = this.#noticed && textEnd === 'start';
+        const to = textEnd === 'start' ? TEXT_START : endOf(lines);
+        const from = stays.line < dropped ? TEXT_START : { line: stays.line - dropped, column: stays.column };
+        this.#select(selectionBetween(select ? from : to, to), to);
     }
 
-    #page(start: number): void {
-        this.#start = start;
-        const page = this.#lines.slice(start, start + REVIEW_PAGE_LINES);
-        const offsets: number[] = [];
-        let offset = 0;
-        for (const line of page) {
-            offsets.push(offset);
-            offset += line.length + 1;
+    /** The end that stays as the user selects to an end of the text; on macOS a selection only grows by that. */
+    #stayingEnd(textEnd: TextEnd): ReviewPosition {
+        const { start, end, backward } = this.#selection;
+        const endStays = this.#options.isMac === true ? textEnd === 'start' : backward;
+        return endStays ? end : start;
+    }
+
+    #select(selection: ReviewSelection, around: ReviewPosition): void {
+        this.#selection = selection;
+        this.#load(around);
+    }
+
+    /** Takes over what changed the field's selection, and loads the next page as the end that moved nears an edge. */
+    #follow(): void {
+        if (this.#takeFieldSelection() && this.#page.outgrownBy(movingEnd(this.#selection))) {
+            this.#load(movingEnd(this.#selection));
         }
-        this.#offsets = offsets;
-        this.element.value = page.join('\n');
     }
 
-    #offset(position: Position): number {
-        const index = Math.min(Math.max(0, position.line - this.#start), this.#offsets.length - 1);
-        const length = this.#lines[this.#start + index]?.length ?? 0;
-        return (this.#offsets[index] ?? 0) + Math.min(position.column, length);
-    }
-
-    #position(offset: number): Position {
-        let index = 0;
-        while (index + 1 < this.#offsets.length && (this.#offsets[index + 1] ?? 0) <= offset) {
-            index += 1;
+    /**
+     * Takes over the field's selection if the user or assistive technology changed it; true if an end of it moved. What
+     * lies off the page stays selected with it, unless the pointer began anew.
+     */
+    #takeFieldSelection(): boolean {
+        const own = fieldSelection(this.element);
+        const all = this.#selectsAll && own.selectionStart === 0 && own.selectionEnd === this.#page.text.length;
+        this.#selectsAll = false;
+        if (all) {
+            this.#known = own;
+            this.#selection = selectionBetween(TEXT_START, endOf(this.#lines));
+            this.#report();
+            return false;
         }
-        return { line: this.#start + index, column: offset - (this.#offsets[index] ?? 0) };
+        if (isSame(own, this.#known)) {
+            return false;
+        }
+        this.#known = own;
+        this.#selection = this.#page.selectionOf(own, this.#startsAfresh ? undefined : this.#selection);
+        this.#startsAfresh = false;
+        return true;
+    }
+
+    /** Loads the page around a place, which stays in view, and selects what of the selection is on it. */
+    #load(around: ReviewPosition): void {
+        const { element } = this;
+        this.#keepInView(around, () => {
+            this.#page = new ReviewPage(this.#lines, around.line);
+            element.value = this.#page.text;
+            const { start, end, backward } = this.#selection;
+            element.setSelectionRange(
+                this.#page.offsetOf(start),
+                this.#page.offsetOf(end),
+                backward ? 'backward' : 'forward',
+            );
+        });
+        this.#known = fieldSelection(element);
+    }
+
+    /**
+     * Makes a change that moves the text, and scrolls so that a place stays where it was in view, or comes into view:
+     * the browser leaves the field scrolled as far as before.
+     */
+    #keepInView(place: ReviewPosition, change: () => void): void {
+        const inView = this.#placeInView(place);
+        change();
+        this.element.scrollTop = this.#bottomOf(place) - inView;
+    }
+
+    /** How far down the view of the field the row that shows a place ends, or the middle when it is not in view. */
+    #placeInView(place: ReviewPosition): number {
+        const { clientHeight, scrollTop } = this.element;
+        const row = Number.parseFloat(getComputedStyle(this.element).lineHeight) || 0;
+        const bottom = this.#page.holds(place) ? this.#bottomOf(place) - scrollTop : 0;
+        return bottom > 0 && bottom < clientHeight + row
+            ? Math.min(Math.max(bottom, row), clientHeight)
+            : clientHeight / 2;
+    }
+
+    /** How far below the top of the page's text the row that shows a place ends, which lines that wrap move down. */
+    #bottomOf(place: ReviewPosition): number {
+        const ruler = this.element.cloneNode() as HTMLTextAreaElement;
+        ruler.style.cssText += `;visibility:hidden;height:0;width:${this.element.offsetWidth}px`;
+        ruler.setAttribute('aria-hidden', 'true');
+        ruler.value = this.#page.text.slice(0, this.#page.offsetOf(place));
+        this.element.after(ruler);
+        const { scrollHeight } = ruler;
+        ruler.remove();
+        return scrollHeight;
     }
 }
 
-function pageStart(line: number, total: number): number {
-    const centered = line - Math.floor(REVIEW_PAGE_LINES / 2);
-    return Math.max(0, Math.min(centered, total - REVIEW_PAGE_LINES));
+function movingEnd({ start, end, backward }: ReviewSelection): ReviewPosition {
+    return backward ? start : end;
+}
+
+function fieldSelection({ selectionStart, selectionEnd, selectionDirection }: FieldSelection): FieldSelection {
+    return { selectionStart, selectionEnd, selectionDirection };
+}
+
+function isSame(one: FieldSelection, other: FieldSelection | undefined): boolean {
+    return (
+        one.selectionStart === other?.selectionStart &&
+        one.selectionEnd === other.selectionEnd &&
+        one.selectionDirection === other.selectionDirection
+    );
+}
+
+function endOf(lines: readonly string[]): ReviewPosition {
+    const line = Math.max(0, lines.length - 1);
+    return { line, column: lines[line]?.length ?? 0 };
 }
 
 function createField(): HTMLTextAreaElement {

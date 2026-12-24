@@ -49,7 +49,7 @@
         outline: none;
     }
 
-    .host:has(.surface:focus-visible) {
+    .host:has(.surface:focus-visible, .review:focus-visible) {
         outline: var(--trc-focus-ring-width) solid var(--trc-color-focus-ring);
         outline-offset: var(--trc-focus-ring-offset);
     }
@@ -125,11 +125,18 @@
         border: none;
         background: var(--trc-color-background);
         color: var(--trc-color-text);
-        font: inherit;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
         resize: none;
         outline: none;
+    }
+
+    /* The terminal's font and text size, which its view sets on the host (A11Y-07.4). */
+    .review,
+    .lineUnderPointer {
+        font: inherit;
+        font-family: var(--trc-terminal-font-family, inherit);
+        font-size: var(--trc-terminal-font-size, inherit);
     }
 
     /* The row of the review field under the pointer, as text of the page's own (line-under-pointer.ts). It is unseen,
@@ -139,7 +146,6 @@
         z-index: 4;
         margin: 0;
         opacity: 0;
-        font: inherit;
         white-space: pre;
         cursor: text;
         user-select: none;

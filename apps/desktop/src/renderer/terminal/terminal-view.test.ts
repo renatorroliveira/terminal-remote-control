@@ -904,16 +904,11 @@ describe('TerminalView: links (US-1.12.3)', () => {
     });
 });
 
-function paste(view: TerminalView, text: string): void {
+function paste(view: TerminalView, text: string, inputType = 'insertFromPaste'): void {
     const data = new DataTransfer();
     data.setData('text/plain', text);
     view.surface.dispatchEvent(
-        new InputEvent('beforeinput', {
-            bubbles: true,
-            cancelable: true,
-            inputType: 'insertFromPaste',
-            dataTransfer: data,
-        }),
+        new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType, dataTransfer: data }),
     );
 }
 
@@ -929,6 +924,18 @@ describe('TerminalView: paste and copy (US-1.12.1, US-1.12.2, A11Y-04.7)', () =>
         view.paste('make\nmake install\n');
         expect(inputs).toEqual(['one line', 'make\rmake install\r']);
     });
+
+    it.each(['insertFromPaste', 'insertFromDrop'])(
+        'keeps the whole text of an %s inside bracketed paste, whatever it holds (SEC-06)',
+        async (inputType) => {
+            const { view, inputs } = mount({ onPasteRequest: () => undefined });
+            await written(view, '\u001b[?2004h');
+            paste(view, 'echo hi\u001b[2\u001b[201~01~\r', inputType);
+            const sent = inputs.join('');
+            expect(sent.indexOf('\u001b[201~')).toBe(sent.length - '\u001b[201~'.length);
+            expect(sent).toContain('echo hi');
+        },
+    );
 
     it('copies the selection as logical lines, joining soft-wrapped rows', async () => {
         const { view } = mount();
@@ -1099,6 +1106,93 @@ describe('TerminalView: review mode and find (A11Y-03, US-1.13)', () => {
         view.find('beta', { caseSensitive: false, regex: false });
         const review = document.activeElement as HTMLTextAreaElement;
         expect(review.value.slice(review.selectionStart, review.selectionEnd)).toBe('beta');
+    });
+});
+
+describe('TerminalView: selecting in review mode (A11Y-03.8, A11Y-04.7)', () => {
+    it('copies a selection longer than its page whole, also after output dropped the oldest lines', async () => {
+        const notices: unknown[] = [];
+        const { view } = mount({ scrollback: 1_500, onNotice: (notice) => notices.push(notice) });
+        const numbered = (from: number, to: number): string =>
+            Array.from({ length: to - from }, (_, index) => `line ${from + index}`).join('\r\n');
+        await written(view, numbered(0, 1_400));
+        view.toggleReview();
+        const review = document.activeElement as HTMLTextAreaElement;
+        view.find('line 900', { caseSensitive: false, regex: false });
+        review.setSelectionRange(review.selectionStart, review.selectionStart);
+        await written(view, `\r\n${numbered(1_400, 2_000)}`);
+        key(review, { key: 'End', ctrlKey: true, shiftKey: true });
+        const data = new DataTransfer();
+        review.dispatchEvent(new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: data }));
+        expect(data.getData('text/plain')).toBe(numbered(900, 2_000).replaceAll('\r\n', EOL));
+        expect(notices).toEqual([{ kind: 'review-output' }, { kind: 'copy-capped', lines: 1_100, seen: 500 }]);
+    });
+});
+
+/** A terminal at a prompt whose output is spoken into `spoken`, and whose notices go to `notices`. */
+async function speaking() {
+    const spoken: string[] = [];
+    const notices: string[] = [];
+    const harness = mount({
+        onNotice: ({ kind }) => notices.push(kind),
+        speech: {
+            enabled: () => true,
+            speak: (text) => spoken.push(text),
+            cancel: () => undefined,
+            floodThreshold: () => 20,
+            summary: (lines) => `${lines} lines of output`,
+        },
+    });
+    await written(harness.view, '$ ');
+    await settled();
+    return { ...harness, spoken, notices };
+}
+
+describe('TerminalView: output while review mode is open (A11Y-03.5)', () => {
+    it('is never spoken, not even after it closes, but noticed once; what comes after is spoken again', async () => {
+        const { view, spoken, notices } = await speaking();
+        view.toggleReview();
+        await written(view, 'compiling a.c\r\n');
+        await settled();
+        await written(view, 'compiling b.c\r\n');
+        view.toggleReview();
+        await settled();
+        expect(spoken).toEqual([]);
+        expect(notices).toEqual(['review-output']);
+        await written(view, 'done\r\n');
+        await settled();
+        expect(spoken).toEqual(['done']);
+    });
+
+    it('is not summed up either, after a flood', async () => {
+        const { view, spoken } = await speaking();
+        view.toggleReview();
+        await written(view, 'line\r\n'.repeat(200));
+        await settled();
+        await settled();
+        expect(spoken).toEqual([]);
+    });
+
+    it('drops what was still to be spoken as it opens, which would talk over the reading', async () => {
+        const { view, spoken } = await speaking();
+        await written(view, 'compiling a.c\r\n');
+        view.toggleReview();
+        await settled();
+        view.toggleReview();
+        await settled();
+        expect(spoken).toEqual([]);
+    });
+
+    it('has a scrolled-back terminal say that output is below only once review mode closes (A11Y-08.4)', async () => {
+        const { view, notices } = await speaking();
+        await written(view, 'line\r\n'.repeat(100));
+        view.terminal.scrollLines(-10);
+        view.toggleReview();
+        await written(view, 'more\r\n');
+        await written(view, 'and more\r\n');
+        expect(notices).toEqual(['review-output']);
+        view.toggleReview();
+        expect(notices).toEqual(['review-output', 'output-below']);
     });
 });
 

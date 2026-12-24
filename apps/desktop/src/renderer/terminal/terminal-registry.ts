@@ -74,9 +74,12 @@ export interface TerminalRegistryOptions {
 }
 
 interface Entry {
+    readonly hostId: string;
     readonly frame: HTMLElement;
     readonly view: TerminalView;
     readonly link: SessionLink;
+    /** The session as its terminal was last named after it; undefined until it is first shown. */
+    named: SessionInfo | undefined;
 }
 
 /**
@@ -139,8 +142,8 @@ export class TerminalRegistry implements TerminalHost {
         for (const other of this.#entries.values()) {
             other.frame.hidden = other !== entry;
         }
-        const label = this.#options.labelFor(hostId, session);
-        entry.view.setLabel(label);
+        entry.named = session;
+        entry.view.setLabel(this.#options.labelFor(hostId, session));
         if (this.#open !== undefined && this.#open !== key) {
             this.#options.speech?.cancel(this.#open);
         }
@@ -369,9 +372,24 @@ export class TerminalRegistry implements TerminalHost {
         }
     }
 
-    /** Takes a session's info as the daemon lists it: its terminal follows the PTY size (US-2.6.2). */
+    /**
+     * Takes a session's info as the daemon lists it: its terminal follows the PTY size (US-2.6.2) and the session's name
+     * (A11Y-01.1), at once when the user renamed the session.
+     */
     updateSession(key: SessionKey, session: SessionInfo): void {
-        this.#entries.get(key)?.view.setSessionSize(session.size);
+        const entry = this.#entries.get(key);
+        entry?.view.setSessionSize(session.size);
+        if (entry?.named === undefined) {
+            return;
+        }
+        const renamed = entry.named.customName !== session.customName;
+        const label = this.#options.labelFor(entry.hostId, session);
+        entry.named = session;
+        if (renamed) {
+            entry.view.setLabel(label);
+        } else {
+            entry.view.followLabel(label);
+        }
     }
 
     /** Removes the terminal of a session the daemon closed. */
@@ -592,7 +610,7 @@ export class TerminalRegistry implements TerminalHost {
         view.setReducedMotion(this.#reducedMotion);
         const appearance = this.#appearance;
         void view.ready.then(() => view.setAppearance(appearance));
-        return { frame, view, link };
+        return { hostId, frame, view, link, named: undefined };
     }
 
     #connectionOf(hostId: string): TerminalConnection {

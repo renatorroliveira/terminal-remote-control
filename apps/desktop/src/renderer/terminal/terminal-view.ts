@@ -7,7 +7,7 @@ import type { TerminalPalette } from '../ui/themes';
 import { attachInput, type InputModes } from './ats-input';
 import { AtsSurface, SELECTION_CAP } from './ats-surface';
 import { LogicalText } from './buffer-lines';
-import { type BufferText, bufferText } from './buffer-text';
+import { BufferReader, type BufferText, bufferText } from './buffer-text';
 import { parseClipboardRequest } from './clipboard-write';
 import { CommandMarks } from './command-marks';
 import { type CommandDirection, type CommandMove, CommandNavigator, type CommandOutput } from './command-navigator';
@@ -23,8 +23,9 @@ import { OutputAnnouncer, type OutputSpeech } from './output-announcer';
 import { encodePaste, pastedLines } from './paste';
 import { PrimarySelection } from './primary-selection';
 import { registerQueryFilters } from './query-filter';
-import { ReviewField } from './review-field';
+import { REVIEW_PAGE_LINES, ReviewField } from './review-field';
 import { SharedSize } from './shared-size';
+import { SurfaceCursor } from './surface-cursor';
 import { SCROLLBAR_WIDTH, TerminalGeometry } from './terminal-geometry';
 import { xtermTheme } from './terminal-theme';
 import { UpdateScheduler } from './update-scheduler';
@@ -155,10 +156,15 @@ export class TerminalView {
     readonly #measurer: HTMLElement;
     readonly #announcer: OutputAnnouncer | undefined;
     readonly #links: TerminalLinks;
+    readonly #cursor: SurfaceCursor;
     readonly #blink: CursorBlink;
     readonly #marks: CommandMarks;
     readonly #commands: CommandNavigator;
+    #host: HTMLElement | undefined;
+    readonly #reader: BufferReader;
     #review: ReviewField | undefined;
+    /** Whether output arrived below a scrolled-back view while review mode covered it. */
+    #belowReview = false;
     #label: TerminalLabel | undefined;
     #connection: TerminalConnection = 'connected';
     #find: FindState | undefined;
@@ -181,8 +187,6 @@ export class TerminalView {
             fontFamily: TERMINAL_FONT_FAMILY,
             fontSize: options.fontSize ?? TERMINAL_FONT_SIZE,
             scrollback: options.scrollback ?? DEFAULT_SCROLLBACK_LINES,
-            cursorStyle: 'block',
-            cursorInactiveStyle: 'outline',
             minimumContrastRatio: 4.5,
             screenReaderMode: false,
             macOptionIsMeta: false,
@@ -201,11 +205,13 @@ export class TerminalView {
         });
         this.#scheduler = new UpdateScheduler(() => this.#ats.update(), options.assistiveTechnology);
         this.#credit = new CreditTracker(options.onCredit);
-        this.#announcer = options.speech === undefined ? undefined : new OutputAnnouncer(this.terminal, options.speech);
-        this.#blink = new CursorBlink(this.terminal.options);
+        this.#announcer = options.speech === undefined ? undefined : this.#announcerFor(options.speech);
+        this.#cursor = new SurfaceCursor(this.terminal);
+        this.#blink = new CursorBlink(this.#cursor);
         this.#marks = new CommandMarks(this.terminal, {
             onFinished: (exitCode) => options.onNotice?.({ kind: 'command-finished', exitCode }),
         });
+        this.#reader = new BufferReader(this.terminal);
         this.#commands = new CommandNavigator(this.terminal, this.#marks, () => this.#review);
         this.#links = new TerminalLinks(
             this.terminal,
@@ -224,6 +230,9 @@ export class TerminalView {
         frame.className = styles['frame'] ?? '';
         const host = document.createElement('div');
         host.className = styles['host'] ?? '';
+        host.style.setProperty('--trc-terminal-font-family', TERMINAL_FONT_FAMILY);
+        host.style.setProperty('--trc-terminal-font-size', this.surface.style.fontSize);
+        this.#host = host;
         const canvas = document.createElement('div');
         canvas.className = styles['canvas'] ?? '';
         host.append(
@@ -236,11 +245,15 @@ export class TerminalView {
             this.#inputRefused,
         );
         this.#listenPrimarySelection(host);
-        this.#review = new ReviewField(host, () => bufferText(this.terminal), {
+        this.#listenLeaving(host);
+        const primary = this.#primary;
+        this.#review = new ReviewField(host, () => this.#reader.read(), {
             onClose: () => this.toggleReview(),
             onNewOutput: () => this.#options.onNotice?.({ kind: 'review-output' }),
-            onSelected: (text) => this.#primary?.changed(text),
+            onSelected: primary === undefined ? undefined : (text) => primary.changed(text),
+            onCopyCapped: (lines) => this.#options.onNotice?.({ kind: 'copy-capped', lines, seen: REVIEW_PAGE_LINES }),
             lineUnderPointer: this.#options.lineUnderPointer === true,
+            isMac: this.#options.isMac,
         });
         frame.append(host);
         container.append(frame);
@@ -284,7 +297,20 @@ export class TerminalView {
         this.#hint.textContent = label.hint;
         this.#sizeNote.textContent = label.sizeSetElsewhere;
         this.#outputBelow.textContent = label.outputBelow;
-        this.#showConnection();
+        this.#showNames();
+        if (this.#connection === 'connected' && !this.#displaced) {
+            this.#inputRefused.hidden = true;
+        }
+    }
+
+    /**
+     * Follows a name that changes by itself, as many shells set a title at every prompt. Screen readers speak the name of
+     * the focused element whenever it changes, so while the focus is on the terminal or review mode that one keeps
+     * its name, and has the new one by the time the focus comes back to it (A11Y-01.1).
+     */
+    followLabel(label: TerminalLabel): void {
+        this.#label = label;
+        this.#showNames(focusedElement());
     }
 
     /**
@@ -292,9 +318,10 @@ export class TerminalView {
      * shows and reports that it was not sent, and whether the host is reconnecting (US-1.14.2, US-2.2.2).
      */
     setConnection(connection: TerminalConnection): void {
+        const kept = connection === this.#connection ? focusedElement() : undefined;
         this.#connection = connection;
         this.#inputRefused.hidden = !this.#displaced;
-        this.#showConnection();
+        this.#showNames(kept);
     }
 
     /**
@@ -340,10 +367,8 @@ export class TerminalView {
     restart(): void {
         this.#announcer?.restart();
         this.endFind();
-        this.terminal.reset();
-        this.#forgetCommands();
+        this.#clear();
         this.#outputBelow.hidden = true;
-        this.#scheduler.request();
     }
 
     /**
@@ -357,11 +382,7 @@ export class TerminalView {
         if (mode === 'replace') {
             this.endFind();
             this.#outputBelow.hidden = true;
-            this.terminal.write('', () => {
-                this.terminal.reset();
-                this.#forgetCommands();
-                this.#scheduler.request();
-            });
+            this.terminal.write('', () => this.#clear());
         }
     }
 
@@ -381,13 +402,23 @@ export class TerminalView {
         return new Promise((resolve) => this.terminal.write('', resolve));
     }
 
-    /** Opens review mode on the cursor's line, or closes it and returns to the terminal (A11Y-03.1). */
+    /**
+     * Opens review mode on the cursor's line, or closes it and returns to the terminal (A11Y-03.1). Output still to be
+     * spoken is dropped both times: it would talk over the reading, and what arrived meanwhile had its notice and is
+     * there to be read (A11Y-03.5, A11Y-02.6).
+     */
     toggleReview(): void {
-        if (this.#review?.isOpen === true) {
-            this.#review.close();
-            this.surface.focus();
-        } else {
+        this.#announcer?.interrupt();
+        if (this.#review?.isOpen !== true) {
             this.#review?.open(this.#label?.review ?? '');
+            return;
+        }
+        this.#review.close();
+        this.#reader.release();
+        this.surface.focus();
+        if (this.#belowReview) {
+            this.#belowReview = false;
+            this.#noticeOutputBelow();
         }
     }
 
@@ -485,8 +516,7 @@ export class TerminalView {
     /** Applies line height, extra letter spacing, the cursor's shape and width, and blinking (A11Y-07.6, A11Y-07.8). */
     setAppearance(appearance: TerminalAppearance): void {
         this.terminal.options.lineHeight = appearance.lineHeight;
-        this.terminal.options.cursorStyle = appearance.cursorStyle;
-        this.terminal.options.cursorWidth = appearance.cursorWidth;
+        this.#cursor.setShape(appearance.cursorStyle, appearance.cursorWidth);
         this.#wantsBlink = appearance.cursorBlink;
         this.#blink.set({ wanted: this.#wantsBlink, reducedMotion: this.#reducedMotion });
         this.#geometry?.setExtraSpacing(appearance.letterSpacing);
@@ -524,6 +554,7 @@ export class TerminalView {
         this.terminal.options.fontSize = size;
         this.surface.style.fontSize = `${size}px`;
         this.#measurer.style.fontSize = `${size}px`;
+        this.#review?.restyle(() => this.#host?.style.setProperty('--trc-terminal-font-size', `${size}px`));
         this.#geometry?.fit();
     }
 
@@ -549,6 +580,7 @@ export class TerminalView {
         this.#marks.dispose();
         this.#review?.close();
         this.#blink.dispose();
+        this.#cursor.dispose();
         this.#links.dispose();
         this.#geometry?.dispose();
         for (const cleanup of this.#cleanups.splice(0)) {
@@ -781,22 +813,40 @@ export class TerminalView {
         this.terminal.scrollToLine(Math.max(0, start.row - Math.floor(this.terminal.rows / 2)));
     }
 
-    #showConnection(): void {
+    /** Names the terminal and review mode after the session, but not `kept`, which keeps the name it has. */
+    #showNames(kept?: Element): void {
         const label = this.#label;
-        if (label !== undefined) {
+        if (label === undefined) {
+            return;
+        }
+        if (this.surface !== kept) {
             this.surface.setAttribute('aria-label', connectionName(label, this.#connection));
         }
-        if (this.#connection === 'connected' && !this.#displaced) {
-            this.#inputRefused.hidden = true;
+        if (this.#review !== undefined && this.#review.element !== kept) {
+            this.#review.element.setAttribute('aria-label', label.review);
         }
     }
 
+    /** Speaks output through `speech`, but none while review mode is open, which has a notice of it (A11Y-03.5). */
+    #announcerFor(speech: OutputSpeech): OutputAnnouncer {
+        return new OutputAnnouncer(this.terminal, {
+            ...speech,
+            enabled: () => !this.reviewOpen && speech.enabled(),
+        });
+    }
+
+    /** Shows and says once that output arrived below a scrolled-back view, after review mode closes if it is open. */
     #noticeOutputBelow(): void {
         const buffer = this.terminal.buffer.active;
-        if (buffer.viewportY < buffer.baseY && this.#outputBelow.hidden) {
-            this.#outputBelow.hidden = false;
-            this.#options.onNotice?.({ kind: 'output-below' });
+        if (buffer.viewportY >= buffer.baseY || !this.#outputBelow.hidden) {
+            return;
         }
+        if (this.reviewOpen) {
+            this.#belowReview = true;
+            return;
+        }
+        this.#outputBelow.hidden = false;
+        this.#options.onNotice?.({ kind: 'output-below' });
     }
 
     #clearOutputBelow(): void {
@@ -876,9 +926,14 @@ export class TerminalView {
         };
     }
 
-    #forgetCommands(): void {
+    /** Empties the terminal, with what programs set in it and the commands marked in it. */
+    #clear(): void {
+        this.terminal.reset();
+        this.#cursor.reset();
         this.#marks.reset();
         this.#commands.reset();
+        this.#reader.reset();
+        this.#scheduler.request();
     }
 
     #fitted(size: { readonly cols: number; readonly rows: number }): void {
@@ -918,14 +973,14 @@ export class TerminalView {
     #listenFocus(request: () => void): void {
         const onFocus = (): void => {
             this.#claimSize();
-            this.terminal.options.cursorInactiveStyle = 'block';
+            this.#cursor.setFocused(true);
             if (this.terminal.modes.sendFocusMode) {
                 this.#deliver(FOCUS_IN);
             }
             request();
         };
         const onBlur = (): void => {
-            this.terminal.options.cursorInactiveStyle = 'outline';
+            this.#cursor.setFocused(false);
             if (this.terminal.modes.sendFocusMode) {
                 this.#deliver(FOCUS_OUT);
             }
@@ -936,6 +991,13 @@ export class TerminalView {
             this.surface.removeEventListener('focus', onFocus);
             this.surface.removeEventListener('blur', onBlur);
         });
+    }
+
+    /** Gives the element the focus leaves, for another or with the window, the name it was still to get. */
+    #listenLeaving(host: HTMLElement): void {
+        const onBlur = (): void => this.#showNames();
+        host.addEventListener('blur', onBlur, { capture: true });
+        this.#cleanups.push(() => host.removeEventListener('blur', onBlur, { capture: true }));
     }
 
     #listenOutputBelow(): void {
@@ -958,6 +1020,11 @@ export class TerminalView {
         this.surface.addEventListener('wheel', onWheel, { passive: false });
         this.#cleanups.push(() => this.surface.removeEventListener('wheel', onWheel));
     }
+}
+
+/** The element with the focus, while the window has it. */
+function focusedElement(): Element | undefined {
+    return document.hasFocus() ? (document.activeElement ?? undefined) : undefined;
 }
 
 function createSurface(fontSize: number): HTMLElement {

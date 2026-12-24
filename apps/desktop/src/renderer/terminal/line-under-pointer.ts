@@ -26,7 +26,6 @@ export class LineUnderPointer {
     #line: HTMLElement | undefined;
     #row: Row | undefined;
     #pressedAt = Number.NEGATIVE_INFINITY;
-    #anchor = 0;
 
     /** Follows the pointer over `field`. */
     constructor(field: HTMLTextAreaElement) {
@@ -102,12 +101,13 @@ export class LineUnderPointer {
             return;
         }
         event.preventDefault();
-        const { selectionStart, selectionEnd, selectionDirection } = this.#field;
         const offset = this.#offsetAt(event.clientX, event.clientY);
-        const kept = selectionDirection === 'backward' ? selectionEnd : selectionStart;
-        this.#anchor = event.shiftKey ? kept : offset;
         this.#field.focus();
-        this.#selectTo(offset);
+        if (event.shiftKey) {
+            this.#selectTo(offset);
+        } else {
+            this.#field.setSelectionRange(offset, offset);
+        }
         this.#followDrag(signal);
     }
 
@@ -135,9 +135,15 @@ export class LineUnderPointer {
         window.addEventListener('blur', end, during);
     }
 
+    /** Selects from the end that stays, which review mode moves with its text as it loads another page. */
     #selectTo(offset: number): void {
-        const [start, end] = [Math.min(this.#anchor, offset), Math.max(this.#anchor, offset)];
-        this.#field.setSelectionRange(start, end, offset < this.#anchor ? 'backward' : 'forward');
+        const { selectionStart, selectionEnd, selectionDirection } = this.#field;
+        const anchor = selectionDirection === 'backward' ? selectionEnd : selectionStart;
+        this.#field.setSelectionRange(
+            Math.min(anchor, offset),
+            Math.max(anchor, offset),
+            offset < anchor ? 'backward' : 'forward',
+        );
     }
 
     #scrollSelection(lines: number, clientX: number): void {
