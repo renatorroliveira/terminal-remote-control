@@ -39,6 +39,13 @@ export type CreateConnection = (
     listener: ConnectionListener,
 ) => HostConnectionLike;
 
+/** One host's connection, where it leads, and what reconnects it. */
+interface HostRoute {
+    readonly connection: HostConnectionLike;
+    readonly target: ConnectTarget;
+    readonly reconnector: Reconnector;
+}
+
 /**
  * Routes validated renderer requests to one connection per host, and posts connection events back: states and
  * control messages at once, terminal output batched, with output always flushed before a control message. Each host
@@ -50,8 +57,7 @@ export class ConnectionRouter {
     readonly #create: CreateConnection;
     readonly #log: AppLogger;
     readonly #localRoot: string | undefined;
-    readonly #connections = new Map<string, HostConnectionLike>();
-    readonly #reconnectors = new Map<string, Reconnector>();
+    readonly #hosts = new Map<string, HostRoute>();
     readonly #batcher: OutputBatcher;
 
     /**
@@ -73,8 +79,8 @@ export class ConnectionRouter {
 
     /** After a wake or a network change: reconnects every waiting host now and checks every connected one (US-2.2.2). */
     retryAll(): void {
-        for (const [hostId, connection] of this.#connections) {
-            this.#reconnectors.get(hostId)?.retryNow();
+        for (const { connection, reconnector } of this.#hosts.values()) {
+            reconnector.retryNow();
             if (connection.state.status === 'connected') {
                 connection.checkAlive();
             }
@@ -92,7 +98,7 @@ export class ConnectionRouter {
     }
 
     #route(request: HostRequest): void {
-        const existing = this.#connections.get(request.hostId);
+        const existing = this.#hosts.get(request.hostId)?.connection;
         switch (request.type) {
             case 'connect':
                 this.#connect(request.hostId, this.#connectionFor(request.hostId, request.target), {
@@ -117,7 +123,7 @@ export class ConnectionRouter {
                 existing?.rejectHostKey();
                 break;
             case 'disconnect':
-                this.#reconnectors.get(request.hostId)?.disable();
+                this.#hosts.get(request.hostId)?.reconnector.disable();
                 existing?.close();
                 break;
             case 'retry':
@@ -143,7 +149,7 @@ export class ConnectionRouter {
      * daemon and reports how that went; the host stays disconnected.
      */
     #removeDaemon(hostId: string, connection: HostConnectionLike, graceMs: number | undefined): void {
-        this.#reconnectors.get(hostId)?.disable();
+        this.#hosts.get(hostId)?.reconnector.disable();
         void connection
             .removeDaemon(graceMs)
             .catch((error: unknown): DaemonRemoval => ({
@@ -155,7 +161,7 @@ export class ConnectionRouter {
 
     /** Connects, or retries at once when the host is waiting to reconnect; from now on it reconnects by itself. */
     #connect(hostId: string, connection: HostConnectionLike, options: EnableOptions = {}): void {
-        const reconnector = this.#reconnectors.get(hostId);
+        const reconnector = this.#hosts.get(hostId)?.reconnector;
         reconnector?.enable(options);
         if (reconnector?.waiting === true) {
             reconnector.retryNow();
@@ -165,7 +171,7 @@ export class ConnectionRouter {
     }
 
     #stopRetrying(hostId: string, connection: HostConnectionLike | undefined): void {
-        const reconnector = this.#reconnectors.get(hostId);
+        const reconnector = this.#hosts.get(hostId)?.reconnector;
         if (connection === undefined || reconnector?.waiting !== true) {
             return;
         }
@@ -184,42 +190,82 @@ export class ConnectionRouter {
         what: 'request' | 'input' | 'credit',
         action: (connection: HostConnectionLike) => boolean,
     ): void {
-        const connection = this.#connections.get(hostId);
+        const connection = this.#hosts.get(hostId)?.connection;
         if (connection === undefined || !action(connection)) {
             this.#post({ type: 'refused', hostId, reason: 'not-connected', what });
         }
     }
 
+    /**
+     * The host's connection to `target`. A target that changed, as when the user moves the install location, takes
+     * effect here (US-1.4.3): the new connection takes the old one's place unseen, since `closed` would drop the host's
+     * sessions from the list. A live connection stays, with the sessions and the daemon it has, until it is closed.
+     */
     #connectionFor(hostId: string, target: ConnectTarget): HostConnectionLike {
-        const existing = this.#connections.get(hostId);
-        if (existing !== undefined) {
-            return existing;
+        const existing = this.#hosts.get(hostId);
+        if (existing === undefined) {
+            return this.#open(hostId, target, this.#createReconnector(hostId));
         }
-        const report = (state: ConnectionState): void => this.#post({ type: 'state', hostId, state });
-        const reconnector = new Reconnector(() => void this.#connections.get(hostId)?.connect(), report);
-        const connection = this.#create(hostId, target, {
+        if (existing.connection.state.status === 'connected' || sameTarget(existing.target, target)) {
+            return existing.connection;
+        }
+        const connection = this.#open(hostId, target, existing.reconnector);
+        existing.connection.close();
+        return connection;
+    }
+
+    #createReconnector(hostId: string): Reconnector {
+        return new Reconnector(
+            () => void this.#hosts.get(hostId)?.connection.connect(),
+            (state) => this.#post({ type: 'state', hostId, state }),
+        );
+    }
+
+    /** Makes the host's connection, whose events count until another takes its place. */
+    #open(hostId: string, target: ConnectTarget, reconnector: Reconnector): HostConnectionLike {
+        const isCurrent = (): boolean => this.#hosts.get(hostId)?.connection === connection;
+        const connection: HostConnectionLike = this.#create(hostId, target, {
             state: (state) => {
-                this.#batcher.flushAll();
-                if (!reconnector.retries(state)) {
-                    report(state);
-                }
-                reconnector.onState(state);
-                if (state.status === 'closed') {
-                    reconnector.disable();
-                    this.#connections.delete(hostId);
-                    this.#reconnectors.delete(hostId);
+                if (isCurrent()) {
+                    this.#onState(hostId, reconnector, state);
                 }
             },
             message: (message) => {
-                this.#batcher.flushAll();
-                this.#post({ type: 'message', hostId, message });
+                if (isCurrent()) {
+                    this.#batcher.flushAll();
+                    this.#post({ type: 'message', hostId, message });
+                }
             },
-            output: (stream, data) => this.#batcher.add(hostId, stream, data),
+            output: (stream, data) => {
+                if (isCurrent()) {
+                    this.#batcher.add(hostId, stream, data);
+                }
+            },
         });
-        this.#connections.set(hostId, connection);
-        this.#reconnectors.set(hostId, reconnector);
+        this.#hosts.set(hostId, { connection, target, reconnector });
         return connection;
     }
+
+    #onState(hostId: string, reconnector: Reconnector, state: ConnectionState): void {
+        this.#batcher.flushAll();
+        if (!reconnector.retries(state)) {
+            this.#post({ type: 'state', hostId, state });
+        }
+        reconnector.onState(state);
+        if (state.status === 'closed') {
+            reconnector.disable();
+            this.#hosts.delete(hostId);
+        }
+    }
+}
+
+function sameTarget(one: ConnectTarget, other: ConnectTarget): boolean {
+    return (
+        one.destination === other.destination &&
+        one.port === other.port &&
+        one.installRoot === other.installRoot &&
+        one.local === other.local
+    );
 }
 
 const CLIENT_MESSAGE_KINDS = {

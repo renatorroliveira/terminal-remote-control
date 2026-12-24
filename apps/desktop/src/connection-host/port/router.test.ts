@@ -5,11 +5,13 @@ import { ConnectionRouter } from './router';
 
 class FakeConnection implements HostConnectionLike {
     readonly calls: string[] = [];
+    readonly target: ConnectTarget;
     readonly listener: ConnectionListener;
     connected = true;
     state: ConnectionState = { status: 'idle' };
 
-    constructor(listener: ConnectionListener) {
+    constructor(target: ConnectTarget, listener: ConnectionListener) {
+        this.target = target;
         this.listener = listener;
     }
 
@@ -39,6 +41,7 @@ class FakeConnection implements HostConnectionLike {
     }
     close(): void {
         this.calls.push('close');
+        this.report({ status: 'closed' });
     }
     async removeDaemon(graceMs?: number): Promise<DaemonRemoval> {
         this.calls.push(graceMs === undefined ? 'remove' : `remove ${graceMs}`);
@@ -53,6 +56,12 @@ class FakeConnection implements HostConnectionLike {
 }
 
 const target: ConnectTarget = { destination: 'devbox-1', installRoot: '~/.trc' };
+/** The same host after the user moved its install location. */
+const moved: ConnectTarget = { ...target, installRoot: '/scratch/me/trc' };
+
+const lost: ConnectionState = { status: 'disconnected', reason: 'channel-closed' };
+const noexec: ConnectionState = { status: 'failed', failure: { kind: 'install', code: 'noexec', details: '' } };
+const connected: ConnectionState = { status: 'connected', daemon: { version: '0.10.0', sha256: 'a', proto: 3 } };
 
 function setup() {
     const posted: HostEvent[] = [];
@@ -61,8 +70,8 @@ function setup() {
     const warned: unknown[] = [];
     const router = new ConnectionRouter(
         (event) => posted.push(event),
-        (_hostId, _target, listener) => {
-            const connection = new FakeConnection(listener);
+        (_hostId, connectTarget, listener) => {
+            const connection = new FakeConnection(connectTarget, listener);
             created.push(connection);
             return connection;
         },
@@ -186,6 +195,79 @@ describe('ConnectionRouter: removing a daemon (US-3.3.3)', () => {
     });
 });
 
+describe('ConnectionRouter: a moved install location (US-1.4.3)', () => {
+    useFakeTimers();
+
+    it('installs in the new location when the user connects again after a failure', () => {
+        const { router, created, posted } = setup();
+        router.handle({ type: 'connect', hostId: 'h1', target });
+        created[0]?.report(noexec);
+        router.handle({ type: 'connect', hostId: 'h1', target: moved });
+        expect(created).toHaveLength(2);
+        expect(created[1]?.target).toEqual(moved);
+        expect(created[1]?.calls).toEqual(['connect']);
+        expect(created[0]?.calls).toEqual(['connect', 'close']);
+        created[1]?.report(connected);
+        router.handle({ type: 'input', hostId: 'h1', stream: 1, data: new Uint8Array([1]) });
+        expect(created[1]?.calls).toEqual(['connect', 'input 1 1']);
+        expect(statuses(posted)).toEqual(['failed', 'connected']);
+    });
+
+    it('never shows the host closed while the location moves, which would drop its sessions from the list', () => {
+        const { router, created, posted } = setup();
+        router.handle({ type: 'connect', hostId: 'h1', target });
+        created[0]?.report(noexec);
+        router.handle({ type: 'connect', hostId: 'h1', target: moved });
+        created[0]?.report(lost);
+        vi.advanceTimersByTime(60_000);
+        expect(statuses(posted)).toEqual(['failed']);
+        expect(created[1]?.calls).toEqual(['connect']);
+    });
+
+    it('connects to the new location at once while the host waits to reconnect, and goes on retrying there', () => {
+        const { router, created, posted } = setup();
+        router.handle({ type: 'connect', hostId: 'h1', target, restore: true });
+        created[0]?.report({ status: 'failed', failure: { kind: 'timeout', host: 'h', port: 22, details: '' } });
+        router.handle({ type: 'connect', hostId: 'h1', target: moved });
+        expect(created[1]?.calls).toEqual(['connect']);
+        created[1]?.report({ status: 'failed', failure: { kind: 'timeout', host: 'h', port: 22, details: '' } });
+        expect(posted.at(-1)).toMatchObject({ type: 'state', state: { status: 'reconnecting' } });
+        vi.advanceTimersByTime(5_000);
+        expect(created[1]?.calls).toEqual(['connect', 'connect']);
+        expect(created[0]?.calls).toEqual(['connect', 'close']);
+        router.handle({ type: 'retry', hostId: 'h1' });
+        expect(created).toHaveLength(2);
+    });
+});
+
+describe('ConnectionRouter: a location moved while the host is connected (US-1.4.3, US-3.3.3)', () => {
+    it('keeps a live connection and its sessions, which follow the new location only once the user reconnects', () => {
+        const { router, created } = setup();
+        router.handle({ type: 'connect', hostId: 'h1', target });
+        created[0]?.report(connected);
+        router.handle({ type: 'connect', hostId: 'h1', target: moved });
+        expect(created).toHaveLength(1);
+        expect(created[0]?.calls).not.toContain('close');
+        router.handle({ type: 'disconnect', hostId: 'h1' });
+        router.handle({ type: 'connect', hostId: 'h1', target: moved });
+        expect(created[1]?.target).toEqual(moved);
+    });
+
+    it('removes the daemon it is connected to, and otherwise the one in the location the user chose', async () => {
+        const { router, created, posted } = setup();
+        router.handle({ type: 'connect', hostId: 'h1', target });
+        created[0]?.report(connected);
+        router.handle({ type: 'remove-daemon', hostId: 'h1', target: moved });
+        expect(created[0]?.calls).toEqual(['connect', 'remove']);
+        router.handle({ type: 'connect', hostId: 'h2', target });
+        created[1]?.report(noexec);
+        router.handle({ type: 'remove-daemon', hostId: 'h2', target: moved });
+        await vi.waitFor(() => expect(posted.at(-1)).toMatchObject({ type: 'daemon-removed', hostId: 'h2' }));
+        expect(created[1]?.calls).toEqual(['connect', 'close']);
+        expect(created[2]).toMatchObject({ target: moved, calls: ['remove'] });
+    });
+});
+
 describe('ConnectionRouter events', () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -220,7 +302,9 @@ describe('ConnectionRouter events', () => {
     });
 });
 
-const lost: ConnectionState = { status: 'disconnected', reason: 'channel-closed' };
+function statuses(posted: readonly HostEvent[]): readonly string[] {
+    return posted.flatMap((event) => (event.type === 'state' ? [event.state.status] : []));
+}
 
 function useFakeTimers(): void {
     beforeEach(() => {
