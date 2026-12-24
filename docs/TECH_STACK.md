@@ -439,8 +439,8 @@ either way.
       `TRC_HOME`; D-33). Only a missing file counts as empty. Of a damaged one
       the valid parts are used, and it is copied beside itself, as
       `hosts.unusable-1.json` (at most five copies), before a change replaces
-      it; one that cannot be read is never replaced. `sessions.json` gets no
-      copy, as the hosts fill it again. `config.json`
+      it; one that cannot be read is never replaced. `sessions.json` is
+      written over in both cases, as the hosts fill it again. `config.json`
       holds the settings page's settings (`src/shared/settings.ts`), the
       screen-reader mode, the sidebar layout and whether the first-quit notice
       was shown (US-2.1.5), each field falling back to its own default; `hosts.json` holds the known hosts (address, port, install

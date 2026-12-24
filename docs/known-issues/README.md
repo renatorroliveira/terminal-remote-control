@@ -161,6 +161,7 @@ Upstream states were checked on 2026-12-22. We have reported none of these ourse
 | Issue                                                                                                              | Area     | Platform | State        |
 | ------------------------------------------------------------------------------------------------------------------ | -------- | -------- | ------------ |
 | [The formatter can't read the history behind a full-screen program](libghostty-vt/formatter-active-screen-only.md) | Terminal | All      | Open         |
+| [The library doesn't say that a program erased the scrollback](libghostty-vt/erased-scrollback-not-reported.md)    | Terminal | All      | Not reported |
 | [The formatter leaves out prompt marks](libghostty-vt/formatter-omits-prompt-marks.md)                             | Terminal | All      | Not reported |
 | [Two of iTerm2's sequences are ignored](libghostty-vt/iterm-marks-ignored.md)                                      | Terminal | All      | Not reported |
 

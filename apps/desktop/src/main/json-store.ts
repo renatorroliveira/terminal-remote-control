@@ -71,8 +71,8 @@ const KEPT_ASIDE = 5;
 /**
  * One JSON file of app state (P-18): read and validated with zod, and written atomically (temporary file, fsync,
  * rename) with mode 0600 in a 0700 directory. Only a missing file counts as empty: a file it can use in part or not at
- * all is copied aside before a change replaces it, and one it cannot read is never replaced, so no mistyped, newer or
- * locked file costs the user what it held.
+ * all is copied aside before a change replaces it, and one it cannot read is never replaced, so no mistyped or
+ * locked file costs the user what it held. Fields it does not know, such as a later version's, go with the next change.
  */
 export class JsonStore<T> {
     readonly #file: string;

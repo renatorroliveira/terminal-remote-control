@@ -2,7 +2,7 @@ const BRACKETED_START = '\u001b[200~';
 const BRACKETED_END = '\u001b[201~';
 const LINE_BREAK = /\r\n|\r|\n/;
 const ESCAPE = '\u001b';
-/** The picture of Escape, as xterm.js pastes it. */
+/** The picture of Escape, which shows where one was and does nothing. */
 const VISIBLE_ESCAPE = '\u241b';
 /** The one-character forms of Escape and the character after it (C1), such as U+009B for `ESC [`. */
 const ONE_CHARACTER_FORMS = /[\u0080-\u009f]/g;

@@ -167,8 +167,9 @@ find them in the command palette:
   select and copy. From there:
     - **Upgrade daemon** shows when the host runs an older daemon than this app brings. TRC also upgrades an older
       daemon by itself when it connects; either way every session keeps running. A session runs in the version it was
-      started with until you close it, so what a new version fixes in the sessions themselves, such as file permissions
-      and Clear scrollback in 0.10.1, counts for new sessions.
+      started with until you close it, so what a new version fixes in the sessions themselves counts for new ones: with
+      0.10.1, output that could end a session, the permissions of files made in one, and Clear scrollback. To get those
+      fixes, close the sessions you started before the update and open new ones.
     - **Restart daemon** restarts the daemon's core. Sessions keep running, and TRC reconnects at once.
     - **Remove daemon from host…** lists the sessions that will stop and what it deletes, and asks first. If the host
       isn't connected, TRC can't tell which sessions run there, and says that all of them stop. It stops every session,
@@ -315,7 +316,8 @@ variables.
 
 **Clear scrollback** (Command-K, the Edit menu, the terminal's context menu or the command palette) clears the
 open session's scrollback in every app that has it open and deletes the copy on disk; TRC says "Scrollback
-cleared". While a full-screen program such as vim runs, the scrollback goes when the program ends. When a
+cleared". While a full-screen program such as vim runs, the scrollback goes when the program ends (in
+sessions started with 0.10.1 or later; in older ones it comes back). When a
 command erases the scrollback itself, as `reset` does, and `clear` on Linux, the copy on disk goes too. Closing a session deletes everything saved for it. If the host can't save a session's scrollback, for
 example because its disk is full, TRC says so once, the session shows "scrollback not saved", and it keeps running;
 saving resumes by itself once it can.

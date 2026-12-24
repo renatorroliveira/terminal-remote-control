@@ -316,7 +316,7 @@ and an exception to the 14-day rule for libghostty-vt 1.1.0 (D-78). Nothing on t
   the window title and the sidebar's width (`1bbefdd`); the accessibility suites listen for announcements (`31c6dff`).
 
 A session keeps the process it was started in, with its code, through an update and a Restart, so sessions from before
-0.10.1 keep their umask, their way to clear the scrollback and the old engine until they are closed. No holder protocol
+0.10.1 keep their umask, their way to clear the scrollback and the old engine, which some output can crash, until they are closed. No holder protocol
 change marks this, as the core could not do these for an older holder.
 
 A pass with JAWS by hand stays open: reports about web pages disagree on whether JAWS speaks `ariaNotify`, which the app
