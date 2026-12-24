@@ -147,31 +147,32 @@ impl Attachments {
         let Some(attachment) = self.list.get_mut(&id) else {
             return;
         };
-        if attachment.legacy {
-            return;
+        if !attachment.legacy {
+            attachment.start_over(id, session);
         }
-        attachment.clear();
-        attachment.event(HolderEvent::Resync {
-            attachment: id,
-            kind: ResyncKind::Full,
-        });
-        attachment.stream(id, SnapshotScope::Full, session);
     }
 
     /// The full-screen program left the alternate screen: each attachment that joined while it ran gets the whole
     /// scrollback and screen, a protocol 1 one after an in-band reset (D-49).
     pub fn left_alternate_screen(&mut self, session: &Session<'_>) {
         for (&id, attachment) in self.list.iter_mut().filter(|(_, attachment)| attachment.lacks_history) {
-            attachment.clear();
-            if attachment.legacy {
-                attachment.output(RESET.to_vec());
-            } else {
-                attachment.event(HolderEvent::Resync {
-                    attachment: id,
-                    kind: ResyncKind::Full,
-                });
+            attachment.start_over(id, session);
+        }
+    }
+
+    /// Clears the scrollback of every client (US-3.2.3): with `clear`, as output, or from the start for one that is
+    /// still being sent the whole buffer, as it has rows the session no longer holds. One that fell behind starts over
+    /// anyway.
+    pub fn clear_scrollback(&mut self, clear: &[u8], session: &Session<'_>) {
+        for (&id, attachment) in &mut self.list {
+            match attachment.state {
+                State::Live => attachment.live(clear),
+                State::Streaming {
+                    scope: SnapshotScope::Full,
+                    ..
+                } => attachment.start_over(id, session),
+                State::Streaming { .. } | State::Behind => {}
             }
-            attachment.stream(id, SnapshotScope::Full, session);
         }
     }
 
@@ -225,6 +226,20 @@ impl Attachment {
         self.queue
             .retain(|item| matches!(item, Item::Event(HolderEvent::Attached { .. })));
         self.queued = 0;
+    }
+
+    /// Sends the whole scrollback and screen again in place of what the client has, a protocol 1 one after an in-band reset.
+    fn start_over(&mut self, id: u32, session: &Session<'_>) {
+        self.clear();
+        if self.legacy {
+            self.output(RESET.to_vec());
+        } else {
+            self.event(HolderEvent::Resync {
+                attachment: id,
+                kind: ResyncKind::Full,
+            });
+        }
+        self.stream(id, SnapshotScope::Full, session);
     }
 
     /// Starts a snapshot; one the emulator cannot start is recovered from (logged).
@@ -735,6 +750,29 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&output_of(&sent, 1)).matches("old").count(), 20);
     }
 
+    /// A client that is still being sent the scrollback holds rows the session no longer has: it starts over.
+    #[test]
+    fn a_clear_restarts_a_snapshot_on_its_way_us_3_2_3() {
+        let mut fixture = Fixture::new();
+        fixture.output("old\r\n".repeat(20).as_bytes());
+        fixture.attach(1, 40, None, false);
+        fixture.attach(2, CREDIT_WINDOW, Some(0), false);
+        let _ = fixture.drain();
+        fixture.clear_scrollback();
+        fixture.grant(1, CREDIT_WINDOW);
+        let sent = fixture.drain();
+        assert!(events(&sent).iter().any(|event| matches!(
+            event,
+            HolderEvent::Resync {
+                attachment: 1,
+                kind: ResyncKind::Full
+            }
+        )));
+        let kept = String::from_utf8_lossy(&output_of(&sent, 1)).matches("old").count();
+        assert_eq!(kept, 4, "the screen alone");
+        assert_eq!(output_of(&sent, 2), b"\x1b[3J");
+    }
+
     #[test]
     fn tells_the_others_about_input_at_most_once_a_second() {
         let mut fixture = Fixture::new();
@@ -756,6 +794,16 @@ mod tests {
     }
 
     impl Fixture {
+        fn clear_scrollback(&mut self) {
+            self.terminal.feed(b"\x1b[3J");
+            let session = Session {
+                terminal: Some(&self.terminal),
+                log: &self.log,
+                max_rows: 10_000,
+            };
+            self.attachments.clear_scrollback(b"\x1b[3J", &session);
+        }
+
         fn left_alternate_screen(&mut self) {
             let session = Session {
                 terminal: Some(&self.terminal),

@@ -9,6 +9,7 @@ use sys::GhosttyFormatterOption as FormatterOption;
 use sys::GhosttyTerminalData as Data;
 use sys::GhosttyTerminalOption as Opt;
 
+use crate::erase::EraseScanner;
 use crate::iterm::{ItermCommand, ItermScanner};
 use crate::marks::Marks;
 use crate::sanitize::strip_controls;
@@ -35,6 +36,7 @@ pub struct GhosttyTerminal {
     size: TerminalSize,
     marks: Marks,
     iterm: ItermScanner,
+    erase: EraseScanner,
     remote_host: Option<String>,
 }
 
@@ -54,6 +56,7 @@ impl GhosttyTerminal {
             size: config.size,
             marks: Marks::new(),
             iterm: ItermScanner::default(),
+            erase: EraseScanner::default(),
             remote_host: None,
         };
         terminal.configure(config)?;
@@ -214,6 +217,9 @@ impl TerminalState for GhosttyTerminal {
             from = end;
         }
         events.extend(self.write(&bytes[from..]));
+        if self.erase.scan(bytes) {
+            events.push(TerminalEvent::ScrollbackErased);
+        }
         events
     }
 

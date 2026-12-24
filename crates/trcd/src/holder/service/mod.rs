@@ -62,6 +62,8 @@ pub struct Holder {
     attachments: Attachments,
     /// The session's saving to disk, while "Save scrollback to disk" is on (US-3.2.2).
     persistence: Option<Persistence>,
+    /// Whether Clear scrollback waits for a full-screen program to leave its screen (US-3.2.3).
+    clear_waits: bool,
     /// The writer of a saving that was turned off, deleting the file on its own; saving starts again only after.
     retired: Option<Retired>,
     status: HolderStatus,
@@ -130,6 +132,7 @@ impl Holder {
             log: OutputLog::default(),
             attachments: Attachments::default(),
             persistence: None,
+            clear_waits: false,
             retired: None,
             status: HolderStatus {
                 state: SessionState::Starting,
@@ -527,25 +530,47 @@ impl Holder {
             self.output = None;
             return;
         };
-        let was_alternate = self.on_alternate_screen();
-        let events = self
-            .terminal
-            .as_mut()
-            .map(|terminal| terminal.feed(&chunk))
-            .unwrap_or_default();
-        for event in events {
-            self.on_terminal_event(event);
-        }
-        self.log.push(&chunk);
-        self.attachments.push(&chunk);
-        if let Some(persistence) = &mut self.persistence {
-            persistence.output();
-        }
-        if was_alternate && !self.on_alternate_screen() {
-            self.left_alternate_screen();
+        let mut rest = chunk.as_slice();
+        while !rest.is_empty() {
+            let was_alternate = self.on_alternate_screen();
+            let (now, later) = rest.split_at(self.feed(rest));
+            self.log.push(now);
+            self.attachments.push(now);
+            if let Some(persistence) = &mut self.persistence {
+                persistence.output();
+            }
+            if was_alternate && !self.on_alternate_screen() {
+                if self.clear_waits {
+                    self.clear_now();
+                }
+                self.left_alternate_screen();
+            }
+            rest = later;
         }
         self.status.last_output_at = Some(now_millis());
         self.status_dirty = true;
+    }
+
+    /// Feeds output to the terminal and returns how much it took: all of it, unless Clear scrollback waits for a
+    /// full-screen program to leave its screen. It then stops where the program does, before what comes after is printed.
+    fn feed(&mut self, output: &[u8]) -> usize {
+        let Some(terminal) = &mut self.terminal else {
+            return output.len();
+        };
+        let mut taken = 0;
+        let mut events = Vec::new();
+        // The sequences that leave the alternate screen end in `l` (DECRST) or `c` (a full reset).
+        for piece in output.split_inclusive(|byte| self.clear_waits && matches!(byte, b'l' | b'c')) {
+            events.extend(terminal.feed(piece));
+            taken += piece.len();
+            if self.clear_waits && !terminal.alternate_screen() {
+                break;
+            }
+        }
+        for event in events {
+            self.on_terminal_event(event);
+        }
+        taken
     }
 
     fn on_alternate_screen(&self) -> bool {
@@ -581,6 +606,11 @@ impl Holder {
                 if reported_here(remote_host.as_deref()) {
                     self.status.cwd = Some(path);
                     self.status_dirty = true;
+                }
+            }
+            TerminalEvent::ScrollbackErased => {
+                if let Some(persistence) = &mut self.persistence {
+                    persistence.rewrite();
                 }
             }
             TerminalEvent::Bell => self.on_bell(),

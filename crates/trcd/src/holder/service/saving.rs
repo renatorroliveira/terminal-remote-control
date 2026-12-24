@@ -8,6 +8,7 @@ use trc_protocol::{PersistenceFailure, SessionOptions};
 use trc_vt::{GhosttyTerminal, TerminalState, strip_controls};
 
 use super::Holder;
+use crate::holder::attachments::Session;
 use crate::holder::persistence::Persistence;
 use crate::holder::scrollback_file::{FILE_NAME, read};
 
@@ -92,14 +93,36 @@ impl Holder {
         }
     }
 
-    /// Clears the scrollback for every client, as output, deletes the file at once and writes it again without it
-    /// (US-3.2.3).
+    /// Clears the scrollback for every client, deletes the file at once and writes it again without it (US-3.2.3).
+    ///
+    /// The engine clears only the screen a program is on, so while a full-screen program runs only the file goes now. The
+    /// rest waits until the program leaves its screen; no client is shown the scrollback before that.
     pub(super) fn clear_scrollback(&mut self) {
+        if self.on_alternate_screen() {
+            self.clear_waits = true;
+            self.clear_saved();
+        } else {
+            self.clear_now();
+        }
+    }
+
+    /// Clears the scrollback of the session and of every client.
+    pub(super) fn clear_now(&mut self) {
+        self.clear_waits = false;
         if let Some(terminal) = &mut self.terminal {
             terminal.feed(CLEAR_SCROLLBACK);
         }
         self.log.push(CLEAR_SCROLLBACK);
-        self.attachments.push(CLEAR_SCROLLBACK);
+        let session = Session {
+            terminal: self.terminal.as_ref(),
+            log: &self.log,
+            max_rows: self.max_snapshot_rows(),
+        };
+        self.attachments.clear_scrollback(CLEAR_SCROLLBACK, &session);
+        self.clear_saved();
+    }
+
+    fn clear_saved(&mut self) {
         if let Some(persistence) = &mut self.persistence {
             persistence.clear();
         }

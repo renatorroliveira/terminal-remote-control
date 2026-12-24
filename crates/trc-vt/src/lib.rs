@@ -1,5 +1,6 @@
 //! Terminal state for one session, behind the [`TerminalState`] trait, with libghostty-vt as the engine (D-02).
 
+mod erase;
 mod ghostty;
 mod grid;
 mod history;
@@ -60,6 +61,8 @@ pub enum TerminalEvent {
     WorkingDirectory(String),
     /// The program rang the bell.
     Bell,
+    /// The program asked for the scrollback to be erased (ED 3, or a full reset), as `clear` and `reset` do.
+    ScrollbackErased,
     /// Shell integration reported a step of a command (OSC 133, US-5.1.2).
     Command(CommandStep),
     /// The program reported its working folder with iTerm2's OSC 1337 `CurrentDir`, stripped of control characters,

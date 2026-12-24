@@ -170,6 +170,81 @@ async fn clears_the_saved_scrollback_and_deletes_it_when_saving_stops() {
     stop(core);
 }
 
+/// What a client that attaches now is sent: the whole scrollback and screen.
+async fn attached_anew(installed: &Installed, session: &SessionInfo) -> String {
+    let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+    client.send(&ClientMessage::Attach {
+        request_id: 1,
+        session: session.id.clone(),
+        mode: AttachMode::Full,
+        from_offset: None,
+    });
+    client.take(|m| matches!(m, ServerMessage::Synced { .. })).await;
+    client.text(1)
+}
+
+/// The engine can only clear the screen a program is on, so while a full-screen program runs the clear waits for it to
+/// leave. What it prints from then on stays, even when it comes in the same burst.
+#[tokio::test]
+async fn clears_the_scrollback_behind_a_full_screen_program_us_3_2_3() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+    let (session, stream) = running(&mut client, None).await;
+    let dir = data_dir(&installed, &session);
+    client.input(stream, "seq 1 300; printf '\\033[?1049hFULL-%s' SCREEN\r");
+    client.until(|c| c.text(stream).contains("FULL-SCREEN")).await;
+    client.send(&ClientMessage::ClearScrollback {
+        request_id: 4,
+        session: session.id.clone(),
+    });
+    client
+        .take(|m| matches!(m, ServerMessage::Done { request_id: 4 }))
+        .await;
+    client.input(
+        stream,
+        "printf '\\033[?1049l%s\\n' \"$(seq 5001 5100)\"; echo TRC-LEFT-$((40+2))\r",
+    );
+    client.until(|c| c.text(stream).contains("TRC-LEFT-42")).await;
+    let shown = client.text(stream);
+    let left = shown.rfind("\x1b[?1049l").unwrap();
+    assert!(
+        shown[left..].starts_with("\x1b[?1049l\x1b[3J5001"),
+        "{}",
+        &shown[left..left + 60]
+    );
+    until_saved(&mut client, &dir, |text| text.contains("TRC-LEFT-42")).await;
+    for held in [saved_text(&dir), attached_anew(&installed, &session).await] {
+        assert!(
+            !held.contains("\n150\r") && !held.contains("\n150\n"),
+            "the cleared rows came back: {held}"
+        );
+        assert!(held.contains("5001") && held.contains("5050"), "{held}");
+    }
+    stop(core);
+}
+
+/// `clear` and `reset` erase the scrollback from the program's side, and the saved copy goes with it, or a restore would
+/// bring back what the user cleared.
+#[tokio::test]
+async fn forgets_on_disk_what_a_program_erased() {
+    for erase in ["\\033[H\\033[2J\\033[3J", "\\033c"] {
+        let installed = Installed::new();
+        let core = installed.start_core();
+        let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+        let (session, stream) = running(&mut client, None).await;
+        let dir = data_dir(&installed, &session);
+        client.input(stream, "seq 1 300\r");
+        until_saved(&mut client, &dir, |text| text.contains("\n150")).await;
+        client.input(stream, &format!("printf '{erase}'; echo TRC-ERASED-$((40+2))\r"));
+        until_saved(&mut client, &dir, |text| {
+            text.contains("TRC-ERASED-42") && !text.contains("\n150")
+        })
+        .await;
+        stop(core);
+    }
+}
+
 #[tokio::test]
 async fn saves_nothing_for_a_session_created_with_saving_off() {
     let installed = Installed::new();
