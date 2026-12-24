@@ -202,7 +202,7 @@ async function privateTrcHome(): Promise<{ readonly home: string; readonly log: 
 function guardQuitting(config: AppConfigFile, noticeShown: boolean): QuitGuard {
     const guard = new QuitGuard({
         noticeShown,
-        markShown: () => void config.update({ quitNoticeShown: true }),
+        markShown: () => config.update({ quitNoticeShown: true }),
         ask: () => {
             const contents = mainWindow?.isDestroyed() === false ? mainWindow.webContents : undefined;
             contents?.send(QUIT_REQUESTED_CHANNEL);

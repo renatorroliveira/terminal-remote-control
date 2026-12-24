@@ -1,12 +1,14 @@
 /** How long the page has to answer a quit before the app quits anyway, so quitting never hangs. */
 const ANSWER_MS = 2_000;
+/** How long a quit waits for what it must keep first. */
+const KEEP_MS = 1_000;
 
 /** What the quit guard needs from the app. */
 export interface QuitGuardOptions {
     /** Whether the first-quit notice was shown at an earlier quit. */
     readonly noticeShown: boolean;
-    /** Keeps that the notice was shown, in `config.json`. */
-    readonly markShown: () => void;
+    /** Keeps that the notice was shown, in `config.json`; resolves once it is on disk. */
+    readonly markShown: () => Promise<void>;
     /** Asks the page to quit or show the notice; false when no page can. */
     readonly ask: () => boolean;
     /** Quits the app. */
@@ -24,6 +26,8 @@ export class QuitGuard {
     #allowed = false;
     #asking = false;
     #timer: ReturnType<typeof setTimeout> | undefined;
+    /** The keeping of the shown notice under way: the app must not end before it, or the next quit shows it again. */
+    #keeping: Promise<void> | undefined;
 
     /** A guard for an app whose notice was or was not shown before. */
     constructor(options: QuitGuardOptions) {
@@ -53,13 +57,21 @@ export class QuitGuard {
         clearTimeout(this.#timer);
         this.#asking = false;
         this.#noticeShown = true;
-        this.#options.markShown();
+        this.#keeping = this.#options.markShown();
     }
 
-    /** Quits now: the page found no session running, or the user chose to quit. */
+    /**
+     * Quits: the page found no session running, or the user chose to quit. It first waits a moment for the shown notice to
+     * be kept, whether or not that works.
+     */
     quit(): void {
         clearTimeout(this.#timer);
         this.#allowed = true;
-        this.#options.quit();
+        if (this.#keeping === undefined) {
+            this.#options.quit();
+            return;
+        }
+        const limit = new Promise<void>((resolve) => setTimeout(resolve, KEEP_MS));
+        void Promise.race([this.#keeping.catch(() => undefined), limit]).then(() => this.#options.quit());
     }
 }

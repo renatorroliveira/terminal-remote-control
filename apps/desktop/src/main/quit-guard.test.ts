@@ -6,11 +6,14 @@ function event() {
     return { prevented, event: { preventDefault: () => (prevented.value = true) } };
 }
 
-function guard(options: { shown?: boolean; asked?: boolean } = {}) {
+function guard(options: { shown?: boolean; asked?: boolean; kept?: () => Promise<void> } = {}) {
     const calls: string[] = [];
     const quitGuard = new QuitGuard({
         noticeShown: options.shown ?? false,
-        markShown: () => calls.push('mark'),
+        markShown: () => {
+            calls.push('mark');
+            return options.kept?.() ?? Promise.resolve();
+        },
         ask: () => {
             calls.push('ask');
             return options.asked ?? true;
@@ -36,7 +39,7 @@ describe('QuitGuard (US-2.1.5, P-26)', () => {
         expect(calls).toEqual([]);
     });
 
-    it('holds the first quit and asks the page, which quits or shows the notice once', () => {
+    it('holds the first quit and asks the page, which quits or shows the notice once', async () => {
         const { calls, quitGuard } = guard();
         const first = event();
         quitGuard.beforeQuit(first.event);
@@ -45,10 +48,36 @@ describe('QuitGuard (US-2.1.5, P-26)', () => {
         vi.advanceTimersByTime(60_000);
         expect(calls).toEqual(['ask', 'mark']);
         quitGuard.quit();
+        await vi.advanceTimersByTimeAsync(0);
         expect(calls).toEqual(['ask', 'mark', 'quit']);
         const after = event();
         quitGuard.beforeQuit(after.event);
         expect(after.prevented.value).toBe(false);
+    });
+
+    it('quits once it is kept that the notice was shown, or the next quit would show it again', async () => {
+        const kept = Promise.withResolvers<void>();
+        const { calls, quitGuard } = guard({ kept: () => kept.promise });
+        quitGuard.beforeQuit(event().event);
+        quitGuard.noticeOpened();
+        quitGuard.quit();
+        await vi.advanceTimersByTimeAsync(100);
+        expect(calls).toEqual(['ask', 'mark']);
+        kept.resolve();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls).toEqual(['ask', 'mark', 'quit']);
+    });
+
+    it.each([
+        ['cannot be kept', () => Promise.reject(new Error('disk full'))],
+        ['takes too long to keep', () => new Promise<void>(() => undefined)],
+    ])('quits all the same when it %s', async (_case, keep) => {
+        const { calls, quitGuard } = guard({ kept: keep });
+        quitGuard.beforeQuit(event().event);
+        quitGuard.noticeOpened();
+        quitGuard.quit();
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(calls).toEqual(['ask', 'mark', 'quit']);
     });
 
     it('does not ask again once the notice was shown and the user cancelled', () => {
