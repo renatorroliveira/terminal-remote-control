@@ -1175,7 +1175,8 @@ describe('TerminalView: output while review mode is open (A11Y-03.5)', () => {
 
     it('drops what was still to be spoken as it opens, which would talk over the reading', async () => {
         const { view, spoken } = await speaking();
-        await written(view, 'compiling a.c\r\n');
+        // At once, as output is spoken 100 ms after it settles, which two frames can take on a slow machine.
+        await view.write(new TextEncoder().encode('compiling a.c\r\n'));
         view.toggleReview();
         await settled();
         view.toggleReview();
