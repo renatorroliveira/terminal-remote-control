@@ -33,7 +33,12 @@ fn copy_program(from: &Path, to: &Path) {
     let started = Instant::now();
     while let Err(error) = std::fs::copy(from, to) {
         let held = error.raw_os_error() == Some(SHARING_VIOLATION);
-        assert!(held && started.elapsed() < WAIT, "copying {}: {error}", from.display());
+        assert!(
+            held && started.elapsed() < WAIT,
+            "copying {} to {}: {error}",
+            from.display(),
+            to.display()
+        );
         std::thread::sleep(Duration::from_millis(100));
     }
 }
@@ -48,12 +53,16 @@ struct Installed {
 
 impl Installed {
     fn new() -> Self {
+        // With the time, as Windows soon gives a process's ID to another, whose folder may still be in use.
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let base = std::env::temp_dir().join(format!(
-            "trct-{}-{}",
+            "trct-{}-{}-{nanos}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let root = base.join("r");
         let user = trcd::user::current().unwrap();
