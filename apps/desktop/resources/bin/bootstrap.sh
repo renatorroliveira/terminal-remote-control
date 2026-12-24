@@ -14,6 +14,9 @@
 # location, its versions directory, the version directory and the binary are
 # all the user's own and writable by no one else, and no folder above the
 # location lets another user swap it (SEC-04.4).
+# What the script writes is the user's alone; the sessions get the umask the
+# login set, through the bridge.
+login_umask=$(umask)
 umask 077
 
 say() {
@@ -237,6 +240,7 @@ run_bridge() {
         fail "root-unsafe $root/versions/$1 is not yours alone"
     trap - EXIT HUP INT TERM
     say "RUNNING"
+    umask "$login_umask"
     if [ "${TRC_LOCAL:-}" = 1 ]; then
         exec "$bin" bridge --local
     fi
