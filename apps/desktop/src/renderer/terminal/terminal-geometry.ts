@@ -1,5 +1,6 @@
 import type { Terminal } from '@xterm/xterm';
 import type { AtsSurface } from './ats-surface';
+import { cellFontFamily } from './cell-font';
 import { type CellSize, fitGrid, type GridFit, glyphSpacing } from './grid-fit';
 
 /** The elements a terminal's size and alignment depend on. */
@@ -34,7 +35,7 @@ const MEASURE_GLYPHS = 64;
 
 /**
  * Fits the grid to its frame, at most `maxColumns` wide and centered, and keeps the Accessible Text Surface on the
- * grid: row height equals the cell height, and letter spacing makes every glyph advance exactly one cell, so the
+ * grid: row height equals the cell height, and its font makes every letter exactly as wide as its cells, so the
  * caret and the selection sit on the cells they stand for (A11Y-04.5, A11Y-06.3, A11Y-07.4).
  */
 export class TerminalGeometry {
@@ -128,7 +129,7 @@ export class TerminalGeometry {
         surface.dataset['columns'] = String(this.#terminal.cols);
         surface.dataset['rows'] = String(this.#terminal.rows);
         surface.style.width = `${cell.width * this.#terminal.cols}px`;
-        surface.style.letterSpacing = `${cell.width - this.#advance()}px`;
+        this.#setLetterWidth(cell.width);
         this.#ats.setCellSize(cell);
     }
 
@@ -136,6 +137,17 @@ export class TerminalGeometry {
     dispose(): void {
         this.#observer?.disconnect();
         this.#fitted();
+    }
+
+    /** Makes the surface's letters as wide as their cells, or without a font for it, those of the terminal's font. */
+    #setLetterWidth(cellWidth: number): void {
+        const { style } = this.#elements.surface;
+        const { fontFamily = '', fontSize = 1 } = this.#terminal.options;
+        const family = cellFontFamily(cellWidth / fontSize);
+        style.fontFamily = family === undefined ? fontFamily : `${family}, ${fontFamily}`;
+        style.letterSpacing = family === undefined ? `${cellWidth - this.#advance()}px` : '0px';
+        // Where the screen's scale is not whole, letters would otherwise be rounded to whole pixels.
+        style.textRendering = family === undefined ? '' : 'geometricPrecision';
     }
 
     #advance(): number {
