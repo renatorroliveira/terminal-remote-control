@@ -363,8 +363,11 @@ test.describe('a live terminal on a Linux host: choosing a shell (US-7.3)', () =
         await window.getByRole('button', { name: 'Settings', exact: true }).click();
         await window.getByLabel('Search settings').first().fill('default shell');
         const setting = window.getByRole('group', { name: 'Default shell' });
-        await setting.getByRole('button', { name: new RegExp(E2E_HOST) }).click();
+        const choice = setting.getByRole('button', { name: new RegExp(E2E_HOST) });
+        await choice.click();
         await window.getByRole('option', { name: SHELLS.standard, exact: true }).click();
+        // It shows, and counts for new sessions, once it is saved.
+        await expect(choice).toContainText(SHELLS.standard);
         await newSessionOn(window, E2E_HOST);
         await expect(window.getByRole('treeitem', { name: /, Running$/ })).toHaveCount(3, { timeout: 30_000 });
         const terminal = window.getByRole('textbox', { name: new RegExp(`, ${E2E_HOST}$`) });
@@ -434,6 +437,10 @@ test.describe('a live session on a Linux host: rename and close (US-1.10)', () =
         await window.keyboard.press('Enter');
         const renamed = window.getByRole('treeitem', { name: /^~ renamed-e2e, / });
         await expect(renamed).toBeVisible({ timeout: 15_000 });
+        const named = new RegExp(`^renamed-e2e\\b.*, ${E2E_HOST}$`);
+        await expect(window.getByRole('textbox', { name: named })).toBeVisible();
+        const title = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle());
+        await expect.poll(title).toBe(`renamed-e2e — ${E2E_HOST} — Terminal Remote Control`);
         await renamed.focus();
         await window.keyboard.press('Shift+F10');
         await window.getByRole('menuitem', { name: 'Close…' }).click();
