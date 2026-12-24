@@ -11,6 +11,7 @@ import {
     scratchInstallRoot,
     testHostsMissing,
 } from '../../e2e/support/test-host';
+import { shortcutKeys } from '../../test-platform';
 
 const run = promisify(execFile);
 
@@ -122,6 +123,45 @@ export async function checkBlankRowSelection(launched: AxApp, selected: () => Pr
         }
         await launched.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.selectAll());
         await expect.poll(text, { timeout: 5_000 }).toMatch(/^onetwofour.*[$#%>]$/);
+    } finally {
+        await sayHi(launched);
+    }
+}
+
+/** How long a probe listens for announcements: past everything {@link checkAnnouncements} does. */
+const LISTEN_MS = 7_000;
+
+/**
+ * Has the app say a command's output, then that output announcements are off and on again, and expects assistive
+ * technology to be told each, in that order, through the OS's own interface: `listen` starts a probe that hears for that
+ * many milliseconds what the app asks a screen reader to say (A11Y-02.1, A11Y-12.1, A11Y-13.1). The pauses are the
+ * app's: it looks for assistive technology once a second, speaks at most every 500 ms, and drops output not yet spoken
+ * when a key is pressed (A11Y-02.6).
+ */
+export async function checkAnnouncements(
+    launched: AxApp,
+    listen: (ms: number) => Promise<readonly { readonly text: string }[]>,
+): Promise<void> {
+    const { app, window, terminal } = launched;
+    await expect
+        .poll(() => app.evaluate((electron) => electron.app.isAccessibilitySupportEnabled()), { timeout: 5_000 })
+        .toBe(true);
+    await window.waitForTimeout(1_500);
+    try {
+        const heard = listen(LISTEN_MS);
+        await window.waitForTimeout(1_000);
+        await window.keyboard.type('echo trc""spoken');
+        await window.keyboard.press('Enter');
+        await terminal.locator('[data-row]', { hasText: /^trcspoken$/ }).waitFor({ state: 'attached' });
+        for (let press = 0; press < 2; press += 1) {
+            await window.waitForTimeout(1_000);
+            await window.keyboard.press(shortcutKeys('announcements.toggleMute'));
+        }
+        const said = (await heard).map(({ text }) => text);
+        const expected = [/trcspoken/, /^Output announcements off for /, /^Output announcements on for /];
+        const order = expected.map((words) => said.findIndex((text) => words.test(text)));
+        expect(order, JSON.stringify(said)).not.toContain(-1);
+        expect(order, JSON.stringify(said)).toEqual(order.toSorted((one, other) => one - other));
     } finally {
         await sayHi(launched);
     }

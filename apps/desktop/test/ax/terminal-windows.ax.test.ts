@@ -6,6 +6,7 @@ import {
     type AxApp,
     axHostMissing,
     cellInPage,
+    checkAnnouncements,
     checkBlankRowSelection,
     hasFocus,
     launchSayingHi,
@@ -35,6 +36,12 @@ interface FocusedReport {
     readonly textPrefix?: string;
     readonly selection?: readonly RangeReport[];
     readonly caretRects?: readonly Rect[];
+    readonly error?: string;
+}
+
+/** What `uia-probe announcements` heard the app ask a screen reader to say. */
+interface AnnouncementReport {
+    readonly announcements?: readonly { readonly text: string; readonly processing: number }[];
     readonly error?: string;
 }
 
@@ -129,6 +136,13 @@ describe.skipIf(skip !== undefined)('the terminal in UI Automation and MSAA (A11
         expect(report.textPattern).toBe(true);
         expect(report.textPrefix?.split(/\r?\n/)[0]).toBe('hi');
     });
+
+    it('says a command’s output and what changed through UI Automation’s notifications, which NVDA hears (A11Y-02.1, A11Y-12.1)', () =>
+        checkAnnouncements(launched, async (ms) => {
+            const report = (await probe(['announcements', pid(), String(ms)])) as AnnouncementReport;
+            expect(report.error).toBeUndefined();
+            return report.announcements ?? [];
+        }));
 
     it('reports a caret whose bounds cover the terminal cursor cell, for Magnifier (A11Y-06.2, A11Y-06.3)', async () => {
         const report = (await probe(['focused', pid(), '5000'])) as FocusedReport;

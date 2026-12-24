@@ -5,11 +5,22 @@
 //! `msaa-focused <pid> <timeout-ms>` reports the focused object, its text, caret and selection through MSAA and
 //! IAccessible2, and the MSAA system caret (A11Y-13); `msaa-at <x> <y>` reports the object MSAA finds under a screen point and the text IAccessible2 reads there, the
 //! calls NVDA's and JAWS' mouse tracking make (A11Y-06.5);
+//! `announcements <pid> <ms>` listens that long for what the app asks a screen reader to say, as NVDA does (A11Y-02,
+//! A11Y-12.1);
 //! `foreground <pid>` brings the process's window to the foreground, which a test's app can't take by itself.
 //! Exit status 0 on success, 1 when nothing could be read, 64 for a malformed command line.
 
+// The `implement` macro names `::windows_core`, which this crate has only as `windows::core`: this makes the two one,
+// without a dependency of its own.
+#[cfg(windows)]
+extern crate self as windows_core;
+#[cfg(windows)]
+use windows::core::*;
+
 #[cfg(windows)]
 mod accessible_text;
+#[cfg(windows)]
+mod announcements;
 #[cfg(windows)]
 mod foreground;
 #[cfg(windows)]
@@ -52,6 +63,10 @@ fn run(args: &[String]) -> std::process::ExitCode {
             (Ok(pid), Ok(timeout)) => msaa_focus::focused(pid, std::time::Duration::from_millis(timeout)),
             _ => return usage(),
         },
+        [command, pid, time] if command == "announcements" => match (pid.parse(), time.parse()) {
+            (Ok(pid), Ok(time)) => announcements::announcements(pid, std::time::Duration::from_millis(time)),
+            _ => return usage(),
+        },
         [command, x, y] if command == "at" => match (x.parse(), y.parse()) {
             (Ok(x), Ok(y)) => probe::at(x, y),
             _ => return usage(),
@@ -79,7 +94,7 @@ fn run(_args: &[String]) -> std::process::ExitCode {
 #[cfg(windows)]
 fn usage() -> std::process::ExitCode {
     eprintln!(
-        "usage: uia-probe focused <pid> <timeout-ms> | uia-probe msaa-focused <pid> <timeout-ms> | uia-probe at <x> <y> | uia-probe msaa-at <x> <y> | uia-probe foreground <pid>"
+        "usage: uia-probe focused <pid> <timeout-ms> | uia-probe msaa-focused <pid> <timeout-ms> | uia-probe announcements <pid> <ms> | uia-probe at <x> <y> | uia-probe msaa-at <x> <y> | uia-probe foreground <pid>"
     );
     std::process::ExitCode::from(EXIT_USAGE)
 }

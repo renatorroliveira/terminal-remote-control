@@ -18,6 +18,11 @@ describe.runIf(process.platform === 'win32' && existsSync(PROBE))('uia-probe (D-
         });
     });
 
+    it('hears no announcement from a process that says nothing', async () => {
+        const { stdout } = await run(PROBE, ['announcements', '1', '200']);
+        expect(JSON.parse(stdout)).toEqual({ announcements: [] });
+    });
+
     it('rejects unknown commands with a usage exit code', async () => {
         await expect(run(PROBE, ['nope'])).rejects.toMatchObject({ code: 64 });
     });

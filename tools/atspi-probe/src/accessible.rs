@@ -11,7 +11,10 @@ use zbus::export::serde::de::DeserializeOwned;
 use zbus::message::Type as MessageType;
 use zbus::proxy::CacheProperties;
 use zbus::wire::DynamicDeserialize;
-use zbus::{Connection, DynamicType, MatchRule, MessageStream, OwnedObjectPath, Proxy, Type, block_on, connection};
+use zbus::{
+    Connection, DynamicType, MatchRule, Message, MessageStream, OwnedObjectPath, OwnedVariant, Proxy, Type, block_on,
+    connection,
+};
 
 /// Coordinates relative to the element's window, which Wayland offers too; it tells no app where its window is.
 pub const WINDOW_COORDINATES: u32 = 1;
@@ -51,6 +54,19 @@ impl Accessible {
         })
     }
 }
+
+/// What an app asked assistive technology to say.
+pub struct Announcement {
+    /// The element that spoke.
+    pub element: Accessible,
+    /// `ATSPI_LIVE_POLITE` (1) or `ATSPI_LIVE_ASSERTIVE` (2).
+    pub politeness: i32,
+    /// The words.
+    pub text: String,
+}
+
+/// The body of an AT-SPI2 event: its detail, two numbers, a value and the properties a client asked for.
+type EventBody = (String, i32, i32, OwnedVariant, HashMap<String, OwnedVariant>);
 
 /// A connection to the accessibility bus.
 pub struct Bus(Connection);
@@ -206,39 +222,46 @@ impl Bus {
 
     /// The elements whose caret moved within `time`, in order, from any app.
     pub fn caret_events(&self, time: Duration) -> Call<Vec<Accessible>> {
+        let events = self.events("TextCaretMoved", "object:text-caret-moved", time)?;
+        Ok(events.iter().filter_map(source_of).collect())
+    }
+
+    /// What any app asked assistive technology to say within `time`, in order, as Orca hears it (A11Y-12.1).
+    pub fn announcements(&self, time: Duration) -> Call<Vec<Announcement>> {
+        let events = self.events("Announcement", "object:announcement", time)?;
+        Ok(events.iter().filter_map(announcement_in).collect())
+    }
+
+    /// The events called `name`, `member` on the bus, that any app raises within `time`. An app raises only those a
+    /// client registered for.
+    fn events(&self, member: &str, name: &str, time: Duration) -> Call<Vec<Message>> {
         let rule = MatchRule::builder()
             .msg_type(MessageType::Signal)
             .interface("org.a11y.atspi.Event.Object")
-            .member("TextCaretMoved")
+            .member(member)
             .build()
             .map_err(text)?;
         let stream = block_on(MessageStream::for_match_rule(rule, &self.0, None)).map_err(text)?;
         let registry = Accessible::at("org.a11y.atspi.Registry", "/org/a11y/atspi/registry")?;
-        let events = ("object:text-caret-moved", Vec::<String>::new(), "");
-        block_on(async {
-            self.proxy(&registry, "Registry")
-                .await?
-                .call::<_, _, ()>("RegisterEvent", &events)
-                .await
-        })
-        .map_err(text)?;
-        let (moved, elements) = channel();
+        let _: () = self.call(
+            &registry,
+            "Registry",
+            "RegisterEvent",
+            &(name, Vec::<String>::new(), ""),
+        )?;
+        let (raised, messages) = channel();
         std::thread::spawn(move || {
             let mut stream = Box::pin(stream);
             while let Some(Ok(message)) = block_on(poll_fn(|context| stream.as_mut().poll_next(context))) {
-                let header = message.header();
-                if let (Some(sender), Some(path)) = (header.sender(), header.path())
-                    && let Ok(element) = Accessible::at(sender.as_str(), path.as_str())
-                    && moved.send(element).is_err()
-                {
+                if raised.send(message).is_err() {
                     return;
                 }
             }
         });
         let deadline = Instant::now() + time;
         let mut found = Vec::new();
-        while let Ok(element) = elements.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            found.push(element);
+        while let Ok(message) = messages.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            found.push(message);
         }
         Ok(found)
     }
@@ -283,6 +306,21 @@ impl Bus {
             .build()
             .await
     }
+}
+
+/// The element that raised an event.
+fn source_of(event: &Message) -> Option<Accessible> {
+    let header = event.header();
+    Accessible::at(header.sender()?.as_str(), header.path()?.as_str()).ok()
+}
+
+fn announcement_in(event: &Message) -> Option<Announcement> {
+    let (_, politeness, _, words, _): EventBody = event.body().deserialize().ok()?;
+    Some(Announcement {
+        element: source_of(event)?,
+        politeness,
+        text: String::try_from(words).ok()?,
+    })
 }
 
 fn text(error: impl std::fmt::Display) -> String {

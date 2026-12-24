@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::accessible::{Accessible, Bus, Call, EDITABLE, Extents, FOCUSED, READ_ONLY};
+use crate::accessible::{Accessible, Announcement, Bus, Call, EDITABLE, Extents, FOCUSED, READ_ONLY};
 
 /// How many characters of an element's text a report carries.
 const TEXT_LIMIT: i32 = 2_000;
@@ -56,6 +56,20 @@ pub fn caret(pid: u32, time: Duration) -> Call<Value> {
         "characterCount": bus.character_count(&element).ok(),
         "caretBounds": bus.character_extents(&element, offset).ok().map(rectangle),
     }))
+}
+
+/// What process `pid` asks a screen reader to say within `time`, in order: the announcement events Orca speaks
+/// (A11Y-02, A11Y-12.1). An empty list when it says nothing. Chromium raises them only once a client has asked for its
+/// tree, so this looks at the app's windows first, as Orca does.
+pub fn announcements(pid: u32, time: Duration) -> Call<Value> {
+    let bus = Bus::connect()?;
+    app_of(&bus, pid)?;
+    let said = bus.announcements(time)?;
+    Ok(said
+        .into_iter()
+        .filter(|announcement| bus.belongs_to(&announcement.element, pid))
+        .map(|Announcement { politeness, text, .. }| json!({ "text": text, "politeness": politeness }))
+        .collect())
 }
 
 /// The element of process `pid` under a point of its window, and the line of text there.

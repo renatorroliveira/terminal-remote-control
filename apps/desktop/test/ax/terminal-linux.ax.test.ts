@@ -8,6 +8,7 @@ import {
     axHostMissing,
     boxOf,
     cellInPage,
+    checkAnnouncements,
     checkBlankRowSelection,
     hasFocus,
     launchSayingHi,
@@ -120,6 +121,13 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         expect(report.name?.endsWith(`, ${launched.host}`), report.name).toBe(true);
         expect(report.text?.value.split('\n').slice(0, 2)).toEqual(['hi', expect.stringMatching(PROMPT_END)]);
         expect(report.text?.caretLine.trimEnd()).toMatch(PROMPT_END);
+    });
+
+    it('says a command’s output and what changed through the announcements Orca speaks (A11Y-02.1, A11Y-12.1)', async () => {
+        await focused();
+        await checkAnnouncements(launched, (ms) =>
+            probe(['announcements', String(launched.app.process().pid), String(ms)]),
+        );
     });
 
     it('raises caret events GNOME Magnifier follows, with bounds on the cursor’s cell (A11Y-06.2, A11Y-13.3)', async () => {
