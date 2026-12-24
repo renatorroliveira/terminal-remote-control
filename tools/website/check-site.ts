@@ -145,11 +145,16 @@ function innerLinkProblems(target: string, url: URL, site: Site): readonly strin
     return found ? [] : [`its link to ${target} names no heading there`];
 }
 
+/** A script without an address other than data, a stylesheet, a handler such as `onclick`, or a `javascript:` link. */
+const INLINE_CODE =
+    /<script(?![^>]*\ssrc=)(?![^>]*\stype="application\/ld\+json")|<style\b|<[^>]+\son[a-z]+=|href="\s*javascript:/i;
+
 /** Whatever a page loads comes from this site (US-8.1), and nothing is inline, which its CSP would refuse. */
 function sourceProblems(html: string, site: Site): readonly string[] {
     const loaded = [
         ...html.matchAll(/<(?:img|script)\b[^>]*\bsrc="([^"]+)"/g),
         ...html.matchAll(/<link rel="(?:stylesheet|icon|preload|apple-touch-icon)"[^>]*\bhref="([^"]+)"/g),
+        ...html.matchAll(/<meta (?:property="og:image"|name="twitter:image") content="([^"]+)"/g),
     ].map((match) => new URL(match[1] ?? '', site.base).href);
     const images = [...html.matchAll(/<img\b[^>]*>/g)].map((match) => match[0]);
     return [
@@ -157,7 +162,7 @@ function sourceProblems(html: string, site: Site): readonly string[] {
             .filter((url) => !(url.startsWith(site.base) && site.files.has(url.slice(site.base.length))))
             .map((url) => `it loads ${url}, which the site does not have`),
         ...(/<[^>]+\sstyle="/.test(html) ? ['it has an inline style'] : []),
-        ...(/<script>|<style/.test(html) ? ['it has an inline script or stylesheet'] : []),
+        ...(INLINE_CODE.test(html) ? ['it has an inline script or stylesheet'] : []),
         ...images
             .filter((image) => !(/\salt[\s=>]/.test(image) && /\swidth="/.test(image) && /\sheight="/.test(image)))
             .map((image) => `${image} lacks its alternative text or its size`),

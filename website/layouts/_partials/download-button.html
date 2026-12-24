@@ -3,14 +3,18 @@
 {{- $downloads := (site.GetPage "/download").RelPermalink -}}
 {{- $files := dict -}}
 {{- range $release.assets }}{{ $files = merge $files (dict .name .url) }}{{ end -}}
-{{- $version := $release.version -}}
+{{- $offered := dict -}}
+{{- range $place, $name := dict "macosArm64" "TRC-%s-mac-arm64.dmg" "macosX64" "TRC-%s-mac-x64.dmg" "windowsArm64" "TRC-%s-win-arm64-setup.exe" "windowsX64" "TRC-%s-win-x64-setup.exe" -}}
+    {{- $file := printf $name $release.version -}}
+    {{- with index $files $file }}{{ $offered = merge $offered (dict $place .) }}{{ else }}{{ errorf "the release has no file %s" $file }}{{ end -}}
+{{- end -}}
 <div class="download" data-download
-    data-macos-arm64="{{ index $files (printf "TRC-%s-mac-arm64.dmg" $version) }}"
-    data-macos-x64="{{ index $files (printf "TRC-%s-mac-x64.dmg" $version) }}"
-    data-windows-arm64="{{ index $files (printf "TRC-%s-win-arm64-setup.exe" $version) }}"
-    data-windows-x64="{{ index $files (printf "TRC-%s-win-x64-setup.exe" $version) }}"
+    data-macos-arm64="{{ $offered.macosArm64 }}"
+    data-macos-x64="{{ $offered.macosX64 }}"
+    data-windows-arm64="{{ $offered.windowsArm64 }}"
+    data-windows-x64="{{ $offered.windowsX64 }}"
     data-linux="{{ $downloads }}#linux">
-    <a class="button" href="{{ $downloads }}#macos">Choose your download</a>
+    <a class="button" href="{{ $downloads }}{{ if eq .RelPermalink $downloads }}#{{ (index .Params.systems 0).id }}{{ end }}">Choose your download</a>
     <p class="download-note" hidden></p>
     {{- if ne .RelPermalink $downloads }}
     <p><a href="{{ $downloads }}">All downloads, for every system</a></p>

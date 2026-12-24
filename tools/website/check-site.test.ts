@@ -10,9 +10,9 @@ function page(body: string, head = ''): string {
         `<meta name="description" content="${DESCRIPTION}"><link rel="canonical" href="${BASE}a/">` +
         '<meta property="og:type" content="article"><meta property="og:title" content="A">' +
         '<meta property="og:description" content="B"><meta property="og:url" content="C">' +
-        '<meta property="og:site_name" content="D"><meta property="og:image" content="E">' +
+        '<meta property="og:site_name" content="D"><meta property="og:image" content="https://example.com/app/icon.svg">' +
         '<meta property="og:image:alt" content="F"><meta name="twitter:card" content="summary_large_image">' +
-        '<meta name="twitter:image" content="G"><script type="application/ld+json">{"@graph":[{}]}</script>' +
+        '<meta name="twitter:image" content="https://example.com/app/icon.svg"><script type="application/ld+json">{"@graph":[{}]}</script>' +
         `${head}</head><body><h1 id="top">A</h1>${body}</body></html>`
     );
 }
@@ -52,6 +52,9 @@ describe('pageProblems: what keeps the website from being published (US-8.1)', (
         ],
         ['an inline style', '<p style="color:red">x</p>', /inline style/],
         ['an inline script', '<script>alert(1)</script>', /inline script/],
+        ['an inline module', '<script type="module">alert(1)</script>', /inline script/],
+        ['an inline handler', '<p onclick="go()">x</p>', /inline script/],
+        ['a link that runs a script', '<a href="javascript:go()">x</a>', /inline script/],
     ])('finds %s', (_what, body, problem) => {
         expect(problems(page(body)).join('\n')).toMatch(problem);
     });
@@ -61,6 +64,9 @@ describe('pageProblems: what keeps the website from being published (US-8.1)', (
             .replace(/<meta property="og:image" [^>]*>/, '')
             .replace(BASE, 'https://example.com/');
         expect(problems(bare)).toEqual(['it lacks og:image', 'its canonical address is https://example.com/a/']);
+        expect(problems(page('').replace(/icon.svg/, 'gone.png'))).toEqual([
+            `it loads ${BASE}gone.png, which the site does not have`,
+        ]);
         expect(problems(page('').replace(DESCRIPTION, 'Short.'))).toEqual(['its description has 6 characters']);
     });
 });

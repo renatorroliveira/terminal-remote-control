@@ -45,6 +45,7 @@ Upstream states were checked on 2026-12-22. We have reported none of these ourse
 | [The PRIMARY selection loses line breaks or isn't written (Linux)](chromium/linux-primary-selection.md)                               | Input         | Linux    | Not reported                  |
 | [A canvas font that starts with a space is ignored](chromium/canvas-font-leading-space.md)                                            | Drawing       | All      | Fixed, newer version          |
 | [A fully transparent window draws about once a second (X11)](chromium/x11-transparent-window-slow-frames.md)                          | Tests         | Linux    | Not reported                  |
+| [A tagged PDF that Chromium prints doesn't meet PDF/UA](chromium/printed-pdf-not-pdf-ua.md)                                           | Accessibility | All      | Open, in part                 |
 
 ### Electron
 

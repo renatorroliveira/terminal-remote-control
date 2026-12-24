@@ -1585,8 +1585,9 @@ Acceptance criteria:
 2. The site meets WCAG 2.2 AA and the A11Y-11 requirements for application
    surfaces that apply to web pages; it sets no cookies and loads nothing from
    third parties.
-3. The release workflow publishes the site's release entry together with the
-   GitHub Release, from the same commit.
+3. The release workflow publishes the site's release entry right after the
+   GitHub Release, from `main`, where only the commit that starts the next
+   development version follows the release's.
 4. The home page says what the product is, why it exists and what it does,
    offers the download for the visitor's system as well as the browser can tell
    which, and never needs a script for it. Every page is static HTML with the

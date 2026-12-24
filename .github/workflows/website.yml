@@ -2,8 +2,9 @@ name: website
 
 # Builds the website with the pinned Hugo and checks every page, for each pull request and each push to main, and publishes it
 # to GitHub Pages from main (US-8.1, P-151, P-152). The release workflow calls it after a release, as its push starts no
-# workflow, so the site always offers the latest version. The build job runs the dependencies' code and may only read; the
-# deploy job, which may publish, runs none.
+# workflow, so the site always offers the latest version. The build job installs no dependency, so none can change what is
+# published; the check job, which runs their code, reads what the build made; and the deploy job, which may publish, runs
+# nothing of ours.
 on:
     push:
         branches: [main]
@@ -14,42 +15,62 @@ on:
 permissions:
     contents: read
 
-# One publication at a time, and none is stopped halfway. A pull request's builds replace each other.
+# One publication at a time, and none is stopped halfway. Another branch's or a pull request's builds replace each other.
 concurrency:
-    group: website-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
-    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    group: website-${{ github.ref == 'refs/heads/main' && 'pages' || github.ref }}
+    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
     build:
-        name: build and check
+        name: build
         runs-on: ubuntu-24.04
-        timeout-minutes: 15
+        timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   # After a release, main has the release commit, which the calling run started before. The whole
                   # history dates each page.
-                  ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+                  ref: ${{ github.ref == 'refs/heads/main' && 'main' || github.sha }}
                   fetch-depth: 0
                   persist-credentials: false
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version: 24
-            - run: corepack enable pnpm
-            - run: pnpm install --frozen-lockfile --ignore-scripts
-            - run: pnpm exec playwright install --with-deps chromium-headless-shell
-            - run: pnpm site
+            - run: node tools/website/build.ts
               env:
                   GITHUB_TOKEN: ${{ github.token }}
-            - run: pnpm site:check
-            - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-              uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+            - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
               with:
                   path: website/public
 
+    check:
+        name: check every page in Chromium
+        needs: build
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.ref == 'refs/heads/main' && 'main' || github.sha }}
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: github-pages
+                  path: ${{ runner.temp }}/pages
+            - run: |
+                  mkdir "$RUNNER_TEMP/site"
+                  tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C "$RUNNER_TEMP/site"
+            - run: corepack enable pnpm
+            - run: pnpm install --frozen-lockfile --ignore-scripts
+            - run: pnpm exec playwright install --with-deps chromium-headless-shell
+            - run: pnpm site:check "$RUNNER_TEMP/site"
+
     deploy:
         name: publish to GitHub Pages
-        needs: build
+        needs: [build, check]
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         runs-on: ubuntu-24.04
         timeout-minutes: 15

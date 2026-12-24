@@ -1,7 +1,7 @@
 /**
  * Checks every page of the built website in Chromium (US-8.1.2, A11Y-07): axe finds no violation of WCAG 2.2 AA in the dark,
- * the light and the high-contrast colors, nothing scrolls sideways at 320 CSS pixels, as at 400% zoom, no text is lost with
- * the user's own spacing, and the page loads everything it asks for without an error. Run `pnpm site:check` after `pnpm site`.
+ * the light and the high-contrast colors, nothing scrolls sideways at 320 CSS pixels, as at 400% zoom, with the user's own
+ * spacing either, and the page loads everything it asks for without an error, under its own CSP. Run `pnpm site:check` after `pnpm site`.
  */
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -12,7 +12,10 @@ import { type Browser, type BrowserContextOptions, chromium, type Page } from 'p
 import { readSite } from './check-site.ts';
 
 const OUTPUT = resolve(process.argv[2] ?? resolve(import.meta.dirname, '../../website/public'));
-const AXE = createRequire(resolve(import.meta.dirname, '../../apps/desktop/package.json')).resolve('axe-core');
+const AXE = readFileSync(
+    createRequire(resolve(import.meta.dirname, '../../apps/desktop/package.json')).resolve('axe-core'),
+    'utf8',
+);
 const TYPES: Readonly<Record<string, string>> = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css',
@@ -35,10 +38,11 @@ const VIEWS: Readonly<Record<string, BrowserContextOptions>> = {
     'forced colors': { forcedColors: 'active', viewport: { width: 1280, height: 900 } },
     narrow: { colorScheme: 'dark', viewport: { width: 320, height: 640 } },
 };
-/** The least a page must bear when readers set their own spacing (WCAG 1.4.12). */
-const SPACING =
-    '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }' +
-    'p { margin-bottom: 2em !important }';
+/** Adds the least spacing of their own that readers may set (WCAG 1.4.12), in a way that the page's CSP allows. */
+const SPACE_OUT = `const spacing = new CSSStyleSheet();
+    spacing.replaceSync('* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }' +
+        'p { margin-bottom: 2em !important }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, spacing];`;
 
 /** Serves the built site on this computer, under the folder its address names. */
 async function serve(folder: string, prefix: string, files: ReadonlySet<string>): Promise<Server> {
@@ -57,7 +61,7 @@ async function serve(folder: string, prefix: string, files: ReadonlySet<string>)
 }
 
 async function pageProblems(page: Page, view: string): Promise<readonly string[]> {
-    await page.addScriptTag({ path: AXE }).catch(() => undefined);
+    await page.evaluate(AXE);
     const violations = await page.evaluate<readonly string[]>(FIND_VIOLATIONS);
     const sideways = view === 'narrow' ? await sidewaysProblems(page) : [];
     return [...violations, ...sideways];
@@ -68,7 +72,7 @@ async function sidewaysProblems(page: Page): Promise<readonly string[]> {
     const wider = (): Promise<number> =>
         page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth');
     const plain = await wider();
-    await page.addStyleTag({ content: SPACING });
+    await page.evaluate(SPACE_OUT);
     const spaced = await wider();
     return [
         ...(plain > 0 ? [`it scrolls sideways by ${plain} pixels`] : []),
@@ -78,8 +82,7 @@ async function sidewaysProblems(page: Page): Promise<readonly string[]> {
 
 /** The problems of every page in one view, each naming the page and the view. */
 async function checkView(browser: Browser, view: string, addresses: readonly string[]): Promise<readonly string[]> {
-    // The page's own CSP refuses the checks' script and style; nothing else is let through, as each load is reported.
-    const context = await browser.newContext({ ...VIEWS[view], bypassCSP: true });
+    const context = await browser.newContext(VIEWS[view]);
     const page = await context.newPage();
     const problems: string[] = [];
     const say = (problem: string): number => problems.push(`${new URL(page.url()).pathname} (${view}): ${problem}`);

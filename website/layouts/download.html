@@ -10,6 +10,10 @@
 </div>
 <div class="panels">
     <div class="span-8 home-main">
+        <section class="panel" aria-labelledby="for-you">
+            <h2 class="panel-title" id="for-you">For this computer</h2>
+            {{ partial "download-button.html" . }}
+        </section>
         {{- range .Params.systems }}
         <section class="panel" aria-labelledby="{{ .id }}">
             <h2 class="panel-title" id="{{ .id }}">{{ .title }}</h2>
@@ -46,10 +50,6 @@
         </section>
     </div>
     <div class="span-4 home-side">
-        <section class="panel" aria-labelledby="for-you">
-            <h2 class="panel-title" id="for-you">For this computer</h2>
-            {{ partial "download-button.html" . }}
-        </section>
         <section class="panel" aria-labelledby="also">
             <h2 class="panel-title" id="also">Also in this release</h2>
             <ul class="link-list" role="list">

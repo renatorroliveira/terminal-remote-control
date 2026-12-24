@@ -281,7 +281,7 @@ jobs:
                   zip --quiet -X --recurse-paths "$RUNNER_TEMP/guide/$NAME-man-pages.zip" "$NAME-man-pages"
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: packages-guide
+                  name: guide
                   path: ${{ runner.temp }}/guide
                   if-no-files-found: error
 
@@ -309,6 +309,14 @@ jobs:
                   pattern: packages*
                   merge-multiple: true
                   path: ${{ runner.temp }}/packages
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: guide
+                  path: ${{ runner.temp }}/guide
+            # Only its two files, so that nothing the guide's job made can take a package's place.
+            - run: mv "$RUNNER_TEMP/guide/$NAME-user-guide.pdf" "$RUNNER_TEMP/guide/$NAME-man-pages.zip" "$RUNNER_TEMP/packages"
+              env:
+                  NAME: terminal-remote-control-${{ needs.prepare.outputs.version }}
             - run: node tools/release/publish.ts "$VERSION" "$RUNNER_TEMP/release/notes.md" "$RUNNER_TEMP/packages"
               env:
                   VERSION: ${{ needs.prepare.outputs.version }}
