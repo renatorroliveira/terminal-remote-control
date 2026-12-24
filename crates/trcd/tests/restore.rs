@@ -6,13 +6,14 @@
 mod support;
 
 use std::collections::BTreeMap;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use support::{AppClient, Installed, kill_matching, prompted, stop};
 use trc_protocol::{
-    AttachMode, ClientMessage, CreateSessionSpec, EndCause, ServerMessage, SessionChange, SessionId, SessionInfo,
-    SessionOptions, SessionState, TerminalSize,
+    AttachMode, ClientMessage, CreateSessionSpec, EndCause, ResyncKind, ServerMessage, SessionChange, SessionId,
+    SessionInfo, SessionOptions, SessionState, TerminalSize,
 };
 
 const SIZE: TerminalSize = TerminalSize { cols: 80, rows: 24 };
@@ -75,6 +76,15 @@ async fn print_saved(client: &mut AppClient, installed: &Installed, stream: u32,
         assert!(started.elapsed() < Duration::from_secs(15), "{marker} was not saved");
         client.pause(Duration::from_millis(100)).await;
     }
+}
+
+/// Has every holder started from now on take half a second longer, by putting a script in the daemon's place.
+fn delay_new_holders(installed: &Installed) {
+    let real = installed.binary.with_file_name("trcd-real");
+    std::fs::rename(&installed.binary, &real).unwrap();
+    let script = format!("#!/bin/sh\nsleep 0.5\nexec '{}' \"$@\"\n", real.display());
+    std::fs::write(&installed.binary, script).unwrap();
+    std::fs::set_permissions(&installed.binary, std::fs::Permissions::from_mode(0o700)).unwrap();
 }
 
 /// Kills every holder of this install at once, as a reboot or a logout that ends user processes does, and waits until
@@ -150,6 +160,185 @@ async fn restores_a_session_whose_holder_was_killed_with_its_scrollback_below_a_
     client.input(stream, "echo TRC-AFTER-$((40+2))\r");
     client.until(|c| c.text(stream).contains("TRC-AFTER-42")).await;
     assert!(running.pid.is_some());
+    stop(core);
+}
+
+/// An app stays attached through its session's restore: it starts over with the restored screen on the stream it has, and
+/// typing goes on there. Without that the terminal stays frozen while what the user types runs unseen.
+#[tokio::test]
+async fn an_attached_app_follows_its_session_through_a_restore() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+    let session = create(&mut client, 1, spec("build", None, None)).await;
+    let stream = attach(&mut client, 2, &session.id).await;
+    print_saved(&mut client, &installed, stream, &session.id, "TRC-BEFORE").await;
+    let early = installed.base.join("typed-early");
+    delay_new_holders(&installed);
+    kill_holders(&installed);
+    client.input(stream, &format!("touch '{}'\r", early.display()));
+    let ServerMessage::Resync { kind, .. } = client
+        .take(|m| matches!(m, ServerMessage::Resync { stream: s, .. } if *s == stream))
+        .await
+    else {
+        unreachable!()
+    };
+    assert_eq!(kind, ResyncKind::Full);
+    client.output.clear();
+    client
+        .until(|c| c.text(stream).contains("Previous processes ended.") && prompted(&c.text(stream)))
+        .await;
+    assert!(client.text(stream).contains("TRC-BEFORE-42"), "{}", client.text(stream));
+    client.input(stream, "echo TRC-AFTER-$((40+2))\r");
+    client.until(|c| c.text(stream).contains("TRC-AFTER-42")).await;
+    assert!(
+        !early.exists(),
+        "what was typed before the app heard of the restore ran in the new shell"
+    );
+    stop(core);
+}
+
+/// A protocol 1 app knows no resync, so the reset that starts its new screen comes with the output.
+#[tokio::test]
+async fn a_protocol_1_app_follows_its_session_through_a_restore() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted(&installed.core_socket()).await;
+    let session = create(&mut client, 1, spec("build", None, None)).await;
+    let stream = attach(&mut client, 2, &session.id).await;
+    print_saved(&mut client, &installed, stream, &session.id, "TRC-BEFORE").await;
+    client.output.clear();
+    kill_holders(&installed);
+    client
+        .until(|c| c.text(stream).contains("Previous processes ended.") && prompted(&c.text(stream)))
+        .await;
+    assert!(client.text(stream).starts_with("\x1bc"), "{}", client.text(stream));
+    client.input(stream, "echo TRC-AFTER-$((40+2))\r");
+    client.until(|c| c.text(stream).contains("TRC-AFTER-42")).await;
+    stop(core);
+}
+
+#[tokio::test]
+async fn answers_an_attach_that_waited_when_the_holder_died() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+    let session = create(&mut client, 1, spec("build", None, None)).await;
+    until_updated(&mut client, |info| info.state == SessionState::Running).await;
+    for pid in pids_matching(&format!("{} holder", installed.binary.display())) {
+        rustix::process::kill_process(pid, rustix::process::Signal::STOP).unwrap();
+    }
+    client.send(&ClientMessage::Attach {
+        request_id: 2,
+        session: session.id.clone(),
+        mode: AttachMode::Full,
+        from_offset: None,
+    });
+    client.pause(Duration::from_millis(200)).await;
+    kill_holders(&installed);
+    let ServerMessage::Attached { stream, .. } = client
+        .take(|m| matches!(m, ServerMessage::Attached { request_id: 2, .. }))
+        .await
+    else {
+        unreachable!()
+    };
+    client.until(|c| prompted(&c.text(stream))).await;
+    stop(core);
+}
+
+/// A holder that keeps ending leaves its session failed; Restart brings it back to the app that is still attached.
+#[tokio::test]
+async fn an_attached_app_follows_a_restart_of_a_session_whose_holder_kept_ending() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+    let session = create(&mut client, 1, spec("build", None, None)).await;
+    let stream = attach(&mut client, 2, &session.id).await;
+    for ending in 1..=MAX_ENDINGS {
+        kill_holders(&installed);
+        if ending < MAX_ENDINGS {
+            until_updated(&mut client, |info| info.state == SessionState::Running).await;
+        }
+    }
+    until_updated(&mut client, |info| info.state == SessionState::FailedToStart).await;
+    client.settle().await;
+    client.output.clear();
+    client.send(&ClientMessage::Restart {
+        request_id: 3,
+        session: session.id.clone(),
+    });
+    client
+        .until(|c| c.text(stream).contains("[Restarted at ") && prompted(&c.text(stream)))
+        .await;
+    client.input(stream, "echo TRC-AFTER-$((40+2))\r");
+    client.until(|c| c.text(stream).contains("TRC-AFTER-42")).await;
+    stop(core);
+}
+
+/// A session being closed takes no Stop or Restart: either would call the close off in the holder, while the record
+/// still says closed, so the next core would end the restarted shell and delete the session's data.
+#[tokio::test]
+async fn a_session_being_closed_refuses_stop_and_restart() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+    let session = create(&mut client, 1, spec("stubborn", None, None)).await;
+    let stream = attach(&mut client, 2, &session.id).await;
+    client.input(stream, "trap '' HUP TERM; echo TRC-READY-$((40+2))\r");
+    client.until(|c| c.text(stream).contains("TRC-READY-42")).await;
+    let id = session.id.clone();
+    client.send(&ClientMessage::Close {
+        request_id: 3,
+        session: id.clone(),
+    });
+    client.send(&ClientMessage::Restart {
+        request_id: 4,
+        session: id.clone(),
+    });
+    client.send(&ClientMessage::Stop {
+        request_id: 5,
+        session: id.clone(),
+        grace_ms: Some(100),
+    });
+    for request in [4, 5] {
+        let answer = client
+            .take(|m| match m {
+                ServerMessage::Error { request_id, .. } => *request_id == Some(request),
+                ServerMessage::Done { request_id } => *request_id == request,
+                _ => false,
+            })
+            .await;
+        assert!(matches!(answer, ServerMessage::Error { .. }), "{answer:?}");
+    }
+    kill_holders(&installed);
+    client
+        .take(|m| matches!(m, ServerMessage::SessionEvent { change: SessionChange::Closed { session_id } } if *session_id == id))
+        .await;
+    stop(core);
+}
+
+/// A restored session has the size it had, not the one it was created with, so its history is laid out as it was.
+#[tokio::test]
+async fn restores_a_session_at_its_last_size() {
+    let installed = Installed::new();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted_with(&installed.core_socket(), 3).await;
+    let session = create(&mut client, 1, spec("wide", None, None)).await;
+    let stream = attach(&mut client, 2, &session.id).await;
+    let size = TerminalSize { cols: 132, rows: 50 };
+    client.send(&ClientMessage::Resize {
+        request_id: 3,
+        session: session.id.clone(),
+        size,
+    });
+    until_updated(&mut client, |info| info.size == size).await;
+    kill_holders(&installed);
+    client
+        .until(|c| c.text(stream).contains("Previous processes ended."))
+        .await;
+    client.settle().await;
+    client.input(stream, "stty size\r");
+    client.until(|c| c.text(stream).contains("50 132")).await;
     stop(core);
 }
 

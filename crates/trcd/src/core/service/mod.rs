@@ -83,6 +83,8 @@ pub struct Core {
     registry: Registry,
     clients: BTreeMap<ClientId, ClientLink>,
     holders: BTreeMap<SessionId, HolderLink>,
+    /// The clients still attached to a session whose holder ended, for its next holder to take over.
+    stranded: BTreeMap<SessionId, Vec<Attachment>>,
     events_tx: mpsc::Sender<CoreEvent>,
     events: mpsc::Receiver<CoreEvent>,
     next_client: ClientId,
@@ -132,6 +134,9 @@ struct Attachment {
     stream: u32,
     /// The `attach` request still waiting for the holder's answer.
     request: Option<u32>,
+    /// Whether a new holder is taking the client over from one that ended and has not answered yet. The client still shows
+    /// the old holder's output then, so what it types is dropped: the user has not seen the shell it would run in.
+    returning: bool,
 }
 
 struct HolderLink {
@@ -187,6 +192,7 @@ impl Core {
             registry: Registry::default(),
             clients: BTreeMap::new(),
             holders: BTreeMap::new(),
+            stranded: BTreeMap::new(),
             events_tx,
             events,
             next_client: 1,
@@ -360,7 +366,8 @@ impl Core {
     }
 
     /// Starts a holder for `session`, bringing it back from its saved scrollback when `restore` says how;
-    /// `start` and the other queued commands reach it once it is connected.
+    /// `start` and the other queued commands reach it once it is connected. It takes over the clients that a holder which
+    /// ended left attached to the session.
     fn launch(&mut self, session: SessionId, spec: HolderSpec, name: Option<String>, restore: Option<HolderRestore>) {
         let spec = HolderSpec {
             integration_dir: self.context.integration_dir.clone(),
@@ -376,6 +383,7 @@ impl Core {
             link.pending.extend(control_frame(&HolderCommand::Name { name }));
         }
         self.holders.insert(session.clone(), link);
+        self.take_over_stranded(&session);
         let socket = self.context.run.holder_socket(&session);
         let binary = self.context.binary.clone();
         #[cfg(unix)]

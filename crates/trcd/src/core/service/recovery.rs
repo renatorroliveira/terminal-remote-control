@@ -177,7 +177,7 @@ impl Core {
         spec.data_dir = Some(self.context.store.session_dir(&info.id).to_string_lossy().into_owned());
         let restore = match plan {
             Recovery::Restore { after_host_restart } => restoring(&mut info, &mut spec, after_host_restart, now),
-            Recovery::Keep { ended } => kept(&mut info, ended, now),
+            Recovery::Keep { ended } => kept(&mut info, &mut spec, ended, now),
         };
         Recovered {
             record: SessionRecord {
@@ -196,11 +196,12 @@ struct Recovered {
     restore: HolderRestore,
 }
 
-/// Sets a session up to start its shell again in its last folder, which its new holder checks first and gives up for
+/// Sets a session up to start its shell again at its last size, as its history is laid out, and in its last folder, which its new holder checks first and gives up for
 /// the home folder, with a line that says why, when it is gone or, on Windows, leads off the drive letters (SEC-06):
 /// looking at it here would hold up the core, and every session with it, on a slow drive.
 fn restoring(info: &mut SessionInfo, spec: &mut HolderSpec, after_host_restart: bool, now: u64) -> HolderRestore {
     let lines = vec![restore_marker(after_host_restart, now)];
+    spec.size = info.size;
     if let Some(folder) = info.cwd.clone().or_else(|| spec.cwd.clone()) {
         spec.cwd = Some(folder);
         spec.cwd_reported = true;
@@ -224,8 +225,9 @@ fn restoring(info: &mut SessionInfo, spec: &mut HolderSpec, after_host_restart: 
 }
 
 /// Keeps a session ended: one that was running says what ended its processes, below its saved scrollback.
-fn kept(info: &mut SessionInfo, ended: Option<EndCause>, now: u64) -> HolderRestore {
+fn kept(info: &mut SessionInfo, spec: &mut HolderSpec, ended: Option<EndCause>, now: u64) -> HolderRestore {
     let lines = ended.map(|cause| ended_marker(cause, now)).into_iter().collect();
+    spec.size = info.size;
     if let Some(cause) = ended {
         info.state = SessionState::Exited;
         info.exit = Some(ended_exit(cause));

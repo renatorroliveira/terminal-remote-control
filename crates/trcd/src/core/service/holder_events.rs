@@ -25,14 +25,15 @@ impl Core {
     }
 
     pub(super) fn on_holder_failed(&mut self, session: &SessionId, reason: &str) {
-        self.holders.remove(session);
+        self.strand_attachments(session);
         tracing::warn!(session = %session.0, error = reason, "holder failed to start");
-        let Some(record) = self.registry.get_mut(session) else {
-            return;
-        };
-        if record.closing {
+        if self.registry.get(session).is_some_and(|record| record.closing) {
             return self.forget(session);
         }
+        self.refuse_waiting_attaches(session);
+        let Some(record) = self.registry.get_mut(session) else {
+            return self.drop_attachments(session);
+        };
         record.info.state = SessionState::FailedToStart;
         record.info.failure = Some(format!("the session process could not start: {reason}"));
         record.info.pid = None;
@@ -52,14 +53,13 @@ impl Core {
     }
 
     pub(super) fn on_holder_closed(&mut self, session: &SessionId) {
-        self.holders.remove(session);
+        self.strand_attachments(session);
         let Some(record) = self.registry.get_mut(session) else {
-            return;
+            return self.drop_attachments(session);
         };
         if record.closing {
             return self.forget(session);
         }
-        self.drop_attachments(session);
         let _ = crate::ipc::remove_endpoint(&self.context.run.holder_socket(session));
         if self.ended_holders.may_return(session, now_millis()) {
             self.recover_in_place(session);

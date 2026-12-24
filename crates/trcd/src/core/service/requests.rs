@@ -177,7 +177,7 @@ impl Core {
                 request_id,
                 session,
                 grace_ms,
-            } => self.command_session(request_id, &session, &HolderCommand::Stop { grace_ms }),
+            } => self.stop_session(request_id, &session, grace_ms),
             ClientMessage::Close { request_id, session } => self.close(request_id, &session),
             ClientMessage::Resize {
                 request_id,
@@ -323,6 +323,19 @@ impl Core {
         ServerMessage::Done { request_id }
     }
 
+    /// Stops a session's programs, unless the user has closed it: its holder would then keep the ended session instead of
+    /// going, while the record still says closed.
+    fn stop_session(&mut self, request_id: u32, session: &SessionId, grace_ms: Option<u32>) -> ServerMessage {
+        if self.is_closing(session) {
+            return unknown(request_id);
+        }
+        self.command_session(request_id, session, &HolderCommand::Stop { grace_ms })
+    }
+
+    fn is_closing(&self, session: &SessionId) -> bool {
+        self.registry.get(session).is_some_and(|record| record.closing)
+    }
+
     /// Restarts a session. A holder from before holder protocol 5, TRC 0.8.0's, starts the shell again in the folder
     /// its shell last reported without checking it, which terminal output can forge (SEC-06), so on Windows the core
     /// restarts such a session only as `restart_guard` allows, and answers later.
@@ -383,12 +396,13 @@ impl Core {
         self.reply(client, &reply);
     }
 
-    /// Restarts a session's shell; one without a holder gets a new one that first shows its saved scrollback.
+    /// Restarts a session's shell; one without a holder gets a new one that first shows its saved scrollback. One the user
+    /// has closed is gone already: restarted, its record would still say closed, and the next core would delete it.
     fn restart(&mut self, request_id: u32, session: &SessionId) -> ServerMessage {
         if self.removal.is_some() {
             return being_removed(request_id);
         }
-        let Some(record) = self.registry.get(session) else {
+        let Some(record) = self.registry.get(session).filter(|record| !record.closing) else {
             return unknown(request_id);
         };
         if !self.holders.contains_key(session) {

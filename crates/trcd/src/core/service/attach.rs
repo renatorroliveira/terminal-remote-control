@@ -2,11 +2,14 @@
 //! attachment of the same identifier. A holder protocol 1 session (an E1 holder) serves one client at a time, as E1 did.
 
 use trc_protocol::frame::{self, CREDIT_WINDOW, FrameKind};
-use trc_protocol::{DetachReason, ErrorCode, Replay, ServerMessage, SessionId};
+use trc_protocol::{DetachReason, ErrorCode, Replay, ResyncKind, ServerMessage, SessionId};
 
 use super::requests::error;
 use super::{Attachment, ClientId, Core, Route};
-use crate::holder::protocol::{HolderCommand, HolderEvent, SESSION_STREAM};
+use crate::holder::protocol::{HOLDER_PROTOCOL, HolderCommand, HolderEvent, SESSION_STREAM};
+
+/// The in-band reset that starts a protocol 1 client's new screen.
+const RESET: &[u8] = b"\x1bc";
 
 impl Core {
     /// Attaches a client to a session's output. A protocol 2 holder answers when it knows whether it replays the
@@ -79,11 +82,16 @@ impl Core {
         for route in routes {
             self.end_attachment(&route.session, route.attachment, client);
         }
+        for waiting in self.stranded.values_mut() {
+            waiting.retain(|target| target.client != client);
+        }
     }
 
-    /// Passes typed input on to the holder, as the client's attachment (INPUT never waits, NFR-03).
+    /// Passes typed input on to the holder, as the client's attachment (INPUT never waits, NFR-03), unless a new holder is
+    /// still taking the client over: that input was meant for the shell that ended.
     pub(super) fn forward_input(&mut self, client: ClientId, stream: u32, payload: &[u8]) {
         if let Some(route) = self.route(client, stream)
+            && !self.is_returning(&route)
             && let Ok(encoded) = frame::encode(FrameKind::Input, route.attachment, payload)
         {
             self.send_to_holder(&route.session, encoded);
@@ -116,7 +124,8 @@ impl Core {
     }
 
     /// Turns a holder's attachment event into the client's message: the delayed `attached` reply, or `synced`,
-    /// `resync` and `peerInput`, which only protocol 2 clients get.
+    /// `resync` and `peerInput`, which only protocol 2 clients get. A client taken over from a holder that ended asked for
+    /// nothing, so the new holder's answer tells it to start over instead.
     pub(super) fn on_attachment_event(&mut self, session: &SessionId, event: HolderEvent) {
         let Some((attachment, message)) = attachment_message(session, event) else {
             return;
@@ -130,7 +139,12 @@ impl Core {
         };
         let request = target.request.take();
         let (client, stream) = (target.client, target.stream);
+        let attached_now = matches!(message, ServerMessage::Attached { .. });
+        let returned = attached_now && std::mem::take(&mut target.returning);
         let proto = self.clients.get(&client).map_or(1, |link| link.proto);
+        if returned && request.is_none() {
+            return self.start_over(session, client, stream, proto);
+        }
         let reply = match message {
             ServerMessage::Attached { replay, .. } => {
                 let Some(request_id) = request else {
@@ -144,14 +158,84 @@ impl Core {
         self.reply(client, &reply);
     }
 
-    /// Ends every attachment of a session whose holder is gone; a client still waiting to attach is told.
+    /// Has a client replace what its terminal shows with the output that follows, the session's whole scrollback and
+    /// screen: with a resync, or for a protocol 1 client, which knows none, with an in-band reset.
+    fn start_over(&self, session: &SessionId, client: ClientId, stream: u32, proto: u32) {
+        if proto >= 2 {
+            let resync = ServerMessage::Resync {
+                session: session.clone(),
+                stream,
+                kind: ResyncKind::Full,
+            };
+            return self.reply(client, &resync);
+        }
+        if let (Some(link), Ok(reset)) = (
+            self.clients.get(&client),
+            frame::encode(FrameKind::Output, stream, RESET),
+        ) {
+            link.sender.send(reset);
+        }
+    }
+
+    /// Takes a session's holder, which ended, out of use, and keeps the clients attached to it for the next one: they go
+    /// on showing the session, and would otherwise type into a shell whose output they never get.
+    pub(super) fn strand_attachments(&mut self, session: &SessionId) {
+        let attachments = self.holders.remove(session).map(|holder| holder.attachments);
+        let mut left = attachments.unwrap_or_default().into_values().peekable();
+        if left.peek().is_some() {
+            self.stranded.entry(session.clone()).or_default().extend(left);
+        }
+    }
+
+    /// Attaches the clients that a holder which ended left behind to the session's new one, on the streams they have.
+    pub(super) fn take_over_stranded(&mut self, session: &SessionId) {
+        for target in self.stranded.remove(session).unwrap_or_default() {
+            let id = self.next_attachment(session, HOLDER_PROTOCOL);
+            let Some(link) = self.clients.get_mut(&target.client) else {
+                continue;
+            };
+            let legacy = link.proto < 2;
+            if let Some(route) = link.streams.get_mut(&target.stream) {
+                route.attachment = id;
+            }
+            if let Some(holder) = self.holders.get_mut(session) {
+                let returning = Attachment {
+                    returning: true,
+                    ..target
+                };
+                holder.attachments.insert(id, returning);
+            }
+            self.holder_command(
+                session,
+                &HolderCommand::Attach {
+                    credit: CREDIT_WINDOW,
+                    attachment: Some(id),
+                    from_offset: None,
+                    legacy,
+                },
+            );
+        }
+    }
+
+    /// Answers every client whose attach still waits for a holder that did not come back; the others stay, for a
+    /// Restart to take over.
+    pub(super) fn refuse_waiting_attaches(&mut self, session: &SessionId) {
+        let Some(waiting) = self.stranded.get_mut(session) else {
+            return;
+        };
+        let refused: Vec<Attachment> = waiting.extract_if(.., |target| target.request.is_some()).collect();
+        self.end_attachments(refused);
+    }
+
+    /// Ends every attachment of a session that is over; a client still waiting to attach is told.
     pub(super) fn drop_attachments(&mut self, session: &SessionId) {
-        let attachments = self
-            .holders
-            .get_mut(session)
-            .map(|holder| std::mem::take(&mut holder.attachments))
-            .unwrap_or_default();
-        for target in attachments.into_values() {
+        self.strand_attachments(session);
+        let left = self.stranded.remove(session).unwrap_or_default();
+        self.end_attachments(left);
+    }
+
+    fn end_attachments(&mut self, attachments: Vec<Attachment>) {
+        for target in attachments {
             if let Some(link) = self.clients.get_mut(&target.client) {
                 link.streams.remove(&target.stream);
             }
@@ -166,6 +250,14 @@ impl Core {
 
     fn route(&self, client: ClientId, stream: u32) -> Option<Route> {
         self.clients.get(&client)?.streams.get(&stream).cloned()
+    }
+
+    /// Whether a new holder has yet to answer that it took this attachment over.
+    fn is_returning(&self, route: &Route) -> bool {
+        self.holders
+            .get(&route.session)
+            .and_then(|holder| holder.attachments.get(&route.attachment))
+            .is_some_and(|target| target.returning)
     }
 
     fn next_attachment(&mut self, session: &SessionId, holder_proto: u32) -> u32 {
@@ -202,6 +294,7 @@ impl Core {
                     client,
                     stream,
                     request,
+                    returning: false,
                 },
             );
         }
@@ -225,6 +318,9 @@ impl Core {
                 link.streams.remove(&stream);
             }
             self.end_attachment(session, route.attachment, client);
+        }
+        if let Some(waiting) = self.stranded.get_mut(session) {
+            waiting.retain(|target| target.client != client);
         }
     }
 
