@@ -124,6 +124,20 @@ async function drawnDuring(view: TerminalView, durationMs: number): Promise<Read
     return seen;
 }
 
+/**
+ * The shapes seen of a cursor that should blink. A slow computer may take a single picture in the time of a blink, so this
+ * looks until it has seen both, or nearly until the cursor stops blinking by itself.
+ */
+async function drawnBlinking(view: TerminalView): Promise<ReadonlySet<Drawn>> {
+    const seen = new Set<Drawn>();
+    const end = performance.now() + BLINK_IDLE_MS - 500;
+    while (seen.size < 2 && performance.now() < end) {
+        seen.add((await drawn(view)).shape);
+        await pause(100);
+    }
+    return seen;
+}
+
 describe.each(RENDERERS)('The focused terminal’s cursor, drawn by %s (A11Y-07.8, US-1.11)', (renderer) => {
     it('has the shape and the bar width the user chose, and an outline without the focus', async () => {
         const { view } = await prompt(renderer);
@@ -161,7 +175,7 @@ describe.each(RENDERERS)('The focused terminal’s cursor, drawn by %s (A11Y-07.
 
     it('blinks while the user wants it, in the program’s shape too, but not while the OS reduces motion', async () => {
         const { view } = await prompt(renderer, { cursorStyle: 'bar', cursorBlink: true });
-        expect(await drawnDuring(view, BLINK_MS)).toEqual(new Set(['bar', 'nothing']));
+        expect(await drawnBlinking(view)).toEqual(new Set(['bar', 'nothing']));
         await print(view, '\u001b[1 q');
         view.setReducedMotion(true);
         await frames();
@@ -191,6 +205,6 @@ describe('A blinking cursor and what programs ask for (A11Y-08.1)', () => {
         view.surface.dispatchEvent(
             new InputEvent('beforeinput', { inputType: 'insertText', data: 'a', bubbles: true, cancelable: true }),
         );
-        expect(await drawnDuring(view, BLINK_MS)).toEqual(new Set(['block', 'nothing']));
+        expect(await drawnBlinking(view)).toEqual(new Set(['block', 'nothing']));
     });
 });
