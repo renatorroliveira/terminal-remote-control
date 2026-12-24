@@ -69,16 +69,17 @@ Upstream states were checked on 2026-12-22. We have reported none of these ourse
 
 ### xterm.js, which draws the terminal
 
-| Issue                                                                                                | Area          | Platform | State                |
-| ---------------------------------------------------------------------------------------------------- | ------------- | -------- | -------------------- |
-| [Screen reader mode doesn't give the system real text](xterm-js/screen-reader-mode-limits.md)        | Accessibility | All      | Open, in part        |
-| [Dim text misses the minimum contrast](xterm-js/dim-text-half-contrast.md)                           | Accessibility | All      | Open                 |
-| [No cursor is drawn until xterm.js itself has had the focus](xterm-js/no-cursor-before-focus.md)     | Accessibility | All      | Fixed, newer version |
-| [Letters are cut off with fonts of a fractional width](xterm-js/glyph-advance-floored.md)            | Drawing       | All      | Open                 |
-| [A resize is drawn late while the terminal is out of view](xterm-js/resize-not-drawn-out-of-view.md) | Drawing       | All      | Not searched         |
-| [xterm.js's layers can cover the page's own elements](xterm-js/layers-cover-the-page.md)             | Drawing       | All      | Not reported         |
-| [Every marker makes every new line slower](xterm-js/markers-slow-every-line.md)                      | Speed         | All      | Not reported         |
-| [A strict content security policy breaks xterm.js](xterm-js/needs-inline-styles.md)                  | Security      | All      | Open                 |
+| Issue                                                                                                                | Area          | Platform | State                |
+| -------------------------------------------------------------------------------------------------------------------- | ------------- | -------- | -------------------- |
+| [Screen reader mode doesn't give the system real text](xterm-js/screen-reader-mode-limits.md)                        | Accessibility | All      | Open, in part        |
+| [Dim text misses the minimum contrast](xterm-js/dim-text-half-contrast.md)                                           | Accessibility | All      | Open                 |
+| [No cursor is drawn until xterm.js itself has had the focus](xterm-js/no-cursor-before-focus.md)                     | Accessibility | All      | Fixed, newer version |
+| [The cursor is drawn as unfocused while another element takes the input](xterm-js/cursor-ignores-focus-elsewhere.md) | Accessibility | All      | Not reported         |
+| [Letters are cut off with fonts of a fractional width](xterm-js/glyph-advance-floored.md)                            | Drawing       | All      | Open                 |
+| [A resize is drawn late while the terminal is out of view](xterm-js/resize-not-drawn-out-of-view.md)                 | Drawing       | All      | Not searched         |
+| [xterm.js's layers can cover the page's own elements](xterm-js/layers-cover-the-page.md)                             | Drawing       | All      | Not reported         |
+| [Every marker makes every new line slower](xterm-js/markers-slow-every-line.md)                                      | Speed         | All      | Not reported         |
+| [A strict content security policy breaks xterm.js](xterm-js/needs-inline-styles.md)                                  | Security      | All      | Open                 |
 
 ### React Aria, the interface components
 

@@ -4,7 +4,7 @@ Terminal Remote Control (TRC) runs terminal sessions on your own Mac, Windows or
 macOS hosts, and shows them in one accessible window, on macOS, Windows or Linux. The sessions belong to a small daemon, `trcd`, that the app installs for your user
 on each computer, so a session keeps running when you quit the app or lose the network.
 
-This guide covers version 0.9, which brings the Linux app. It gives the macOS keys; [On Windows](#on-windows) and
+This guide covers version 0.10. It gives the macOS keys; [On Windows](#on-windows) and
 [On Linux](#on-linux) have the requirements, install, keys and This computer of those apps. [What's not there yet](#whats-not-there-yet) lists what later
 releases add.
 
@@ -133,7 +133,8 @@ The sidebar's Hosts section has the New host field, with Add host to its right.
 1. Type the host as you would after `ssh`: an alias from your SSH config (`devbox`), or `user@host`,
    `host:port` or `user@host:port`. As you type, TRC offers hosts you added before and the `Host` entries of your
    `~/.ssh/config` and the files it includes; press Down Arrow to pick one.
-2. To log in as another user than your SSH config names, put it in the host, as `user@host`.
+2. To log in as another user than your SSH config names, put it in the host, as `user@host`. TRC runs its own command on
+   the host, so it ignores `RemoteCommand`, `SessionType`, `StdinNull` and `ForkAfterAuthentication` in your SSH config.
 3. Press Return or choose Add host.
 
 TRC connects to the new host at once. The first time, it installs the daemon under `~/.trc` on the host, which
@@ -147,7 +148,9 @@ there; otherwise it runs on its own, and after that Mac restarts, its sessions c
 When your `known_hosts` doesn't know the host yet, a dialog shows the host, its key type and the SHA-256
 fingerprint in a field you can select and copy. Compare it with one you got from the host's owner, then choose
 Trust, which adds the key to `~/.ssh/known_hosts`, or Reject (or press Escape). Take as long as you need: the
-question never times out.
+question never times out. Trust can be chosen a second after the question appears, so that a double click can't trust a
+key unread. The dialog names the machine the key belongs to: behind a jump host, that can be the jump host, which has a
+key of its own.
 
 TRC refuses a host whose key changed. If you expected the change, remove the old key yourself
 (`ssh-keygen -R <host>`) and connect again.
@@ -165,8 +168,8 @@ find them in the command palette:
     - **Upgrade daemon** shows when the host runs an older daemon than this app brings. TRC also upgrades an older
       daemon by itself when it connects; either way every session keeps running.
     - **Restart daemon** restarts the daemon's core. Sessions keep running, and TRC reconnects at once.
-    - **Remove daemon from host…** lists the sessions that will stop and what it deletes, and asks first. It stops
-      every session, then deletes the daemon's programs, the sessions' saved scrollback and its logs from the install
+    - **Remove daemon from host…** lists the sessions that will stop and what it deletes, and asks first. If the host
+      isn't connected, TRC can't tell which sessions run there, and says that all of them stop. It stops every session, then deletes the daemon's programs, the sessions' saved scrollback and its logs from the install
       location; files you put there stay. The host stays in TRC as "Daemon removed" and isn't connected again, even
       at launch, until you connect it, which installs the daemon again.
 - **Change install location**: for a host whose home folder can't run programs (mounted `noexec`), pick another
@@ -272,7 +275,7 @@ whatever ran in them has ended. TRC never turns lingering on for you; the host's
 The first time you quit while sessions run, TRC says that they keep running and offers Quit, Quit and Stop All
 Sessions, and Cancel; it doesn't ask again. To end every session, choose Quit and Stop All Sessions… in the TRC
 menu or the command palette: TRC says how many sessions on how many hosts it will stop, and names any host that
-isn't connected, whose sessions keep running. Once you confirm, it stops them and quits; if a host refuses, TRC
+isn't connected, where sessions keep running. Once you confirm, it stops them and quits; if a host refuses, TRC
 stays open and says which.
 
 ### After a restart
@@ -310,7 +313,8 @@ variables.
 
 **Clear scrollback** (Command-K, the Edit menu, the terminal's context menu or the command palette) clears the
 open session's scrollback in every app that has it open and deletes the copy on disk; TRC says "Scrollback
-cleared". Closing a session deletes everything saved for it. If the host can't save a session's scrollback, for
+cleared". While a full-screen program such as vim runs, the scrollback goes when the program ends. When a
+command erases the scrollback itself, as `reset` does, and `clear` on Linux, the copy on disk goes too. Closing a session deletes everything saved for it. If the host can't save a session's scrollback, for
 example because its disk is full, TRC says so once, the session shows "scrollback not saved", and it keeps running;
 saving resumes by itself once it can.
 
@@ -358,7 +362,8 @@ each time a program puts text on the clipboard.
 
 A selection of more than 5,000 lines still copies whole; VoiceOver sees its first 5,000 lines, and TRC says so.
 Pasting more than one line shows the text and asks first, because the shell may run each line. Programs that ask
-for bracketed paste, such as bash and zsh, then wait for Return before they run anything.
+for bracketed paste, such as bash and zsh, then wait for Return before they run anything; Escape characters in the text
+reach them as a visible ␛.
 
 When you scroll back, the terminal stays where you are while output arrives, and a "New output below" button appears
 (TRC says so once). Click it, press Shift-Page Down to the end, or type to return to the bottom.
@@ -373,7 +378,9 @@ Option-F2 opens review mode: the whole scrollback and screen as a read-only text
 caret on the cursor's line. VoiceOver reads it by character, word, line and paragraph, a braille display follows
 the caret, and Shift with the arrow keys selects text for Command-C. Command-Up and Command-Down go to the start
 and the end; output that arrives meanwhile doesn't move you, TRC says "New output" once, and Command-Down brings it
-in. Option-F2 or Escape returns to the terminal; review mode never sends keys to the program.
+in. TRC doesn't speak other output while review mode is open. A selection can span the whole scrollback, and Command-C
+takes all of it; assistive technology sees the part on the 500 lines around the caret, and TRC says so when you copy more.
+Option-F2 or Escape returns to the terminal; review mode never sends keys to the program.
 
 Command-F opens Find above the terminal. Type to search, from the most recent output back; Return finds the
 previous match and Shift-Return the next. Match case and Regular expression narrow it. TRC selects each match, says
@@ -508,7 +515,7 @@ again.
 
 | Section                  | Settings                                                                                                                                                                                                                                           |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Appearance               | Theme; minimum text contrast (4.5 to 1, or 7 to 1; text a program prints as dim can stay below it); text size; line height; letter spacing; cursor shape, bar width and blinking                                                                   |
+| Appearance               | Theme; minimum text contrast (4.5 to 1, or 7 to 1; text a program prints as dim can stay below it); text size; line height; letter spacing; cursor shape, bar width and blinking; sidebar width                                                    |
 | Speech and announcements | Screen-reader mode (automatic, on or off); Announcements (Detailed, or Brief, which leaves out the steps of connecting); the shortcut hint VoiceOver reads after the terminal's name; the flood threshold (5 to 100 lines a second, 20 by default) |
 | Sound                    | Sound cues, off by default: short tones for the bell, a host connecting, a lost or failed connection, and typing that was not sent, each also announced or shown; their volume                                                                     |
 | Keyboard                 | Tab moves focus out of the terminal, from launch on; plain F6 and Shift-F6 move between regions; every command's shortcut (Change, then press the new shortcut; Reset gives the default back)                                                      |
@@ -527,19 +534,21 @@ again.
   and TRC says the new size and remembers it.
 - **Cursor and spacing.** The cursor is a block that doesn't blink. Settings, under Appearance, changes its
   shape (block, bar or underline), the bar's width (1 to 6 pixels), blinking, the line height (1 to 2) and the
-  letter spacing (0 to 4 pixels). A blinking cursor stops after 5 seconds without typing, and never blinks while
+  letter spacing (0 to 4 pixels). Programs can change the shape and stop the blinking, but not start it. A blinking cursor stops after 5 seconds without typing, and never blinks while
   macOS Reduce motion is on.
 - **Window size.** View, then Zoom In (Control-Command-=), Zoom Out (Control-Command--) and Actual Size
   (Control-Command-0) scale the whole window, sidebar included. Option-Command-= and - stay macOS Zoom's.
 - **Sidebar width.** Drag the sidebar's right edge, between 300 and 800 pixels. Or focus the edge with Tab and use
   Left and Right (10 pixels per press), Home (narrowest) and End (widest); Enter hides the sidebar and shows it
-  again. TRC remembers the width and whether the sidebar is hidden.
+  again. You can also type the width in Settings, under Appearance. TRC remembers the width and whether the sidebar is
+  hidden.
 
 ## Accessibility
 
 - **VoiceOver** reads the terminal as a text field holding the screen's text, by character, word or line. The
   text field's cursor is the terminal's cursor, so VoiceOver and Zoom follow it as you type.
 - **Selection** in the terminal is real text selection, so Speak Selection, Look Up and Services work on it.
+- **The window's title** names the open session and its host.
 - **Keyboard.** Every control works with the keyboard, with a visible focus ring, and the terminal never traps
   focus: Command-F6 always leaves it, and Tab focus mode lets Tab leave it too.
 - **Accessibility help.** Option-F1, or Help, then Accessibility Help, lists the shortcuts for where you are (the
@@ -582,7 +591,9 @@ On your Mac, TRC keeps its settings in the TRC home, `~/.trc`:
 | `accept_urls.json` | The link prefixes you trust, as a JSON list such as `["https://github.com/myteam/"]`. A prefix matches up to a `/`, `?` or `#`, so `https://github.com` never matches `https://github.com.evil.example`                                                                              |
 
 No other user can read these files. Edit `config.json` while the app is closed; a value TRC can't use falls back
-to its default.
+to its default. If TRC can't use part of `config.json`, `hosts.json` or `accept_urls.json`, for example after a typo, it
+uses the rest and saves a copy, such as `hosts.unusable-1.json`, before it changes the file. It never replaces a file it
+can't open.
 
 Before you go back to a version older than 0.9, set every host's default shell in Settings, under Hosts, to the first
 choice again. Older versions refuse a `hosts.json` that names a default shell, so they start with no hosts and replace
@@ -634,18 +645,18 @@ The licenses of the software TRC includes are in the app, in
 
 ## Troubleshooting
 
-| The dialog says                                      | What to do                                                                                                                                            |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No SSH agent is running, or your agent holds no keys | Start `ssh-agent` and add your key with `ssh-add`, then connect again.                                                                                |
-| Your key needs its passphrase, or its PIN            | Add the key with `ssh-add`, which asks for it, then connect again.                                                                                    |
-| The host refused every key ssh offered               | Check that `ssh <host>` works in Terminal without a password.                                                                                         |
-| The host couldn't be found, or didn't answer         | Check the name, your network or VPN, and any `ProxyCommand` or `ProxyJump` your config needs.                                                         |
-| The host key has changed                             | Ask the host's administrator. Only if the new fingerprint matches, run `ssh-keygen -R <host>`.                                                        |
-| The known hosts file didn't keep the key you trusted | Check that you can write the file the dialog names, and that your SSH config's `UserKnownHostsFile` includes it.                                      |
-| The host runs a newer daemon than this app           | Another Mac installed a newer TRC on this host. Update the app.                                                                                       |
-| The install location doesn't allow running programs  | Choose another install location from the host's actions, then connect again.                                                                          |
-| Other users can change the install location          | If the folder named in the details is yours, run `chmod go-w` on it on the host; otherwise choose a location only you can change. Then connect again. |
-| The daemon couldn't be installed                     | Check free space and permissions in the install location on the host.                                                                                 |
+| The dialog says                                      | What to do                                                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No SSH agent is running, or your agent holds no keys | Start `ssh-agent` and add your key with `ssh-add`, then connect again.                                                                                        |
+| Your key needs its passphrase, or its PIN            | Add the key with `ssh-add`, which asks for it, then connect again.                                                                                            |
+| The host refused every key ssh offered               | Check that `ssh <host>` works in Terminal without a password.                                                                                                 |
+| The host couldn't be found, or didn't answer         | Check the name, your network or VPN, and any `ProxyCommand` or `ProxyJump` your config needs.                                                                 |
+| The host key has changed                             | Ask the administrator of the host the message names, which can be a jump host. Only if the new fingerprint matches, run the `ssh-keygen -R` command it shows. |
+| The known hosts file didn't keep the key you trusted | Check that you can write the file the dialog names, and that your SSH config's `UserKnownHostsFile` includes it.                                              |
+| The host runs a newer daemon than this app           | Another Mac installed a newer TRC on this host. Update the app.                                                                                               |
+| The install location doesn't allow running programs  | Choose another install location from the host's actions, then connect again.                                                                                  |
+| Other users can change the install location          | If the folder named in the details is yours, run `chmod go-w` on it on the host; otherwise choose a location only you can change. Then connect again.         |
+| The daemon couldn't be installed                     | Check free space and permissions in the install location on the host.                                                                                         |
 
 If the app doesn't open after you download it, see [Install](#install), step 3.
 
