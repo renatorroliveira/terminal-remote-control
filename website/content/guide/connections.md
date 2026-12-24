@@ -26,8 +26,8 @@ with it. The Sessions list and the status bar write the state out.
 | Host key needs confirmation        | A [question about the host's key](hosts.md#trust-a-host-key) waits for you                                                          | Nothing, as the question is open  |
 | Connected                          | You can work in its sessions; the state adds when programs end with the [last connection](sessions.md#hosts-that-end-your-programs) | Disconnects                       |
 | Reconnecting                       | The connection dropped or failed, and TRC is trying again by itself                                                                 | Tries again now                   |
-| Connection failed                  | The connection failed, and TRC isn't trying again                                                                                   | Tries again                       |
-| Disconnected                       | The connection dropped, and you told TRC to stop reconnecting                                                                       | Connects                          |
+| Connection failed                  | The connection failed, or you told TRC to stop trying after it had, and TRC isn't trying again                                      | Tries again                       |
+| Disconnected                       | The connection dropped, and you told TRC to stop before another try had failed                                                      | Connects                          |
 | Closed                             | You disconnected the host; its sessions keep running there, and leave the Sessions list until you connect it again                  | Connects                          |
 | Daemon removed                     | You removed the daemon, so TRC doesn't connect the host by itself                                                                   | Connects, and installs the daemon |
 

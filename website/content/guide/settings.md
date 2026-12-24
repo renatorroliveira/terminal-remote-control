@@ -69,7 +69,7 @@ Sound cues are short tones beside an announcement or something TRC shows, so not
 
 | Setting                               | Default         | What it does                                                                                               |
 | ------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------- |
-| New sessions start in                 | The home folder | The home folder, or the open session's folder                                                              |
+| New sessions start in                 | The home folder | For the New session command: the home folder, or the open session's folder                                 |
 | Scrollback lines                      | 10,000          | What each session created from now on keeps, from 1,000 to 100,000 in steps of 1,000                       |
 | Seconds Stop waits before forcing     | 5               | How long Stop gives a program to end by itself, from 1 to 60                                               |
 | Close sessions that exit cleanly      | On              | A session that ends with code 0 leaves the list. One that exits with another code or a signal always stays |

@@ -68,13 +68,13 @@
 <ul>
 <li>Linux on x86_64 or arm64, or macOS 14 or later on Apple silicon or Intel, with Remote Login on. The daemon was tested on macOS 26. A Windows PC can't be a host.</li>
 <li><code>sshd</code> that accepts your key, and a POSIX shell.</li>
-<li>A few megabytes free in your home folder, or in another folder you choose, that allows running programs (not mounted <code>noexec</code>), and <code>sha256sum</code> or <code>shasum</code>.</li>
+<li>A few megabytes free in your home folder, or in another folder you choose, that allows running programs (not mounted <code>noexec</code>), and <code>sha256sum</code>, <code>shasum</code> or <code>openssl</code>.</li>
 </ul>
 <p>The host needs no internet access, no root or sudo, and no packages.</p>
 <h3 id="install-on-macos">On macOS</h3>
 <ol>
-<li>Download <code>TRC-&lt;version&gt;-mac-arm64.dmg</code> for Apple silicon, or <code>TRC-&lt;version&gt;-mac-x64.dmg</code> for Intel.</li>
-<li>Open the dmg and drag Terminal Remote Control to Applications.</li>
+<li><p>Download <code>TRC-&lt;version&gt;-mac-arm64.dmg</code> for Apple silicon, or <code>TRC-&lt;version&gt;-mac-x64.dmg</code> for Intel.</p></li>
+<li><p>Open the dmg and drag Terminal Remote Control to Applications.</p></li>
 <li><p>Open it once from Applications. 0.x releases are ad-hoc signed, not notarized, so macOS blocks the first launch. Signed builds start with 1.0.0. Open System Settings, then Privacy &amp; Security, and choose Open Anyway next to the message about Terminal Remote Control. Or, in Terminal:</p>
 <pre><code class="language-sh">xattr -dr com.apple.quarantine &quot;/Applications/Terminal Remote Control.app&quot;</code></pre></li>
 </ol>
@@ -191,10 +191,8 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <ol>
 <li><p>In Terminal, print its path. This prints it when TRC's LaunchAgent is the only one:</p>
 <pre><code class="language-sh">plutil -extract ProgramArguments.0 raw ~/Library/LaunchAgents/dev.trc.trcd-*.plist</code></pre></li>
-</ol>
-<ol>
-<li>In System Settings, Privacy &amp; Security, Full Disk Access, choose the + button.</li>
-<li>Press Shift-Command-G and paste the path.</li>
+<li><p>In System Settings, Privacy &amp; Security, Full Disk Access, choose the + button.</p></li>
+<li><p>Press Shift-Command-G and paste the path.</p></li>
 </ol>
 <p>Sessions started before an update keep the older <code>trcd</code> until they restart.</p>
 <h3 id="this-computer-open-its-sessions-from-another-computer">Open its sessions from another computer</h3>
@@ -217,7 +215,7 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <h3 id="hosts-how-trc-uses-your-ssh-setup">How TRC uses your SSH setup</h3>
 <p>TRC uses the SSH setup you have: <code>~/.ssh/config</code> (aliases, <code>ProxyCommand</code>, <code>ProxyJump</code>, ports, users), your agent and your <code>known_hosts</code>. On Windows, the config and <code>known_hosts</code> are in <code>%USERPROFILE%\.ssh</code>. It never changes your SSH configuration or your keys.</p>
 <ul>
-<li><strong>The known hosts file</strong> is the one file TRC writes, and only when you trust a new host key: the first <code>UserKnownHostsFile</code> your SSH config names, or <code>~/.ssh/known_hosts</code> unless you set another. If your config sends known hosts to <code>/dev/null</code>, as some generated configs do, TRC's own connections use <code>~/.ssh/known_hosts</code> instead, so a key you trust is kept and checked. <code>ssh</code> in a terminal still follows your config.</li>
+<li><strong>The known hosts file</strong> is the one file TRC writes, and only when you trust a new host key. OpenSSH itself may also update a known host's keys there, as it does in a terminal. The file is the first <code>UserKnownHostsFile</code> your SSH config names, or <code>~/.ssh/known_hosts</code> unless you set another. If your config sends known hosts to <code>/dev/null</code>, as some generated configs do, TRC's own connections use <code>~/.ssh/known_hosts</code> instead, so a key you trust is kept and checked. <code>ssh</code> in a terminal still follows your config.</li>
 <li><strong>Keys only.</strong> TRC never asks for a password, a passphrase or a PIN. A key that needs a passphrase or a PIN must be in your agent already.</li>
 <li><strong>What TRC leaves out.</strong> TRC runs its own command on the host, so it ignores <code>RemoteCommand</code>, <code>SessionType</code>, <code>StdinNull</code> and <code>ForkAfterAuthentication</code> in your SSH config. Its connections also forward no ports, no X11 and no agent, and run no <code>LocalCommand</code>, whatever your config says. For a port forward, run <code>ssh</code> beside TRC.</li>
 </ul>
@@ -255,7 +253,7 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <h4 id="hosts-forget-a-host">Forget a host</h4>
 <p>TRC asks what happens to the host's sessions:</p>
 <ul>
-<li><strong>Forget and leave sessions running</strong> keeps them on the host. Adding the host again shows them.</li>
+<li><strong>Forget and leave sessions running</strong> keeps them on the host. Adding the host again and connecting it shows them.</li>
 <li><strong>Stop sessions, remove the daemon and forget</strong> removes the daemon first, as above, and keeps the host if that fails.</li>
 </ul>
 <p>TRC still offers the address of a forgotten host in the New host field. The list is in <code>hosts.json</code>, described in <a href="#files">Files and folders</a>.</p>
@@ -274,8 +272,8 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <tr role="row"><td role="cell" data-column="State">Host key needs confirmation</td><td role="cell" data-column="What it means">A <a href="#hosts-trust-a-host-key">question about the host's key</a> waits for you</td><td role="cell" data-column="What the button does">Nothing, as the question is open</td></tr>
 <tr role="row"><td role="cell" data-column="State">Connected</td><td role="cell" data-column="What it means">You can work in its sessions; the state adds when programs end with the <a href="#sessions-hosts-that-end-your-programs">last connection</a></td><td role="cell" data-column="What the button does">Disconnects</td></tr>
 <tr role="row"><td role="cell" data-column="State">Reconnecting</td><td role="cell" data-column="What it means">The connection dropped or failed, and TRC is trying again by itself</td><td role="cell" data-column="What the button does">Tries again now</td></tr>
-<tr role="row"><td role="cell" data-column="State">Connection failed</td><td role="cell" data-column="What it means">The connection failed, and TRC isn't trying again</td><td role="cell" data-column="What the button does">Tries again</td></tr>
-<tr role="row"><td role="cell" data-column="State">Disconnected</td><td role="cell" data-column="What it means">The connection dropped, and you told TRC to stop reconnecting</td><td role="cell" data-column="What the button does">Connects</td></tr>
+<tr role="row"><td role="cell" data-column="State">Connection failed</td><td role="cell" data-column="What it means">The connection failed, or you told TRC to stop trying after it had, and TRC isn't trying again</td><td role="cell" data-column="What the button does">Tries again</td></tr>
+<tr role="row"><td role="cell" data-column="State">Disconnected</td><td role="cell" data-column="What it means">The connection dropped, and you told TRC to stop before another try had failed</td><td role="cell" data-column="What the button does">Connects</td></tr>
 <tr role="row"><td role="cell" data-column="State">Closed</td><td role="cell" data-column="What it means">You disconnected the host; its sessions keep running there, and leave the Sessions list until you connect it again</td><td role="cell" data-column="What the button does">Connects</td></tr>
 <tr role="row"><td role="cell" data-column="State">Daemon removed</td><td role="cell" data-column="What it means">You removed the daemon, so TRC doesn't connect the host by itself</td><td role="cell" data-column="What the button does">Connects, and installs the daemon</td></tr>
 </tbody>
@@ -321,7 +319,8 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <p>Moving through the list doesn't switch sessions. Opening one moves focus to its terminal, and TRC says its name, host and state, and whether it has output you haven't seen.</p>
 <p>Each session's name starts with the last two folders it's working in, such as <code>src/trc</code>, with your home folder shown as <code>~</code>, as in <code>~/src</code>. TRC shows it once the host has connected. The name itself is the one you gave the session, or else the title its program sets, or else its shell's name.</p>
 <h3 id="sessions-start-a-session">Start a session</h3>
-<p>The + beside a connected host's name, and the host's actions, offer a new session in its default shell, and one in each shell it has when there are several. The default is your login shell on the host, or PowerShell on <a href="#this-computer-shells">Windows</a>, until you choose another in Settings, under Hosts. A new session starts in your home folder, or in the folder of the open session on the same host if Settings, under Sessions, says so.</p>
+<p>The + beside a connected host's name, and the host's actions, offer a new session in its default shell, and one in each shell it has when there are several. The default is your login shell on the host, or PowerShell on <a href="#this-computer-shells">Windows</a>, until you choose another in Settings, under Hosts. These sessions start in your home folder.</p>
+<p>New session (Command-T, or Ctrl+Shift+T on Windows and Linux) starts one on the open session's host. It starts in your home folder too, or in the open session's folder if Settings, under Sessions, says so.</p>
 <p>New session with options asks for the host, the shell, the working folder, a name, and environment variables (one <code>NAME=value</code> per line; <code>NAME=</code> removes a variable). Two switches also choose whether the session is <a href="#restore-what-each-session-keeps">restored after a restart</a> and whether its scrollback is saved to disk. They need a daemon of version 0.4.0 or later on the host.</p>
 <h3 id="sessions-session-states">Session states</h3>
 <p>A shape at the end of each session says its state: filled while it runs, half filled while it starts or its host reconnects, hollow while its host is disconnected, and a circle with a dash once it has exited, stopped or failed to start. Pointing at the shape shows the state's name, and a screen reader reads the state with the session's name:</p>
@@ -351,7 +350,7 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <ul>
 <li><strong>Rename</strong> changes the name. An empty name shows the title the program sets.</li>
 <li><strong>Session settings</strong> has two switches: restore after a restart, and save the scrollback to disk.</li>
-<li><strong>Stop</strong> asks the program to end, then forces it after the seconds Settings sets (5 by default). On Windows it asks the shell to close, as closing its window does.</li>
+<li><strong>Stop</strong> asks the program to end, asks more firmly after the seconds Settings sets (5 by default), and forces it after as many again. On Windows it asks the shell to close, as closing its window does.</li>
 <li><strong>Restart</strong> starts the same shell again, in the same folder and environment. The scrollback stays.</li>
 <li><strong>Duplicate</strong> starts a new session with the same shell and folder.</li>
 <li><strong>Move up</strong> and <strong>Move down</strong> reorder the host's sessions. You can also drag a session up or down its host's list.</li>
@@ -404,7 +403,7 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <p>While a full-screen program such as vim runs, the scrollback goes when the program ends. In sessions started before 0.10.1 it comes back then. When a command erases the scrollback itself, as <code>reset</code> does, and <code>clear</code> on Linux, the copy on disk goes too.</p>
 <p>Closing a session deletes everything saved for it.</p>
 <h3 id="restore-sharing-a-session-with-another-computer">Sharing a session with another computer</h3>
-<p>The app on another computer can open the same session at the same time. Add the same host there, with the same install location: both see the session's output as it comes, and both can type. <a href="#two-computers">How to use it from two computers</a> walks through it.</p>
+<p>The app on another computer can open the same session at the same time. Add the same host there, with the same install location, and connect it: both see the session's output as it comes, and both can type. <a href="#two-computers">How to use it from two computers</a> walks through it.</p>
 <ul>
 <li><strong>Size.</strong> The session's size follows the computer you used last. When the other computer sets it, your terminal shows the session at that size, and the status bar and the terminal's description say &quot;Size set by another client&quot;. Focus the terminal or type to take the size back.</li>
 <li><strong>Typing.</strong> When the other computer types into the session you have open, TRC says &quot;Input from another client&quot; once, until it stops typing for a few seconds.</li>
@@ -493,11 +492,12 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <p>The Previous match and Next match buttons do the same. Match case and Regular expression narrow the search. TRC selects each match and says which it is, such as &quot;Match 3 of 17&quot;, and in review mode it moves the caret to the match. Closing Find returns you to where you were, the terminal or review mode.</p>
 <h3 id="terminal-links">Links</h3>
 <p>Command-click (macOS) or Ctrl+click (Windows and Linux) a web address in the terminal, or a link a program prints, such as <code>ls --hyperlink</code> does, to open it with the app your system assigns to it, such as your browser. To open one from the keyboard, press Shift-Command-O, or Ctrl+Shift+O: TRC lists the links on the screen.</p>
-<p>Programs decide what links say, so TRC first shows the full address and asks. When the link's text differs from its address, the dialog says so. Links without a site, such as <code>mailto:</code> or <code>file:</code> links, always ask. TRC never opens <code>javascript:</code> or <code>data:</code> links.</p>
+<p>Programs decide what links say, so TRC first shows the full address and asks. When the link's text differs from its address, the dialog says so. Links that name no site or computer, such as <code>mailto:</code> links, always ask. TRC never opens <code>javascript:</code> or <code>data:</code> links.</p>
 <h4 id="terminal-trusting-a-site">Trusting a site</h4>
 <p>In that dialog, choose &quot;Always open links that start with https://example.com&quot; to trust the site: from then on its links open without asking. TRC keeps the trusted prefixes in <code>accept_urls.json</code>; see <a href="#files">Files and folders</a>.</p>
 <h4 id="terminal-links-to-files">Links to files</h4>
-<p>In <a href="#this-computer">This computer</a>'s sessions, TRC also finds file paths that start from the root, such as <code>/opt/notes/todo.md</code>, or from a drive on Windows, such as <code>D:\Projects\notes.txt</code>, and opens them with the app your system assigns to the file. Paths in a host's sessions name files on that host, so TRC leaves them alone.</p>
+<p>In <a href="#this-computer">This computer</a>'s sessions, TRC also finds file paths that start from the root, such as <code>/opt/notes/todo.md</code>, or from a drive on Windows, such as <code>D:\Projects\notes.txt</code>, and opens them with the app your system assigns to the file. Paths in a host's sessions name files on that host, so TRC makes no links of them.</p>
+<p>A program on a host can still print a file link itself, as <code>ls --hyperlink</code> does. It names a file on that host, but on macOS and Linux TRC opens the file at the same path on your own computer, if there is one. Windows refuses a file link that names another computer.</p>
 <p>A file link opens only a folder or a document, such as text, a PDF, an image, a video or source code. Anything else, such as a program, a script, a web page, an SVG or XML file, a shortcut or a type TRC doesn't list, could run if opened, so TRC shows it in its folder instead. It does the same with:</p>
 <ul>
 <li>a folder on a Mac whose name has an extension, such as an app;</li>
@@ -839,7 +839,7 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Setting</th><th scope="col" role="columnheader">Default</th><th scope="col" role="columnheader">What it does</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="Setting">New sessions start in</td><td role="cell" data-column="Default">The home folder</td><td role="cell" data-column="What it does">The home folder, or the open session's folder</td></tr>
+<tr role="row"><td role="cell" data-column="Setting">New sessions start in</td><td role="cell" data-column="Default">The home folder</td><td role="cell" data-column="What it does">For the New session command: the home folder, or the open session's folder</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Scrollback lines</td><td role="cell" data-column="Default">10,000</td><td role="cell" data-column="What it does">What each session created from now on keeps, from 1,000 to 100,000 in steps of 1,000</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Seconds Stop waits before forcing</td><td role="cell" data-column="Default">5</td><td role="cell" data-column="What it does">How long Stop gives a program to end by itself, from 1 to 60</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Close sessions that exit cleanly</td><td role="cell" data-column="Default">On</td><td role="cell" data-column="What it does">A session that ends with code 0 leaves the list. One that exits with another code or a signal always stays</td></tr>
@@ -1116,8 +1116,9 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <p>For <a href="#this-computer">This computer</a>, the TRC home also holds the daemon's own folders, as a host does.</p>
 <p>You can edit <code>config.json</code>, <code>hosts.json</code> and <code>accept_urls.json</code>. Do it while the app is closed.</p>
 <ul>
-<li>A value in <code>config.json</code> that TRC can't use falls back to its default.</li>
-<li>If TRC can't use part of a file, for example after a typo, it uses the rest and saves a copy, such as <code>hosts.unusable-1.json</code>, before it changes the file. It never replaces a file it can't open.</li>
+<li>A value in <code>config.json</code> that TRC can't use falls back to its default, and TRC uses the rest.</li>
+<li>A typo that leaves the file no longer valid JSON makes TRC use none of it: the settings are the defaults, or the list of hosts is empty.</li>
+<li>Either way, TRC saves a copy, such as <code>hosts.unusable-1.json</code>, before it changes the file. It never replaces a file it can't open.</li>
 <li>TRC drops a key it doesn't know the next time it changes the file.</li>
 </ul>
 <h4 id="files-configjson">config.json</h4>
@@ -1190,9 +1191,20 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <tr role="row"><td role="cell" data-column="Where">This computer on Linux with OpenRC</td><td role="cell" data-column="What"><code>~/.config/rc/init.d/trcd-login-&lt;8 hexadecimal digits&gt;</code></td></tr>
 </tbody>
 </table>
-<p>It adds no shell startup line and nothing that starts at boot. On a Linux host it adds nothing outside the install location at all.</p>
+<p>It adds no shell startup line and nothing that starts at boot. On a Linux host, apart from that folder in <code>/tmp</code>, it adds nothing outside the install location.</p>
 <h3 id="files-removing-trc-by-hand">Removing TRC by hand</h3>
-<p>Remove daemon from host, in the details of a host or of This computer, does all of this for you, except for deleting the app's own files. <a href="#install-remove-the-app">Remove the app</a> says how to remove the app. Use the steps below where the app isn't there. They end the daemon's sessions.</p>
+<p>Remove daemon from host, in the details of a host or of This computer, does all of this for you, except for deleting the app's own files. <a href="#install-remove-the-app">Remove the app</a> says how to remove the app. Use the steps below where the app isn't there. They end the daemon's sessions and delete their saved scrollback.</p>
+<p><strong>Look before you delete.</strong> Remove daemon from host deletes only what TRC made. The commands below delete whole folders, with anything of yours in them. They are safe in <code>~/.trc</code>, unless you put files there. If you moved the install location or <code>TRC_HOME</code> to a folder that holds other things, such as your home folder or a project, don't run them there. Delete only these, by hand:</p>
+<table role="table">
+<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Folder</th><th scope="col" role="columnheader">What TRC made in it</th></tr></thead>
+<tbody role="rowgroup">
+<tr role="row"><td role="cell" data-column="Folder"><code>versions/</code></td><td role="cell" data-column="What TRC made in it">Folders named with 64 hexadecimal digits, and those that start <code>.staging.</code></td></tr>
+<tr role="row"><td role="cell" data-column="Folder"><code>sessions/</code> and <code>shell-integration/</code></td><td role="cell" data-column="What TRC made in it">Folders named with 16 hexadecimal digits</td></tr>
+<tr role="row"><td role="cell" data-column="Folder"><code>logs/</code></td><td role="cell" data-column="What TRC made in it">Files that start with <code>core.</code> and end with <code>log</code>, and <code>launchd.log</code></td></tr>
+<tr role="row"><td role="cell" data-column="Folder"><code>run/</code></td><td role="cell" data-column="What TRC made in it"><code>core.sock</code>, <code>core.lock</code>, <code>upgrade.lock</code>, and in <code>holders/</code> the <code>.sock</code> files</td></tr>
+<tr role="row"><td role="cell" data-column="Folder">The install location itself</td><td role="cell" data-column="What TRC made in it"><code>install.lock</code></td></tr>
+</tbody>
+</table>
 <h4 id="files-remove-the-daemon-on-macos">Remove the daemon on macOS</h4>
 <p>On This computer or a Mac host, boot the LaunchAgent out and delete its plist:</p>
 <pre><code class="language-sh">for plist in ~/Library/LaunchAgents/dev.trc.trcd-*.plist; do
@@ -1217,21 +1229,17 @@ done</code></pre>
 <pre><code class="language-sh">systemctl --user stop 'trcd-*.service'</code></pre>
 <p>Then end what is left and delete its folders.</p>
 <h4 id="files-delete-the-daemon-on-macos-and-linux">Delete the daemon on macOS and Linux</h4>
-<p>If you moved the install location, use it instead of <code>~/.trc</code> and <code>$HOME/.trc</code>.</p>
+<p>If you moved the install location, read <a href="#files-removing-trc-by-hand">Look before you delete</a>, then use it instead of <code>~/.trc</code>.</p>
 <ol>
 <li><p>End the daemon and its sessions:</p>
-<pre><code class="language-sh">pkill -f &quot;$HOME/.trc/versions/&quot;</code></pre></li>
-</ol>
-<ol>
+<pre><code class="language-sh">(cd -P ~/.trc &amp;&amp; pkill -f &quot;$PWD/versions/&quot;)</code></pre></li>
 <li><p>Delete what TRC wrote:</p>
 <pre><code class="language-sh">rm -rf ~/.trc/versions ~/.trc/sessions ~/.trc/shell-integration ~/.trc/logs ~/.trc/run ~/.trc/install.lock</code></pre></li>
-</ol>
-<ol>
-<li>Delete the folder itself with <code>rmdir ~/.trc</code>, if nothing else is left there. On your own computer, your settings are.</li>
-<li>If there is a folder <code>/tmp/trc-&lt;your user ID&gt;</code>, delete it too.</li>
+<li><p>Delete the folder itself with <code>rmdir ~/.trc</code>, if nothing else is left there. On your own computer, your settings are.</p></li>
+<li><p>If there is a folder <code>/tmp/trc-&lt;your user ID&gt;</code>, delete it too.</p></li>
 </ol>
 <h4 id="files-remove-the-daemon-on-windows">Remove the daemon on Windows</h4>
-<p>In PowerShell, this removes the daemon, its startup entry and its sessions' files. Set <code>$trc</code> to your TRC home first if <code>TRC_HOME</code> names another folder. A program a session started may keep running; end it in Task Manager.</p>
+<p>In PowerShell, this removes the daemon, its startup entry and its sessions' files. If <code>TRC_HOME</code> names another folder, read <a href="#files-removing-trc-by-hand">Look before you delete</a>, then change the first line to that folder's full path. The commands remove the startup entry of every TRC home of your account; the app adds one again when it next uses This computer. A program a session started may keep running; end it in Task Manager.</p>
 <pre><code class="language-powershell">$trc = &quot;$env:USERPROFILE\.trc&quot;
 $run = &quot;HKCU:\Software\Microsoft\Windows\CurrentVersion\Run&quot;
 (Get-Item $run).Property | Where-Object { $_ -like 'TRC daemon *' } | ForEach-Object { Remove-ItemProperty $run -Name $_ }
@@ -1241,9 +1249,9 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 'versions', 'sessions', 'run', 'logs', 'shell-integration', 'install.lock' | ForEach-Object { Join-Path $trc $_ } |
     Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force }</code></pre>
 <h4 id="files-delete-the-apps-own-files">Delete the app's own files</h4>
-<p>Quit TRC, then delete the TRC home and the folder with its logs and Chromium's data, both in the <a href="#files-on-your-computer">table above</a>. On Linux, for example:</p>
+<p>Remove the daemon first, as above, since it keeps running when you quit TRC. Then quit TRC, and delete the TRC home and the folder with its logs and Chromium's data, both in the <a href="#files-on-your-computer">table above</a>. If <code>TRC_HOME</code> names a folder that holds other things, delete only the files that table lists. On Linux, for example:</p>
 <pre><code class="language-sh">rm -r ~/.trc ~/.config/&quot;Terminal Remote Control&quot;</code></pre>
-<p>The keys TRC accepted at a first connection stay in your <code>~/.ssh/known_hosts</code>, as any ssh client's do.</p>
+<p>The host keys you trusted stay in your <a href="#hosts">known hosts file</a>, as any ssh client's do.</p>
 <h3 id="files-licenses">Licenses</h3>
 <p>The licenses of the software TRC includes are in the app, in <code>THIRD_PARTY_NOTICES.txt</code>. Electron's and Chromium's are in <code>LICENSE.electron.txt</code> and <code>LICENSES.chromium.html</code>.</p>
 <table role="table">
@@ -1284,7 +1292,8 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 &amp; &quot;$env:LOCALAPPDATA\Programs\TRC\Terminal Remote Control.exe&quot;</code></pre>
 <p>On Linux:</p>
 <pre><code class="language-sh">TRC_HOME=~/work/trc terminal-remote-control-desktop</code></pre>
-<p>TRC reads the variable at each launch, so set it every time you want that folder. Logs and Chromium's own data don't move with it. On Windows, name a folder for TRC alone: TRC leaves the permissions of a drive's root or of your profile folder as they are, so what it keeps there isn't limited to your account.</p>
+<p>TRC reads the variable at each launch, so set it every time you want that folder. Logs and Chromium's own data don't move with it.</p>
+<p>On Windows, name a new folder for TRC alone. TRC changes the permissions of that folder and of everything in it, so that only your account and Windows itself can open it. It leaves a drive's root, your profile folder and any folder that holds your profile as they are, so what it keeps there isn't limited to your account.</p>
 <h3 id="command-line-start-it-a-second-time">Start it a second time</h3>
 <p>TRC runs once for each user. Starting it while it runs brings its window to the front, restored if it was minimized, and does nothing else: the new launch's option and <code>TRC_HOME</code> are ignored. Quit TRC first to use them. Your sessions keep running meanwhile.</p>
 <h3 id="command-line-when-it-does-not-start-on-linux">When it does not start on Linux</h3>
@@ -1337,7 +1346,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="The dialog says">This computer has no OpenSSH client, or one before 8.5</td><td role="cell" data-column="What to do">Install or update OpenSSH, then connect again. TRC uses the system's own, as <a href="#install-what-you-need">Install and update</a> says.</td></tr>
 <tr role="row"><td role="cell" data-column="The dialog says">The host runs an operating system or processor TRC lacks</td><td role="cell" data-column="What to do">Hosts are Linux computers and Macs, on x86_64 or arm64.</td></tr>
-<tr role="row"><td role="cell" data-column="The dialog says">The host has neither <code>sha256sum</code> nor <code>shasum</code></td><td role="cell" data-column="What to do">Install one of them on the host. TRC checks the daemon it uploads with it.</td></tr>
+<tr role="row"><td role="cell" data-column="The dialog says">The host has neither <code>sha256sum</code> nor <code>shasum</code></td><td role="cell" data-column="What to do">Install one of them, or <code>openssl</code>, on the host. TRC checks the daemon it uploads with it.</td></tr>
 <tr role="row"><td role="cell" data-column="The dialog says">The host stopped answering while the app set up its daemon</td><td role="cell" data-column="What to do">Check that your shell's startup files on the host don't wait for input or run a long command.</td></tr>
 <tr role="row"><td role="cell" data-column="The dialog says">The daemon speaks protocol versions this app doesn't</td><td role="cell" data-column="What to do">Another computer installed a newer TRC on this host. <a href="#install-update-the-app">Update the app</a>.</td></tr>
 <tr role="row"><td role="cell" data-column="The dialog says">The host runs an older daemon, and it wasn't replaced</td><td role="cell" data-column="What to do">Choose Upgrade daemon in the host's details. Your sessions keep running.</td></tr>
@@ -1402,7 +1411,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <p>Report a problem on the <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">issues page</a>, with the version that About Terminal Remote Control shows: in the Terminal Remote Control menu on macOS, and in Help on Windows and Linux.</p>
 <h2 id="how-to">How to use it</h2>
 <p>Each page here is for one way of using Terminal Remote Control (TRC). It says which settings to change, in your own tool and in TRC, takes you through a first session step by step, and answers common problems. You can work from one page alone. The rest of the <a href="#user-guide">user guide</a> has the details.</p>
-<p>Every page also says what a person has tried and what only automated checks cover. Several tools have not been tried by a person yet. If yours is one of them, your <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report</a> helps the next reader.</p>
+<p>The pages for a tool or a way of working also say what a person has tried and what only automated checks cover. Several tools have not been tried by a person yet. If yours is one of them, your <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report</a> helps the next reader.</p>
 <h3 id="how-to-find-your-page">Find your page</h3>
 <h4 id="how-to-by-what-you-need">By what you need</h4>
 <table role="table">
@@ -1451,8 +1460,8 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <p>This page is for people who use a Mac with VoiceOver, by speech, in braille or both. With Terminal Remote Control (TRC) you will start a session, hear what your commands print, read long output at your own pace, copy it, and find out that a command failed. Everything here works from the keyboard.</p>
 <p>VO below means the VoiceOver keys: Control-Option, or Caps Lock if you use it.</p>
 <h4 id="voiceover-how-this-page-was-checked">How this page was checked</h4>
-<p>A person ran scripted checks with VoiceOver on version 0.3, and all of them passed: quitting, opening the app again, lost connections, and a session shared with another computer. Reading, typing and selecting in the terminal were tried with VoiceOver before the first release.</p>
-<p>What came later has only been checked by a program, which reads the terminal's text, cursor and selection as VoiceOver would. That covers sessions on the Mac itself, moving between commands, and news from background sessions. Nobody has tried the VoiceOver settings below as a set with TRC. If something differs for you, please <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report it</a>, with your macOS version.</p>
+<p>A person ran scripted checks with VoiceOver on version 0.3, and all of them passed: quitting, opening the app again, lost connections, and a session shared with another computer. Before the first release, a person also tried reading, typing and selecting with VoiceOver in an early trial of the terminal, not in the finished app.</p>
+<p>Since then, a program reads the terminal's text, cursor, selection and review mode as VoiceOver would, in sessions on the Mac itself too. It doesn't check moving between commands or news from background sessions, and nobody has listened to those with VoiceOver. Nobody has tried the VoiceOver settings below as a set with TRC. If something differs for you, please <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report it</a>, with your macOS version.</p>
 <h4 id="voiceover-settings-of-voiceover">Settings of VoiceOver</h4>
 <p>VO-Fn-F8 opens VoiceOver Utility, which has most of these. The names are those of macOS 27.</p>
 <table role="table">
@@ -1478,7 +1487,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="Setting">Screen-reader mode (Speech and announcements)</td><td role="cell" data-column="Value">Automatic, as it comes</td><td role="cell" data-column="Why">It turns on when VoiceOver uses the app, and TRC then speaks new output. Choose On if it stays silent</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Announcements (Speech and announcements)</td><td role="cell" data-column="Value">Detailed at first, then Brief</td><td role="cell" data-column="Why">Brief leaves out the steps of connecting to a host</td></tr>
-<tr role="row"><td role="cell" data-column="Setting">Shortcut hint on the terminal (Speech and announcements)</td><td role="cell" data-column="Value">On until you know it</td><td role="cell" data-column="Why">VoiceOver can read the shortcut for accessibility help after the terminal's name</td></tr>
+<tr role="row"><td role="cell" data-column="Setting">Shortcut hint on the terminal (Speech and announcements)</td><td role="cell" data-column="Value">On until you know it</td><td role="cell" data-column="Why">TRC describes the terminal with the shortcut for accessibility help. Nobody has confirmed that VoiceOver reads it</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Lines a second before output is summarized (Speech and announcements)</td><td role="cell" data-column="Value">20, or fewer</td><td role="cell" data-column="Why">Faster output than this isn't read. You hear how many lines arrived instead</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Sound cues (Sound)</td><td role="cell" data-column="Value">On, if you like tones</td><td role="cell" data-column="Why">Short tones for a failed command, the bell, and connections made and lost. TRC says each of these too</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Announce failed commands (Commands)</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">Says the exit code of a command that failed</td></tr>
@@ -1496,7 +1505,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h5 id="voiceover-start-voiceover-and-open-a-session">Start VoiceOver and open a session</h5>
 <ol>
 <li>Turn VoiceOver on with Command-F5. On a keyboard with Touch ID, hold Command and press Touch ID three times.</li>
-<li>Open Terminal Remote Control. TRC says &quot;Screen reader mode on.&quot; If the app isn't on your Mac yet, <a href="#install">Install and update</a> has the steps.</li>
+<li>Open Terminal Remote Control. You may hear &quot;Screen reader mode on.&quot; If the app isn't on your Mac yet, <a href="#install">Install and update</a> has the steps.</li>
 <li>The first time, TRC sets up &quot;This computer&quot;, your Mac, by itself. That takes a few seconds.</li>
 <li>Press Command-T for a session on your Mac. The focus moves to its terminal, and VoiceOver says the session's name and &quot;This computer&quot;. If TRC says &quot;No host is connected.&quot;, wait a moment and press it again.</li>
 </ol>
@@ -1507,6 +1516,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Shift-Tab once. You are on the button of the host you added, &quot;Connect ada@build.example.com&quot;. Press Space.</li>
 <li>TRC says that it is connecting, then &quot;ada@build.example.com connected.&quot; If it asks about the host's key instead, the fingerprint is in a text field. Compare it with one from the host's owner. Tab goes to Reject and Trust.</li>
 <li>The focus is still on the button, now called &quot;Disconnect ada@build.example.com&quot;. Press Shift-F10 for the host's actions. The first one, &quot;New session on ada@build.example.com&quot;, has the focus. Press Return, and you are in the new session's terminal.</li>
+<li>On some Linux hosts, TRC asks first: &quot;Programs on build.example.com end when you disconnect&quot;. The focus is on Create Session, and Return creates it. <a href="#sessions-hosts-that-end-your-programs">Sessions</a> says what that means.</li>
 </ol>
 <p>From then on, Command-T opens more sessions on that host, as long as one of its sessions is open. With no session open, it takes the computer you used last, or else the first connected one, which is usually &quot;This computer&quot;. The command palette, Shift-Command-P, also has &quot;New session on&quot; with the name of each connected host.</p>
 <h5 id="voiceover-type-a-command-and-hear-it">Type a command and hear it</h5>
@@ -1526,7 +1536,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h5 id="voiceover-read-long-output-in-review-mode">Read long output in review mode</h5>
 <ol>
 <li>Press Option-F2. Review mode opens on the cursor's line. It is a read-only text field with everything the session kept.</li>
-<li>Read with the arrow keys. Command-Up Arrow goes to the start and Command-Down Arrow to the end. VO-A reads on without stopping.</li>
+<li>Read with the arrow keys. Command-Up Arrow goes to the start and Command-Down Arrow to the end. To read on from there without stopping, press VO-Shift-Down Arrow to interact with the text, then VO-A, which may otherwise start at the top.</li>
 <li>New output doesn't move you, and TRC doesn't read it out. It says &quot;New output&quot; once, with the key that goes to the end.</li>
 <li>Press Escape to go back to the terminal.</li>
 </ol>
@@ -1541,14 +1551,15 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <ol>
 <li>For the whole output of the last command, press Option-Command-C. TRC says how many lines it copied.</li>
 <li>For part of it, open review mode with Option-F2, move to where it starts, hold Shift, and move to where it ends. VO-Fn-F6 reads the selection. Command-C copies it.</li>
-<li>To find a word, open review mode, press Command-F and type the word. TRC says which match you are on, such as &quot;Match 1 of 17.&quot; Return goes to the match before it and Shift-Return to the one after.</li>
-<li>Press Escape to close Find. The caret is on the match, so you can read around it.</li>
+<li>Press Option-F2 to go back to the terminal. Command-V pastes there.</li>
+<li>To find a word, open review mode again with Option-F2, press Command-F and type the word. TRC says which match you are on, such as &quot;Match 1 of 17.&quot; Return goes to the match before it and Shift-Return to the one after.</li>
+<li>Press Escape to close Find. The caret is on the match, so you can read around it. Option-F2 then goes back to the terminal, where TRC speaks output again.</li>
 </ol>
 <h5 id="voiceover-go-to-another-session">Go to another session</h5>
 <ol>
 <li>Press Command-P and type part of a session's name or host. The first match is chosen already: Return opens it, and Down Arrow goes on to the next ones. TRC says the opened session's name, host and state.</li>
 <li>Or press Shift-Command-] (right bracket) for the next session and Shift-Command-[ (left bracket) for the previous one.</li>
-<li>For the list itself, press Command-F6 until you hear &quot;Sessions and hosts&quot;. Up and Down Arrow read the sessions without opening them, Return opens one, and Shift-F10 has its actions.</li>
+<li>For the list itself, press Command-F6 until you hear &quot;Sessions and hosts&quot;. If you land on a host's button or on New host, press Shift-Tab until you hear a session. Up and Down Arrow read the sessions without opening them, Return opens one, and Shift-F10 has its actions.</li>
 </ol>
 <h5 id="voiceover-leave-the-terminal-quit-and-come-back">Leave the terminal, quit and come back</h5>
 <ol>
@@ -1598,7 +1609,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">What happens</th><th scope="col" role="columnheader">What to do</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="What happens">TRC says nothing about output</td><td role="cell" data-column="What to do">In the command palette, Shift-Command-P, choose &quot;Screen reader mode: on&quot;. Then press Shift-Command-A: if TRC says that announcements are on, the session was muted. Output isn't spoken while review mode is open</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">TRC says nothing about output</td><td role="cell" data-column="What to do">In the command palette, Shift-Command-P, choose &quot;Screen reader mode: on&quot;. Then press Shift-Command-A: if TRC says that announcements are on, the session was muted. If it says that they are off, press it again. Output isn't spoken while review mode is open</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">The arrow keys move VoiceOver, not the shell's history</td><td role="cell" data-column="What to do">Arrow-key Quick Nav is on. Press VO-Shift-Q</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Letters jump around instead of typing</td><td role="cell" data-column="What to do">Single-key Quick Nav is on. Press VO-Q</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Command-F6 or Option-F2 does something else</td><td role="cell" data-column="What to do">Hold Fn as well, or <a href="#voiceover-function-keys-on-a-mac-laptop">turn on standard function keys</a></td></tr>
@@ -1633,7 +1644,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tr role="row"><td role="cell" data-column="Setting and its key">Show Messages, in Braille</td><td role="cell" data-column="Value">Use timeout, with a longer Message Timeout</td><td role="cell" data-column="Why">What TRC says can appear on the display as a message</td></tr>
 </tbody>
 </table>
-<p>NVDA+Ctrl+C saves the configuration. To keep these for TRC alone, press NVDA+Ctrl+P while TRC is in front, choose New, and let the profile start with the current application.</p>
+<p>To keep these for TRC alone, make a profile before you change them: press NVDA+Ctrl+P while TRC is in front, choose New, and let the profile start with the current application. Without one, they change NVDA in every app. NVDA+Ctrl+C saves the configuration.</p>
 <h5 id="nvda-nvda-settings-that-dont-apply-to-trc">NVDA settings that don't apply to TRC</h5>
 <p>NVDA has settings for the Windows console and Windows Terminal, in Advanced: &quot;Speak new text in Windows Terminal via&quot;, &quot;Diff algorithm&quot; and &quot;Speak passwords in all enhanced terminals&quot;. They change nothing here, because TRC is not one of the terminals NVDA knows. TRC decides itself which output to speak.</p>
 <h5 id="nvda-focus-mode-and-the-escape-key">Focus mode and the Escape key</h5>
@@ -1665,7 +1676,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h5 id="nvda-start-nvda-and-open-a-session">Start NVDA and open a session</h5>
 <ol>
 <li>Start NVDA with Ctrl+Alt+N.</li>
-<li>Open Terminal Remote Control from the Start menu. TRC says &quot;Screen reader mode on.&quot; If the app isn't on your computer yet, <a href="#install">Install and update</a> has the steps.</li>
+<li>Open Terminal Remote Control from the Start menu. You may hear &quot;Screen reader mode on.&quot; If the app isn't on your computer yet, <a href="#install">Install and update</a> has the steps.</li>
 <li>The first time, TRC sets up &quot;This computer&quot; by itself. That takes a few seconds.</li>
 <li>Press Ctrl+Shift+T for a session on your computer, in PowerShell. The focus moves to its terminal, and NVDA says the session's name and &quot;This computer&quot;. If TRC says &quot;No host is connected.&quot;, wait a moment and press it again.</li>
 </ol>
@@ -1676,6 +1687,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Shift+Tab once. You are on the button of the host you added, &quot;Connect ada@build.example.com&quot;. Press Space.</li>
 <li>TRC says that it is connecting, then &quot;ada@build.example.com connected.&quot; If it asks about the host's key instead, the fingerprint is in a text field. Compare it with one from the host's owner. Tab goes to Reject and Trust.</li>
 <li>The focus is still on the button, now called &quot;Disconnect ada@build.example.com&quot;. Press Shift+F10 or the Menu key for the host's actions. The first one, &quot;New session on ada@build.example.com&quot;, has the focus. Press Enter, and you are in the new session's terminal.</li>
+<li>On some Linux hosts, TRC asks first: &quot;Programs on build.example.com end when you disconnect&quot;. The focus is on Create Session, and Enter creates it. <a href="#sessions-hosts-that-end-your-programs">Sessions</a> says what that means.</li>
 </ol>
 <p>From then on, Ctrl+Shift+T opens more sessions on that host, as long as one of its sessions is open. With no session open, it takes the computer you used last, or else the first connected one, which is usually &quot;This computer&quot;. The command palette, Ctrl+Shift+P, also has &quot;New session on&quot; with the name of each connected host.</p>
 <h5 id="nvda-type-a-command-and-hear-it">Type a command and hear it</h5>
@@ -1685,7 +1697,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Try <code>Get-Command</code>, or <code>ls /usr/bin</code> on Linux. When more than 20 lines arrive in a second, TRC says how many there were, such as &quot;312 lines of output&quot;.</li>
 <li>To silence a session that talks too much, press Ctrl+Shift+A. Press it again to hear it.</li>
 </ol>
-<p>TRC can't tell that a program is asking for a password, so NVDA may speak its letters as you type them. Use headphones, or turn typing echo off first with NVDA+2 and NVDA+3.</p>
+<p>TRC can't tell that a program is asking for a password, so NVDA may speak its letters as you type them. Use headphones, or turn typing echo off first: press NVDA+2 until NVDA says that typed characters are off, and NVDA+3 until it says that typed words are off. One press isn't always enough, as each key goes through several choices. Try it with a word that is no secret, and turn the echo on again afterwards.</p>
 <h5 id="nvda-read-the-screen-line-by-line">Read the screen line by line</h5>
 <ol>
 <li>Press NVDA+Up Arrow (NVDA+L) to hear the line at the cursor.</li>
@@ -1711,15 +1723,15 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <ol>
 <li>For the whole output of the last command, press Ctrl+Shift+Y. TRC says how many lines it copied.</li>
 <li>For part of it, open review mode with Alt+F2, move to where it starts, hold Shift, and move to where it ends. NVDA+Shift+Up Arrow (NVDA+Shift+S) reads the selection. Ctrl+Shift+C copies it.</li>
-<li>Paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your NVDA key.</li>
-<li>To find a word, open review mode, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as &quot;Match 1 of 17.&quot; Enter goes to the match before it and Shift+Enter to the one after.</li>
-<li>Press Escape to close Find. The caret is on the match, so you can read around it.</li>
+<li>Press Alt+F2 to go back to the terminal, then paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your NVDA key.</li>
+<li>To find a word, open review mode again with Alt+F2, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as &quot;Match 1 of 17.&quot; Enter goes to the match before it and Shift+Enter to the one after.</li>
+<li>Press Escape to close Find, twice if the first one only changes NVDA's mode. The caret is on the match, so you can read around it. Alt+F2 then goes back to the terminal, where TRC speaks output again.</li>
 </ol>
 <h5 id="nvda-go-to-another-session">Go to another session</h5>
 <ol>
 <li>Press Ctrl+Shift+G and type part of a session's name or host. The first match is chosen already: Enter opens it, and Down Arrow goes on to the next ones. TRC says the opened session's name, host and state.</li>
 <li>Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one.</li>
-<li>For the list itself, press Ctrl+F6 until you hear &quot;Sessions and hosts&quot;. Up and Down Arrow read the sessions without opening them, Enter opens one, and Shift+F10 has its actions.</li>
+<li>For the list itself, press Ctrl+F6 until you hear &quot;Sessions and hosts&quot;. If you land on a host's button or on New host, press Shift+Tab until you hear a session. Up and Down Arrow read the sessions without opening them, Enter opens one, and Shift+F10 has its actions.</li>
 </ol>
 <h5 id="nvda-leave-the-terminal-quit-and-come-back">Leave the terminal, quit and come back</h5>
 <ol>
@@ -1772,8 +1784,8 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">What happens</th><th scope="col" role="columnheader">What to do</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="What happens">TRC says nothing about output</td><td role="cell" data-column="What to do">In the command palette, Ctrl+Shift+P, choose &quot;Screen reader mode: on&quot;. Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. Output isn't spoken while review mode is open, or while another app is in front</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">NVDA says nothing at all in TRC</td><td role="cell" data-column="What to do">Sleep mode may be on for the app. Press NVDA+Shift+S (NVDA+Shift+Z). NVDA+S brings speech back if its mode is off</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">TRC says nothing about output</td><td role="cell" data-column="What to do">In the command palette, Ctrl+Shift+P, choose &quot;Screen reader mode: on&quot;. Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. If it says that they are off, press it again. Output isn't spoken while review mode is open, or while another app is in front</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">NVDA says nothing at all in TRC</td><td role="cell" data-column="What to do">Sleep mode may be on for the app. Press NVDA+Shift+S (NVDA+Shift+Z), and once more if NVDA says that it is now on. If the speech mode is off, press NVDA+S until NVDA says &quot;talk&quot;</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Arrow keys read the window, and letters jump around</td><td role="cell" data-column="What to do">NVDA is in browse mode. Press NVDA+Space</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Escape doesn't reach vim, or doesn't close review mode</td><td role="cell" data-column="What to do">NVDA used it to leave focus mode. Press NVDA+Space until you are in focus mode. Alt+F2 also closes review mode</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Ctrl+Up Arrow reads a paragraph and not a command</td><td role="cell" data-column="What to do">Set Paragraph Style to &quot;Handled by application&quot; in NVDA</td></tr>
@@ -1781,7 +1793,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tr role="row"><td role="cell" data-column="What happens">You hear nothing from TRC in another app</td><td role="cell" data-column="What to do">NVDA leaves out announcements of apps in the background. Turn on the &quot;Notify of&quot; settings under Background sessions</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">No Windows notification appears</td><td role="cell" data-column="What to do">They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">&quot;Disconnected — input not sent&quot;</td><td role="cell" data-column="What to do">The connection is down, and what you typed went nowhere. TRC reconnects by itself after a lost connection. Type again once it says so</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">NVDA reads nothing under the mouse</td><td role="cell" data-column="What to do">Turn mouse tracking on with NVDA+M. In version 0.8.0, it found no text, so update TRC</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">NVDA reads nothing under the mouse</td><td role="cell" data-column="What to do">Press NVDA+M until NVDA says that mouse tracking is on. In version 0.8.0, it found no text, so update TRC</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">You are lost in the window</td><td role="cell" data-column="What to do">Press Ctrl+F6 until you hear the terminal's name. Alt+F1 lists the keys for where you are</td></tr>
 </tbody>
 </table>
@@ -1808,14 +1820,14 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Setting and its key</th><th scope="col" role="columnheader">Value</th><th scope="col" role="columnheader">Why</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="Setting and its key">Typing Echo, INSERT+2</td><td role="cell" data-column="Value">Characters, or Characters and Words</td><td role="cell" data-column="Why">TRC never repeats what you type, so this is your only typing echo</td></tr>
-<tr role="row"><td role="cell" data-column="Setting and its key">Punctuation level, INSERT+SHIFT+2</td><td role="cell" data-column="Value">Most, or All</td><td role="cell" data-column="Why">Paths, options and pipes are mostly punctuation</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its key">Typing Echo, INSERT+2 (CAPS LOCK+2)</td><td role="cell" data-column="Value">Characters, or Characters and Words</td><td role="cell" data-column="Why">TRC never repeats what you type, so this is your only typing echo</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its key">Punctuation level, INSERT+SHIFT+2 (CAPS LOCK+SHIFT+2)</td><td role="cell" data-column="Value">Most, or All</td><td role="cell" data-column="Why">Paths, options and pipes are mostly punctuation</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its key">Auto Forms Mode</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">The terminal is an edit field, so your keys should go to the shell when you reach it</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its key">Virtual cursor, INSERT+Z</td><td role="cell" data-column="Value">Off, if the arrow keys don't reach the shell</td><td role="cell" data-column="Why">It uses the arrow keys and letters to read the window. The key turns it on and off for the program</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its key">Braille mode</td><td role="cell" data-column="Value">Structured, as it comes, or Speech Output</td><td role="cell" data-column="Why">Speech Output shows what JAWS says, which would include TRC's announcements if JAWS speaks them</td></tr>
 </tbody>
 </table>
-<p>Changes made with INSERT+2 and INSERT+SHIFT+2 last until JAWS restarts. To keep them for TRC alone, press INSERT+F2 while TRC is in front and choose Settings Center. Its title bar names the program the settings are for.</p>
+<p>A change made with INSERT+2 lasts until you switch to another window, and one made with INSERT+SHIFT+2 until JAWS restarts. To keep them for TRC alone, press INSERT+F2 while TRC is in front and choose Settings Center. Its title bar names the program the settings are for.</p>
 <p>Settings that JAWS has for the Windows console or Windows Terminal don't apply here. TRC is an app built like a web page, and it decides itself which output to speak.</p>
 <h4 id="jaws-settings-of-trc">Settings of TRC</h4>
 <p>Ctrl+, (comma) opens Settings, with the focus in its search field. These are the ones worth knowing, with their section in brackets. Sound cues matter more here than with other screen readers, until you know what JAWS speaks.</p>
@@ -1844,10 +1856,10 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h4 id="jaws-step-by-step">Step by step</h4>
 <h5 id="jaws-start-jaws-and-open-a-session">Start JAWS and open a session</h5>
 <ol>
-<li>Start JAWS, then open Terminal Remote Control from the Start menu. TRC sends &quot;Screen reader mode on.&quot; If JAWS says it, JAWS speaks TRC's announcements. If the app isn't on your computer yet, <a href="#install">Install and update</a> has the steps.</li>
+<li>Start JAWS, then open Terminal Remote Control from the Start menu. You may hear &quot;Screen reader mode on.&quot; If you do, JAWS speaks TRC's announcements. If you don't, go on: the first command you type will tell. If the app isn't on your computer yet, <a href="#install">Install and update</a> has the steps.</li>
 <li>The first time, TRC sets up &quot;This computer&quot; by itself. That takes a few seconds.</li>
 <li>Press Ctrl+Shift+T for a session on your computer, in PowerShell. The focus moves to its terminal, an edit field named with the session and &quot;This computer&quot;. If nothing opens, wait a moment and press it again.</li>
-<li>If you aren't sure where you are, INSERT+T reads the window's title, which names the open session.</li>
+<li>If you aren't sure where you are, INSERT+T (CAPS LOCK+T) reads the window's title, which names the open session.</li>
 </ol>
 <h5 id="jaws-connect-to-another-computer">Connect to another computer</h5>
 <ol>
@@ -1856,6 +1868,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Shift+Tab once. You are on the button of the host you added, &quot;Connect ada@build.example.com&quot;. Press SPACEBAR.</li>
 <li>Once the host is connected, TRC sends &quot;ada@build.example.com connected.&quot; If a question about the host's key opens instead, the fingerprint is in an edit field. Compare it with one from the host's owner. Tab goes to Reject and Trust.</li>
 <li>The focus is still on the button, now called &quot;Disconnect ada@build.example.com&quot;. Press Shift+F10 or the Menu key for the host's actions. The first one, &quot;New session on ada@build.example.com&quot;, has the focus. Press ENTER, and you are in the new session's terminal.</li>
+<li>On some Linux hosts, TRC asks first: &quot;Programs on build.example.com end when you disconnect&quot;. The focus is on Create Session, and ENTER creates it. <a href="#sessions-hosts-that-end-your-programs">Sessions</a> says what that means.</li>
 </ol>
 <p>From then on, Ctrl+Shift+T opens more sessions on that host, as long as one of its sessions is open. With no session open, it takes the computer you used last, or else the first connected one, which is usually &quot;This computer&quot;. The command palette, Ctrl+Shift+P, also has &quot;New session on&quot; with the name of each connected host.</p>
 <h5 id="jaws-type-a-command-and-find-out-what-you-hear">Type a command and find out what you hear</h5>
@@ -1865,11 +1878,11 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press CTRL to stop the speech. In the terminal, this also drops the output TRC has still to say.</li>
 <li>To silence a session that talks too much, press Ctrl+Shift+A. Press it again to hear it.</li>
 </ol>
-<p>TRC can't tell that a program is asking for a password, so JAWS may speak its letters as you type them. Use headphones, or turn typing echo off first with INSERT+2.</p>
+<p>TRC can't tell that a program is asking for a password, so JAWS may speak its letters as you type them. Use headphones, or turn typing echo off first: press INSERT+2 (CAPS LOCK+2) until JAWS says Off, as one press may only go to the next choice. Then stay in TRC until you have typed it, because JAWS goes back to your usual echo when you switch to another window. Try it with a word that is no secret.</p>
 <h5 id="jaws-read-output-in-review-mode">Read output in review mode</h5>
 <ol>
 <li>Press Alt+F2. Review mode opens on the cursor's line. It is a read-only edit field with everything the session kept.</li>
-<li>Read with the arrow keys. Ctrl+Home goes to the start and Ctrl+End to the end. INSERT+DOWN ARROW reads on without stopping.</li>
+<li>Read with the arrow keys. Ctrl+Home goes to the start and Ctrl+End to the end. INSERT+DOWN ARROW (CAPS LOCK+A) reads on without stopping.</li>
 <li>Press Ctrl+Up Arrow to go to the command before the caret, and Ctrl+Down Arrow to the next. TRC selects the command's line, so INSERT+SHIFT+DOWN ARROW (CAPS LOCK+SHIFT+A) reads it. DOWN ARROW then goes into its output.</li>
 <li>New output doesn't move you, and TRC doesn't read it out. Ctrl+End brings it in.</li>
 <li>Press Escape or Alt+F2 to go back to the terminal.</li>
@@ -1878,7 +1891,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h5 id="jaws-find-out-how-a-command-ended">Find out how a command ended</h5>
 <ol>
 <li>Type <code>cmd /c exit 2</code> in PowerShell and press ENTER. TRC sends &quot;Command failed, exit code 2.&quot; With Sound cues on, two short low tones play.</li>
-<li>To read it as text, look in the status bar region. In the virtual cursor, R moves by region and INSERT+CTRL+R lists the regions. &quot;Status bar&quot; holds &quot;Last command failed, exit code 2&quot;.</li>
+<li>To read it as text, press Ctrl+F6, which goes from the terminal to the first switch of the status bar. Press UP ARROW until you hear &quot;Last command failed, exit code 2&quot;. If the arrow does nothing, turn the virtual cursor on with INSERT+Z. Ctrl+Shift+F6 goes back to the terminal.</li>
 <li>If JAWS speaks announcements, Ctrl+Up Arrow in the terminal says the last command and whether it failed, and Ctrl+Shift+R reads its output again, up to its last 100 lines.</li>
 </ol>
 <p>This works in PowerShell, and in bash, zsh and fish on other computers, but not in Command Prompt or WSL. <a href="#commands">Commands and their output</a> says more.</p>
@@ -1886,15 +1899,15 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <ol>
 <li>For the whole output of the last command, press Ctrl+Shift+Y. It is on the clipboard, ready to read in Notepad.</li>
 <li>For part of it, open review mode with Alt+F2, move to where it starts, hold Shift, and move to where it ends. Press Ctrl+Shift+C to copy it.</li>
-<li>Paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but INSERT may be your JAWS key.</li>
-<li>To find a word, open review mode, press Ctrl+Shift+F and type the word. ENTER goes to the match before and Shift+ENTER to the one after. The count, such as &quot;3 of 17&quot;, is text beside the field.</li>
-<li>Press Escape to close Find. The caret is on the match, so you can read around it with the arrow keys.</li>
+<li>Press Alt+F2 to go back to the terminal, then paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but INSERT may be your JAWS key.</li>
+<li>To find a word, open review mode again with Alt+F2, press Ctrl+Shift+F and type the word. ENTER goes to the match before and Shift+ENTER to the one after. The count, such as &quot;3 of 17&quot;, is text after the field and its buttons, which the virtual cursor reads.</li>
+<li>Press Escape to close Find. The caret is on the match, so you can read around it with the arrow keys. Alt+F2 then goes back to the terminal.</li>
 </ol>
 <h5 id="jaws-go-to-another-session">Go to another session</h5>
 <ol>
 <li>Press Ctrl+Shift+G and type part of a session's name or host. The first match is chosen already: ENTER opens it, and DOWN ARROW goes on to the next ones.</li>
-<li>Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one. INSERT+T then says which one is open.</li>
-<li>For the list itself, press Ctrl+F6 until you hear &quot;Sessions and hosts&quot;. UP and DOWN ARROW read the sessions without opening them, with &quot;new output&quot;, &quot;bell&quot; or &quot;command finished&quot; where that applies. ENTER opens one, and Shift+F10 has its actions.</li>
+<li>Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one. INSERT+T (CAPS LOCK+T) then says which one is open.</li>
+<li>For the list itself, press Ctrl+F6 until you hear &quot;Sessions and hosts&quot;. If you land on a host's button or on New host, press Shift+Tab until you hear a session. UP and DOWN ARROW read the sessions without opening them, with &quot;new output&quot;, &quot;bell&quot; or &quot;command finished&quot; where that applies. ENTER opens one, and Shift+F10 has its actions.</li>
 </ol>
 <h5 id="jaws-leave-the-terminal-quit-and-come-back">Leave the terminal, quit and come back</h5>
 <ol>
@@ -1910,13 +1923,13 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tr role="row"><td role="cell" data-column="To do this">Stop speech</td><td role="cell" data-column="TRC">Any key in the terminal drops waiting output</td><td role="cell" data-column="JAWS">CTRL</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Silence this session's output</td><td role="cell" data-column="TRC">Ctrl+Shift+A</td><td role="cell" data-column="JAWS">None</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Read the current line</td><td role="cell" data-column="TRC">None</td><td role="cell" data-column="JAWS">INSERT+UP ARROW (CAPS LOCK+I)</td></tr>
-<tr role="row"><td role="cell" data-column="To do this">Read everything</td><td role="cell" data-column="TRC">Alt+F2, then the arrow keys</td><td role="cell" data-column="JAWS">INSERT+DOWN ARROW</td></tr>
+<tr role="row"><td role="cell" data-column="To do this">Read everything</td><td role="cell" data-column="TRC">Alt+F2, then the arrow keys</td><td role="cell" data-column="JAWS">INSERT+DOWN ARROW (CAPS LOCK+A)</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Select the last output</td><td role="cell" data-column="TRC">Ctrl+Shift+Up Arrow</td><td role="cell" data-column="JAWS">None</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Read the selection</td><td role="cell" data-column="TRC">None</td><td role="cell" data-column="JAWS">INSERT+SHIFT+DOWN ARROW (CAPS LOCK+SHIFT+A)</td></tr>
-<tr role="row"><td role="cell" data-column="To do this">Hear it again</td><td role="cell" data-column="TRC">Ctrl+Shift+R, the last output</td><td role="cell" data-column="JAWS">INSERT+SPACEBAR, then H, the speech history</td></tr>
+<tr role="row"><td role="cell" data-column="To do this">Hear it again</td><td role="cell" data-column="TRC">Ctrl+Shift+R, the last output</td><td role="cell" data-column="JAWS">INSERT+SPACEBAR (CAPS LOCK+SPACEBAR), then H, the speech history</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Previous and next command</td><td role="cell" data-column="TRC">Ctrl+Up Arrow, Ctrl+Down Arrow</td><td role="cell" data-column="JAWS">None</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Copy the last output</td><td role="cell" data-column="TRC">Ctrl+Shift+Y</td><td role="cell" data-column="JAWS">None</td></tr>
-<tr role="row"><td role="cell" data-column="To do this">Where am I</td><td role="cell" data-column="TRC">Alt+F1, the keys for where you are</td><td role="cell" data-column="JAWS">INSERT+T, the window's title</td></tr>
+<tr role="row"><td role="cell" data-column="To do this">Where am I</td><td role="cell" data-column="TRC">Alt+F1, the keys for where you are</td><td role="cell" data-column="JAWS">INSERT+T (CAPS LOCK+T), the window's title</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Next region</td><td role="cell" data-column="TRC">Ctrl+F6</td><td role="cell" data-column="JAWS">None</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Go to a session</td><td role="cell" data-column="TRC">Ctrl+Shift+G</td><td role="cell" data-column="JAWS">None</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">New session</td><td role="cell" data-column="TRC">Ctrl+Shift+T</td><td role="cell" data-column="JAWS">None</td></tr>
@@ -1945,11 +1958,11 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">What happens</th><th scope="col" role="columnheader">What to do</th></tr></thead>
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="What happens">JAWS doesn't speak new output</td><td role="cell" data-column="What to do">In the command palette, Ctrl+Shift+P, choose &quot;Screen reader mode: on&quot;. If that changes nothing, JAWS may not speak this kind of announcement. Use the ways <a href="#jaws-whether-jaws-speaks-new-output">listed above</a>, and please report your JAWS version</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">Only one session stays silent</td><td role="cell" data-column="What to do">It may be muted. Go to the status bar with Ctrl+F6: the &quot;Mute output&quot; switch says whether it is on</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">Only one session stays silent</td><td role="cell" data-column="What to do">It may be muted. Go to the status bar with Ctrl+F6 and Tab to the &quot;Mute output&quot; switch, which says whether it is on</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Arrow keys read the window, and letters jump around</td><td role="cell" data-column="What to do">The virtual cursor is in use. Press ENTER on the terminal, or turn the virtual cursor off for TRC with INSERT+Z</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">A TRC shortcut does nothing, or something of JAWS</td><td role="cell" data-column="What to do">Press INSERT+3 (CAPS LOCK+3) first, which passes the next key to the app. You can also change the shortcut in Settings, under Keyboard</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">PowerShell doesn't search its history with Ctrl+R, or complete as you expect</td><td role="cell" data-column="What to do">Windows PowerShell 5.1 and PowerShell 7.5 or earlier start without PSReadLine, their line editor, while JAWS runs. PowerShell 7.6 and later load it. TRC notices failed commands either way</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">No Windows notification appears</td><td role="cell" data-column="What to do">They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way. JAWS keeps a history of its own: INSERT+SPACEBAR, then N</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">No Windows notification appears</td><td role="cell" data-column="What to do">They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way. JAWS keeps a history of its own: INSERT+SPACEBAR (CAPS LOCK+SPACEBAR), then N</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">What you type has no effect</td><td role="cell" data-column="What to do">The connection may be down. The window then shows &quot;Disconnected — input not sent&quot;, and with Sound cues on, one low tone plays. TRC reconnects by itself after a lost connection</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">You are lost in the window</td><td role="cell" data-column="What to do">Press Ctrl+F6 until you hear the terminal's name. Alt+F1 lists the keys for where you are</td></tr>
 </tbody>
@@ -2000,7 +2013,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h5 id="narrator-start-narrator-and-open-a-session">Start Narrator and open a session</h5>
 <ol>
 <li>Start Narrator with Windows+Ctrl+Enter.</li>
-<li>Open Terminal Remote Control from the Start menu. TRC says &quot;Screen reader mode on.&quot; If the app isn't on your computer yet, <a href="#install">Install and update</a> has the steps.</li>
+<li>Open Terminal Remote Control from the Start menu. You may hear &quot;Screen reader mode on.&quot; If the app isn't on your computer yet, <a href="#install">Install and update</a> has the steps.</li>
 <li>The first time, TRC sets up &quot;This computer&quot; by itself. That takes a few seconds.</li>
 <li>Press Ctrl+Shift+T for a session on your computer, in PowerShell. The focus moves to its terminal, and Narrator says the session's name and &quot;This computer&quot;. If TRC says &quot;No host is connected.&quot;, wait a moment and press it again.</li>
 <li>Press Narrator+Spacebar until Narrator says that scan mode is off.</li>
@@ -2012,6 +2025,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Shift+Tab once. You are on the button of the host you added, &quot;Connect ada@build.example.com&quot;. Press Spacebar.</li>
 <li>TRC says that it is connecting, then &quot;ada@build.example.com connected.&quot; If it asks about the host's key instead, the fingerprint is in a text field. Compare it with one from the host's owner. Tab goes to Reject and Trust.</li>
 <li>The focus is still on the button, now called &quot;Disconnect ada@build.example.com&quot;. Press Shift+F10 or the Menu key for the host's actions. The first one, &quot;New session on ada@build.example.com&quot;, has the focus. Press Enter, and you are in the new session's terminal.</li>
+<li>On some Linux hosts, TRC asks first: &quot;Programs on build.example.com end when you disconnect&quot;. The focus is on Create Session, and Enter creates it. <a href="#sessions-hosts-that-end-your-programs">Sessions</a> says what that means.</li>
 </ol>
 <p>From then on, Ctrl+Shift+T opens more sessions on that host, as long as one of its sessions is open. With no session open, it takes the computer you used last, or else the first connected one, which is usually &quot;This computer&quot;. The command palette, Ctrl+Shift+P, also has &quot;New session on&quot; with the name of each connected host.</p>
 <h5 id="narrator-type-a-command-and-hear-it">Type a command and hear it</h5>
@@ -2021,7 +2035,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Try <code>Get-Command</code>, or <code>ls /usr/bin</code> on Linux. When more than 20 lines arrive in a second, TRC says how many there were, such as &quot;312 lines of output&quot;.</li>
 <li>To silence a session that talks too much, press Ctrl+Shift+A. Press it again to hear it.</li>
 </ol>
-<p>TRC can't tell that a program is asking for a password, so Narrator may speak its letters as you type them. Use headphones, or turn typing echo off first with Narrator+2.</p>
+<p>TRC can't tell that a program is asking for a password, so Narrator may speak its letters as you type them. Use headphones, or turn speech off first with Narrator+Shift+S, and press it again afterwards. Narrator+2 is not enough: it turns the letters off, and Narrator can still speak whole words.</p>
 <h5 id="narrator-read-the-screen-line-by-line">Read the screen line by line</h5>
 <ol>
 <li>Press Narrator+I to hear the line you are on.</li>
@@ -2046,15 +2060,15 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <ol>
 <li>For the whole output of the last command, press Ctrl+Shift+Y. TRC says how many lines it copied.</li>
 <li>For part of it, open review mode with Alt+F2, move to where it starts, hold Shift, and move to where it ends. Narrator+Shift+Down Arrow reads the selection. Ctrl+Shift+C copies it.</li>
-<li>Paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your Narrator key.</li>
-<li>To find a word, open review mode, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as &quot;Match 1 of 17.&quot; Enter goes to the match before it and Shift+Enter to the one after.</li>
-<li>Press Escape to close Find. The caret is on the match, so you can read around it.</li>
+<li>Press Alt+F2 to go back to the terminal, then paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your Narrator key.</li>
+<li>To find a word, open review mode again with Alt+F2, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as &quot;Match 1 of 17.&quot; Enter goes to the match before it and Shift+Enter to the one after.</li>
+<li>Press Escape to close Find. The caret is on the match, so you can read around it. Alt+F2 then goes back to the terminal, where TRC speaks output again.</li>
 </ol>
 <h5 id="narrator-go-to-another-session">Go to another session</h5>
 <ol>
 <li>Press Ctrl+Shift+G and type part of a session's name or host. The first match is chosen already: Enter opens it, and Down Arrow goes on to the next ones. TRC says the opened session's name, host and state.</li>
 <li>Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one.</li>
-<li>For the list itself, press Ctrl+F6 until you hear &quot;Sessions and hosts&quot;. Up and Down Arrow read the sessions without opening them, Enter opens one, and Shift+F10 has its actions.</li>
+<li>For the list itself, press Ctrl+F6 until you hear &quot;Sessions and hosts&quot;. If you land on a host's button or on New host, press Shift+Tab until you hear a session. Up and Down Arrow read the sessions without opening them, Enter opens one, and Shift+F10 has its actions.</li>
 </ol>
 <h5 id="narrator-leave-the-terminal-quit-and-come-back">Leave the terminal, quit and come back</h5>
 <ol>
@@ -2106,7 +2120,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">What happens</th><th scope="col" role="columnheader">What to do</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="What happens">TRC says nothing about output</td><td role="cell" data-column="What to do">In the command palette, Ctrl+Shift+P, choose &quot;Screen reader mode: on&quot;. Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. Output isn't spoken while review mode is open</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">TRC says nothing about output</td><td role="cell" data-column="What to do">In the command palette, Ctrl+Shift+P, choose &quot;Screen reader mode: on&quot;. Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. If it says that they are off, press it again. Output isn't spoken while review mode is open</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Up Arrow leaves the terminal, or letters jump around</td><td role="cell" data-column="What to do">Scan mode is on. Press Narrator+Spacebar</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Narrator reads the top of the screen, not the selection</td><td role="cell" data-column="What to do">That was a fault in version 0.9.0. Update TRC</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Narrator doesn't say slashes, dashes or pipes</td><td role="cell" data-column="What to do">Raise the punctuation level with Narrator+Alt+Right bracket</td></tr>
@@ -2123,22 +2137,22 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <p>This page is for people who use a Linux desktop with Orca, by speech, in braille or both. With Terminal Remote Control (TRC) you will start a session, hear what your commands print, read long output at your own pace, copy it, and find out that a command failed. Everything here works from the keyboard.</p>
 <p>Orca below means the Orca modifier: Insert in the desktop layout, Caps Lock in the laptop layout. KP means a key on the numeric keypad. Where the laptop layout has other keys, they are in brackets.</p>
 <h4 id="orca-how-this-page-was-checked">How this page was checked</h4>
-<p>Nobody has listened to Orca with TRC and recorded it. Orca 50 did run with TRC on a test GNOME desktop, where a program read what Orca sent to its speech: typed letters, the prompt, a deleted letter, a selected word, and a command's output, once.</p>
+<p>Nobody has listened to Orca with TRC and recorded it. Orca 50 did run with TRC on a test GNOME desktop, where a program read what Orca sent to its speech: typed letters, the prompt, the letter at the cursor after Backspace, a selected word, and a command's output, once.</p>
 <p>Other automated checks read the terminal's text, cursor, selection and review mode through AT-SPI, the interface Orca uses, on X11 and in GNOME on Wayland. They can't tell how it sounds to work this way for an hour, and nobody has tried the settings below as a set. If something differs for you, please <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report it</a>, with your desktop and Orca version.</p>
 <h4 id="orca-settings-of-orca">Settings of Orca</h4>
-<p>Orca+Space opens Orca's preferences. Ctrl+Orca+Space opens them for the program in front, so with TRC in front your changes count for TRC alone. The names below come from Orca's guide. Orca 50 has a new preferences window, where some may be in another place.</p>
+<p>Orca+Space opens Orca's preferences. Ctrl+Orca+Space opens them for the program in front, so with TRC in front your changes count for TRC alone. The names below are those of Orca 50. Earlier versions say &quot;Echo by word&quot;, &quot;Speak description&quot;, &quot;Speak child position&quot; and &quot;Enable flash messages&quot;, and may have them in another place.</p>
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Setting and its place</th><th scope="col" role="columnheader">Value</th><th scope="col" role="columnheader">Why</th></tr></thead>
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="Setting and its place">Key echo, in Echo</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">TRC never repeats what you type, so this is your typing echo</td></tr>
-<tr role="row"><td role="cell" data-column="Setting and its place">Echo by word, in Echo</td><td role="cell" data-column="Value">To taste</td><td role="cell" data-column="Why">Useful if single letters are too much</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its place">Word, in Echo</td><td role="cell" data-column="Value">To taste</td><td role="cell" data-column="Why">Useful if single letters are too much</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Punctuation level, in Speech</td><td role="cell" data-column="Value">Most, as it comes, or All</td><td role="cell" data-column="Why">Paths, options and pipes are mostly punctuation</td></tr>
-<tr role="row"><td role="cell" data-column="Setting and its place">Speak description, in Speech</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">Orca can then read TRC's shortcut hint after the terminal's name</td></tr>
-<tr role="row"><td role="cell" data-column="Setting and its place">Speak child position, in Speech</td><td role="cell" data-column="Value">On, if you have many sessions</td><td role="cell" data-column="Why">Tells you which of how many sessions you are on in the list</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its place">Description, in Speech</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">Orca can then read TRC's shortcut hint after the terminal's name</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its place">Position in set, in Speech</td><td role="cell" data-column="Value">On, if you have many sessions</td><td role="cell" data-column="Why">Tells you which of how many sessions you are on in the list</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Speech, Orca+S</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Turning it off silences TRC's output too</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Sleep mode, Ctrl+Alt+Shift+Q</td><td role="cell" data-column="Value">Off</td><td role="cell" data-column="Why">In sleep mode, Orca does nothing in the app. Recent versions can turn it on by themselves for apps you chose</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Speak object under mouse</td><td role="cell" data-column="Value">Off, as it comes, unless you use the mouse</td><td role="cell" data-column="Why">Reads the line under the pointer in the terminal</td></tr>
-<tr role="row"><td role="cell" data-column="Setting and its place">Enable flash messages, in Braille</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">What TRC says can appear on the display for a moment</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its place">Flash messages, in Braille</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">What TRC says can appear on the display for a moment</td></tr>
 </tbody>
 </table>
 <p>Orca+A switches between browse mode and focus mode in web content. In the terminal, you want focus mode, which leaves your keys to the shell. Pressed twice quickly, Orca+A keeps focus mode on.</p>
@@ -2168,7 +2182,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h5 id="orca-start-orca-and-open-a-session">Start Orca and open a session</h5>
 <ol>
 <li>Turn Orca on with Super+Alt+S, before or after you open TRC.</li>
-<li>Open Terminal Remote Control from your desktop's list of apps, or run <code>terminal-remote-control-desktop</code>. TRC says &quot;Screen reader mode on.&quot; If the app isn't on your computer yet, <a href="#install">Install and update</a> has the steps.</li>
+<li>Open Terminal Remote Control from your desktop's list of apps, or run <code>terminal-remote-control-desktop</code>. You may hear &quot;Screen reader mode on.&quot; If the app isn't on your computer yet, <a href="#install">Install and update</a> has the steps.</li>
 <li>The first time, TRC sets up &quot;This computer&quot; by itself. That takes a few seconds.</li>
 <li>Press Ctrl+Shift+T for a session on your computer. The focus moves to its terminal, and Orca says the session's name and &quot;This computer&quot;. If TRC says &quot;No host is connected.&quot;, wait a moment and press it again.</li>
 </ol>
@@ -2179,6 +2193,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Shift+Tab once. You are on the button of the host you added, &quot;Connect ada@build.example.com&quot;. Press Space.</li>
 <li>TRC says that it is connecting, then &quot;ada@build.example.com connected.&quot; If it asks about the host's key instead, the fingerprint is in a text field. Compare it with one from the host's owner. Tab goes to Reject and Trust.</li>
 <li>The focus is still on the button, now called &quot;Disconnect ada@build.example.com&quot;. Press Shift+F10 or the Menu key for the host's actions. The first one, &quot;New session on ada@build.example.com&quot;, has the focus. Press Enter, and you are in the new session's terminal.</li>
+<li>On some Linux hosts, TRC asks first: &quot;Programs on build.example.com end when you disconnect&quot;. The focus is on Create Session, and Enter creates it. <a href="#sessions-hosts-that-end-your-programs">Sessions</a> says what that means.</li>
 </ol>
 <p>From then on, Ctrl+Shift+T opens more sessions on that host, as long as one of its sessions is open. With no session open, it takes the computer you used last, or else the first connected one, which is usually &quot;This computer&quot;. The command palette, Ctrl+Shift+P, also has &quot;New session on&quot; with the name of each connected host.</p>
 <h5 id="orca-type-a-command-and-hear-it">Type a command and hear it</h5>
@@ -2214,15 +2229,15 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <ol>
 <li>For the whole output of the last command, press Ctrl+Shift+Y. TRC says how many lines it copied.</li>
 <li>For part of it, open review mode with Ctrl+Shift+F2, move to where it starts, hold Shift, and move to where it ends. Orca+Shift+Up Arrow reads the selection. Ctrl+Shift+C copies it.</li>
-<li>Paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your Orca modifier.</li>
-<li>To find a word, open review mode, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as &quot;Match 1 of 17.&quot; Enter goes to the match before it and Shift+Enter to the one after.</li>
-<li>Press Escape to close Find. The caret is on the match, so you can read around it.</li>
+<li>Press Ctrl+Shift+F2 to go back to the terminal, then paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your Orca modifier.</li>
+<li>To find a word, open review mode again with Ctrl+Shift+F2, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as &quot;Match 1 of 17.&quot; Enter goes to the match before it and Shift+Enter to the one after.</li>
+<li>Press Escape to close Find. The caret is on the match, so you can read around it. Ctrl+Shift+F2 then goes back to the terminal, where TRC speaks output again.</li>
 </ol>
 <h5 id="orca-go-to-another-session">Go to another session</h5>
 <ol>
 <li>Press Ctrl+Shift+G and type part of a session's name or host. The first match is chosen already: Enter opens it, and Down Arrow goes on to the next ones. TRC says the opened session's name, host and state.</li>
 <li>Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one.</li>
-<li>For the list itself, press Ctrl+F6 until you hear &quot;Sessions and hosts&quot;. Up and Down Arrow read the sessions without opening them, Enter opens one, and Shift+F10 has its actions.</li>
+<li>For the list itself, press Ctrl+F6 until you hear &quot;Sessions and hosts&quot;. If you land on a host's button or on New host, press Shift+Tab until you hear a session. Up and Down Arrow read the sessions without opening them, Enter opens one, and Shift+F10 has its actions.</li>
 </ol>
 <h5 id="orca-leave-the-terminal-quit-and-come-back">Leave the terminal, quit and come back</h5>
 <ol>
@@ -2258,7 +2273,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h4 id="orca-with-a-braille-display">With a braille display</h4>
 <p>No person has tested a braille display with TRC, on any system. This is what it is built to do.</p>
 <ul>
-<li><strong>Orca needs BrlTTY</strong> for braille, and &quot;Enable Braille Support&quot; in its preferences.</li>
+<li><strong>Orca needs BrlTTY</strong> for braille, and &quot;Braille support&quot; in its preferences, &quot;Enable Braille Support&quot; before Orca 50.</li>
 <li><strong>In the terminal,</strong> the display should follow the cursor as you type.</li>
 <li><strong>In review mode,</strong> it should follow the caret as you read with the arrow keys. Read long output here, because nothing moves you when more arrives.</li>
 <li><strong>What TRC says</strong> can show as a flash message, for 5 seconds unless you change that. Orca can also keep flash messages until you dismiss them.</li>
@@ -2276,8 +2291,8 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">What happens</th><th scope="col" role="columnheader">What to do</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="What happens">Orca says nothing in TRC</td><td role="cell" data-column="What to do">Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login. If only TRC is silent, sleep mode may be on: press Ctrl+Alt+Shift+Q</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">Orca reads the window, but TRC doesn't speak output</td><td role="cell" data-column="What to do">In the command palette, Ctrl+Shift+P, choose &quot;Screen reader mode: on&quot;. Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. Output isn't spoken while review mode is open</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">Orca says nothing in TRC</td><td role="cell" data-column="What to do">Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login. If only TRC is silent, sleep mode may be on: press Ctrl+Alt+Shift+Q, and once more if Orca says that it is now on</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">Orca reads the window, but TRC doesn't speak output</td><td role="cell" data-column="What to do">In the command palette, Ctrl+Shift+P, choose &quot;Screen reader mode: on&quot;. Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. If it says that they are off, press it again. Output isn't spoken while review mode is open</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">A command you recall with Up Arrow is read twice</td><td role="cell" data-column="What to do">This can happen: Orca reads the new line, and so does TRC. Nothing is typed twice</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Mouse review reads the wrong word</td><td role="cell" data-column="What to do">On GNOME with Wayland, Orca doesn't learn where a window is unless it is maximized. It finds the right line, but words in it can be off. Maximize the window</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Arrow keys read the window instead of reaching the shell</td><td role="cell" data-column="What to do">Orca is in browse mode. Press Orca+A</td></tr>
@@ -2311,7 +2326,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tr role="row"><td role="cell" data-column="Setting and its place">Shake mouse pointer to locate, in Display</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Move the mouse quickly and the pointer grows for a moment</td></tr>
 </tbody>
 </table>
-<p>On a Mac laptop, the keys F1 to F12 change brightness, sound and so on unless you hold Fn. TRC uses Option-F2, Option-F1 and Command-F6. To press them without Fn, turn on &quot;Use F1, F2, etc. keys as standard function keys&quot; in System Settings, Keyboard, Keyboard Shortcuts, Function Keys.</p>
+<p>On a Mac laptop, the keys F1 to F12 change brightness, sound and so on unless you hold Fn. TRC uses Option-F1, Option-F2, Command-F6, F2 to rename and Shift-F10 for a menu. To press them without Fn, turn on &quot;Use F1, F2, etc. keys as standard function keys&quot; in System Settings, Keyboard, Keyboard Shortcuts, Function Keys.</p>
 <h4 id="low-vision-macos-settings-of-trc">Settings of TRC</h4>
 <p>Open Settings with Command-, or the Settings button at the bottom of the sidebar. The first section, Appearance, has all of these. Each change shows at once.</p>
 <table role="table">
@@ -2354,12 +2369,12 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Option-Command-C to copy the output of the last command, without selecting it. For part of it, drag over the text, or hold Shift with the arrow keys in review mode, then press Command-C.</li>
 <li>Press Command-T for a second session.</li>
 <li>Press Command-P and type part of a session's name or its host. Return opens the first match, and Down Arrow goes to the others. This is less to look through than the sidebar at high zoom.</li>
-<li>Type <code>exit</code> to end a session, or quit TRC with Command-Q: sessions keep running, and are there when you open it again. The first time, TRC says so and asks; choose Quit.</li>
+<li>Type <code>exit</code> to end a session, or quit TRC with Command-Q: sessions keep running, except on <a href="#sessions-hosts-that-end-your-programs">some Linux hosts</a>, and are there when you open it again. The first time, TRC says so and asks; choose Quit.</li>
 </ol>
 <h5 id="low-vision-macos-work-on-another-computer">Work on another computer</h5>
 <ol>
 <li>In the New host field of the sidebar, type the computer as you would after <code>ssh</code>, and press Return. If a list of suggestions is open, the first press closes it and the second adds the host. The field empties, and the host joins the Hosts list above it. It isn't connected yet.</li>
-<li>Press Shift-Tab once, which goes to the button of the host you added, and press Space to connect it. With the pointer, it is the round button at the end of the host's row.</li>
+<li>Press Shift-Tab once, which goes to the button of the host you added, and press Space to connect it. With the pointer, it is the button at the end of the host's row.</li>
 <li>If TRC asks whether to trust the host's key, <a href="#hosts-trust-a-host-key">Hosts</a> says how to check it.</li>
 <li>When the host shows in the session list, press Shift-F10 on that button, or right-click its row, and choose New session. The shortcut for a new session opens one on the computer of the session you have open.</li>
 </ol>
@@ -2387,7 +2402,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">What happens</th><th scope="col" role="columnheader">What to do</th></tr></thead>
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="What happens">The zoomed view stays where it was when you press Tab</td><td role="cell" data-column="What to do">In System Settings, Accessibility, Zoom, Advanced, set Follow keyboard focus to Always.</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">Some text is much fainter than the rest</td><td role="cell" data-column="What to do">The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1. Review mode, Option-F2, shows it in the full text color.</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">Some text is much fainter than the rest</td><td role="cell" data-column="What to do">The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1, and in High contrast light to about 4 to 1. Review mode, Option-F2, shows it in the full text color.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Colors look different from those in another terminal</td><td role="cell" data-column="What to do">Minimum text contrast changes colors that are too close to the background. That is what you asked it to do; 4.5 to 1 changes fewer.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Option-Esc makes a sound and reads nothing, or reads the wrong thing</td><td role="cell" data-column="What to do">Nothing is selected. Select text first, with Option-Command-A, by dragging, or in review mode.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Option-Command-A selects nothing</td><td role="cell" data-column="What to do">The shell doesn't mark its commands. bash, zsh, fish and PowerShell do; see <a href="#commands">Commands</a>. Drag over the text instead.</td></tr>
@@ -2402,7 +2417,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <p>This page is for people with low vision who use Terminal Remote Control (TRC) on Windows 11, with Magnifier, a contrast theme, larger text or Magnifier's read aloud, in any mix. At the end you will have a session open at a size and contrast you can read, know how to have output read aloud from the cursor or from the pointer, and know what to do when Magnifier stops following you.</p>
 <p>If you use a screen reader as well, read the page for <a href="#nvda">NVDA</a>, <a href="#jaws">JAWS</a> or <a href="#narrator">Narrator</a> too.</p>
 <h4 id="low-vision-windows-how-this-page-was-checked">How this page was checked</h4>
-<p>A person uses Magnifier and its read aloud with TRC, without a test script. That is how the fault described under Problems and answers became known: now and then Magnifier stops following the keyboard focus. Automated checks on Windows read the cursor's place, the selected text and the line under the pointer the way Magnifier asks for them.</p>
+<p>A person used Magnifier and its read aloud with TRC, on version 0.8 and without a test script. That is how the fault described under Problems and answers became known: now and then Magnifier stops following the keyboard focus. Automated checks on Windows read the cursor's place, the selected text and the line under the pointer the way Magnifier asks for them.</p>
 <p>For contrast themes, automated checks cover the colors TRC draws, but nobody has recorded a try by hand, nor one of Text size, the text cursor indicator or the pointer settings. If something differs for you, please <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report it</a>.</p>
 <h4 id="low-vision-windows-settings-of-windows">Settings of Windows</h4>
 <p>All but one of these are in Settings, under Accessibility, which Windows+U opens. Windows+Ctrl+M goes to Magnifier's.</p>
@@ -2464,12 +2479,12 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Ctrl+Shift+Y to copy the output of the last command, without selecting it. For part of it, drag over the text, or hold Shift with the arrow keys in review mode, then press Ctrl+Shift+C.</li>
 <li>Press Ctrl+Shift+T for a second session. Ctrl+Tab goes from one to the next.</li>
 <li>Press Ctrl+Shift+G and type part of a session's name or its host. Enter opens the first match, and Down Arrow goes to the others. This is less to look through than the sidebar at high zoom.</li>
-<li>Type <code>exit</code> to end a session, or close the window with Alt+F4: sessions keep running, and are there when you open TRC again. The first time, TRC says so and asks; choose Quit.</li>
+<li>Type <code>exit</code> to end a session, or close the window with Alt+F4: sessions keep running, except on <a href="#sessions-hosts-that-end-your-programs">some Linux hosts</a>, and are there when you open TRC again. The first time, TRC says so and asks; choose Quit.</li>
 </ol>
 <h5 id="low-vision-windows-work-on-another-computer">Work on another computer</h5>
 <ol>
 <li>In the New host field of the sidebar, type the computer as you would after <code>ssh</code>, and press Enter. If a list of suggestions is open, the first press closes it and the second adds the host. The field empties, and the host joins the Hosts list above it. It isn't connected yet.</li>
-<li>Press Shift+Tab once, which goes to the button of the host you added, and press Space to connect it. With the pointer, it is the round button at the end of the host's row.</li>
+<li>Press Shift+Tab once, which goes to the button of the host you added, and press Space to connect it. With the pointer, it is the button at the end of the host's row.</li>
 <li>If TRC asks whether to trust the host's key, <a href="#hosts-trust-a-host-key">Hosts</a> says how to check it.</li>
 <li>When the host shows in the session list, press Shift+F10 on that button, or right-click its row, and choose New session. The shortcut for a new session opens one on the computer of the session you have open.</li>
 </ol>
@@ -2498,7 +2513,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="What happens">Magnifier stops following the focus or the cursor</td><td role="cell" data-column="What to do">Press Alt+Tab to another window and Alt+Tab back. Read aloud is one thing that sets it off, though not every time. The cause isn't known, and there is no better answer yet.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">The view jumps around too much</td><td role="cell" data-column="What to do">In Magnifier's settings, turn off what you don't need under &quot;Have Magnifier follow my&quot;, and keep the text cursor within the edges of the screen.</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">Some text is much fainter than the rest</td><td role="cell" data-column="What to do">The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1. Review mode, Alt+F2, shows it in the full text color.</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">Some text is much fainter than the rest</td><td role="cell" data-column="What to do">The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1, and in High contrast light to about 4 to 1. Review mode, Alt+F2, shows it in the full text color.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Colors programs use are gone</td><td role="cell" data-column="What to do">A contrast theme is on and Theme is System. Choose another theme in TRC to keep them in the terminal.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Ctrl+Alt+Enter reads the wrong thing</td><td role="cell" data-column="What to do">It starts at the selection, or at the cursor when nothing is selected. Select the text first, with Ctrl+Shift+Up, by dragging, or in review mode.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Ctrl+Shift+Up selects nothing</td><td role="cell" data-column="What to do">The shell doesn't mark its commands. PowerShell, bash, zsh and fish do; Command Prompt and WSL's shells don't. See <a href="#commands">Commands</a>. Drag over the text instead.</td></tr>
@@ -2512,7 +2527,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <p>This page is for people with low vision who use Terminal Remote Control (TRC) on Linux, on GNOME or KDE Plasma, with the desktop's magnifier, larger text or stronger contrast, in any mix. At the end you will have a session open at a size and contrast you can read, know how to move through long output, and know what to do when the magnified view stays behind.</p>
 <p>If you use a screen reader as well, read <a href="#orca">How to use it with Orca</a> too. For reading text aloud, GNOME's and KDE's own help name only Orca.</p>
 <h4 id="low-vision-linux-how-this-page-was-checked">How this page was checked</h4>
-<p>Nobody has yet tried TRC with a magnifier on Linux by hand. For GNOME, automated checks run TRC in a GNOME session on Wayland with the magnifier on, and check that its view follows the terminal's cursor while text is typed, moved through and printed. They also turn Large Text on and check that the app grows. For KDE Plasma's Zoom there is no check at all.</p>
+<p>Nobody has yet tried TRC with a magnifier on Linux by hand. For GNOME, automated checks run TRC in a GNOME session on Wayland with the magnifier on, and check that its view follows the terminal's cursor while text is typed, moved through and printed. They also turn GNOME's larger text on and check that the app grows. For KDE Plasma's Zoom there is no check at all.</p>
 <p>If something differs for you, please <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report it</a>, with your desktop and its version.</p>
 <h4 id="low-vision-linux-settings-of-gnome">Settings of GNOME</h4>
 <p>These are in Settings, under Accessibility. The accessibility icon in the top bar, when it shows, has the main switches too. The names are those of GNOME 48.</p>
@@ -2524,7 +2539,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tr role="row"><td role="cell" data-column="Setting and its place">Magnifier View, in Zoom</td><td role="cell" data-column="Value">Follow Mouse Cursor, or Screen Area</td><td role="cell" data-column="Why">The whole screen, or an area of it such as the top half, with the rest at its own size</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Follow Behavior, in Zoom</td><td role="cell" data-column="Value">Moves with Contents to begin with</td><td role="cell" data-column="Why">How the view moves with the mouse. It follows the text cursor and the keyboard focus without a setting</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Crosshairs and Color Filters, in Zoom</td><td role="cell" data-column="Value">To taste</td><td role="cell" data-column="Why">Lines that mark the pointer, and inverted colors, brightness and contrast for the magnified view</td></tr>
-<tr role="row"><td role="cell" data-column="Setting and its place">Large Text, in Seeing</td><td role="cell" data-column="Value">On, or off if you magnify a lot</td><td role="cell" data-column="Why">Makes TRC's whole window larger, terminal and sidebar, at once</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its place">Large Text, in Seeing; Text Size from GNOME 50</td><td role="cell" data-column="Value">On or larger, or as it comes if you magnify a lot</td><td role="cell" data-column="Why">Makes TRC's whole window larger, terminal and sidebar, at once</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">High Contrast, in Seeing</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Stronger contrast in GNOME, and TRC's high contrast themes when its theme is System</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Cursor Size, in Seeing</td><td role="cell" data-column="Value">Larger</td><td role="cell" data-column="Why">A mouse pointer that is easier to find</td></tr>
 </tbody>
@@ -2535,12 +2550,11 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Setting</th><th scope="col" role="columnheader">Value</th><th scope="col" role="columnheader">Why</th></tr></thead>
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="Setting">Zoom</td><td role="cell" data-column="Value">Full screen to begin with</td><td role="cell" data-column="Why">Meta+= zooms in, Meta+- zooms out, and Meta+0 goes back to actual size</td></tr>
-<tr role="row"><td role="cell" data-column="Setting">Enable focus tracking</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">The view goes to the control you reach with the keyboard</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Enable text caret tracking</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">The view follows the text cursor as you type</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Pointer tracking</td><td role="cell" data-column="Value">Proportional, or Centered</td><td role="cell" data-column="Why">How the view moves with the pointer</td></tr>
 </tbody>
 </table>
-<p>Nobody has checked that the two kinds of tracking work with TRC. If they don't, the view still follows the pointer. For stronger contrast, choose High contrast dark or High contrast light in TRC itself, which needs nothing from Plasma.</p>
+<p>Since Plasma 6.5, Zoom doesn't move to the control you reach with the keyboard on Wayland, though versions before 6.8 still show an &quot;Enable focus tracking&quot; switch. When you move with Tab, move the pointer there yourself. Nobody has checked that caret tracking works with TRC; if it doesn't, the view still follows the pointer. For stronger contrast, choose High contrast dark or High contrast light in TRC itself, which needs nothing from Plasma.</p>
 <h4 id="low-vision-linux-settings-of-trc">Settings of TRC</h4>
 <p>Open Settings with Ctrl+, or the Settings button at the bottom of the sidebar. The first section, Appearance, has all of these. Each change shows at once.</p>
 <table role="table">
@@ -2548,7 +2562,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="Setting">Theme</td><td role="cell" data-column="Value">High contrast dark or High contrast light, or keep Midnight</td><td role="cell" data-column="Why">High contrast is white on black or black on white, 21 to 1. Midnight is light gray on black, 13.9 to 1</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Minimum text contrast</td><td role="cell" data-column="Value">7 to 1 (WCAG AAA)</td><td role="cell" data-column="Why">TRC changes the colors programs choose until they reach it</td></tr>
-<tr role="row"><td role="cell" data-column="Setting">Text size, percent</td><td role="cell" data-column="Value">150 to 200 without the magnifier, 100 to 130 with it</td><td role="cell" data-column="Why">From 50 to 200, on top of Large Text. Under a magnifier, smaller text leaves more of a line in view</td></tr>
+<tr role="row"><td role="cell" data-column="Setting">Text size, percent</td><td role="cell" data-column="Value">150 to 200 without the magnifier, 100 to 130 with it</td><td role="cell" data-column="Why">From 50 to 200, on top of GNOME's larger text. Under a magnifier, smaller text leaves more of a line in view</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Line height</td><td role="cell" data-column="Value">1.2 to 1.4</td><td role="cell" data-column="Why">Keeps your place when you move from line to line</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Letter spacing, pixels</td><td role="cell" data-column="Value">1</td><td role="cell" data-column="Why">Separates letters that look alike. Each pixel more fits fewer letters on a line</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Cursor shape</td><td role="cell" data-column="Value">Block</td><td role="cell" data-column="Why">The largest of the three. For a line instead, choose Bar and set &quot;Bar cursor width, pixels&quot; to 4 or more</td></tr>
@@ -2559,7 +2573,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <p><strong>System,</strong> which the menu calls Match System, follows the desktop's light or dark style and its High Contrast setting while TRC runs. The other themes keep their own colors whatever the desktop says.</p>
 <p><strong>Leave alone:</strong> Screen-reader mode, on Automatic. Without a screen reader you hear nothing from it. GNOME's magnifier needs nothing turned on in TRC: the app notices it, also when you turn it on later.</p>
 <h5 id="low-vision-linux-making-the-whole-window-larger">Making the whole window larger</h5>
-<p>Text size, percent changes the terminal alone. To enlarge the sidebar, the dialogs and the status bar too, use GNOME's Large Text, or zoom the window: in the Menu button at the window's top left, choose View, then Zoom In. Zoom Out and Actual Size are beside it. They add up, so the window's zoom also takes the terminal past 200 percent.</p>
+<p>Text size, percent changes the terminal alone. To enlarge the sidebar, the dialogs and the status bar too, use GNOME's Large Text or Text Size, or zoom the window: in the Menu button at the window's top left, choose View, then Zoom In. Zoom Out and Actual Size are beside it. They add up, so the window's zoom also takes the terminal past 200 percent.</p>
 <p>When the window has little room left, the sidebar becomes a panel. The &quot;Sessions and hosts&quot; button above the terminal, or Ctrl+Shift+S, shows and hides it. Ctrl+Shift+S hides the sidebar in a wide window as well, which leaves less to pan across.</p>
 <h4 id="low-vision-linux-step-by-step">Step by step</h4>
 <h5 id="low-vision-linux-open-a-session-and-run-a-command">Open a session and run a command</h5>
@@ -2582,12 +2596,12 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Ctrl+Shift+Y to copy the output of the last command, without selecting it. For part of it, drag over the text, or hold Shift with the arrow keys in review mode, then press Ctrl+Shift+C. A middle click pastes what you selected last.</li>
 <li>Press Ctrl+Shift+T for a second session. Ctrl+Tab goes from one to the next.</li>
 <li>Press Ctrl+Shift+G and type part of a session's name or its host. Enter opens the first match, and Down Arrow goes to the others. This is less to look through than the sidebar at high zoom.</li>
-<li>Type <code>exit</code> to end a session, or close the window with Alt+F4: sessions keep running, and are there when you open TRC again. The first time, TRC says so and asks; choose Quit.</li>
+<li>Type <code>exit</code> to end a session, or close the window with Alt+F4: sessions keep running, except on <a href="#sessions-hosts-that-end-your-programs">some Linux hosts</a>, and are there when you open TRC again. The first time, TRC says so and asks; choose Quit.</li>
 </ol>
 <h5 id="low-vision-linux-work-on-another-computer">Work on another computer</h5>
 <ol>
 <li>In the New host field of the sidebar, type the computer as you would after <code>ssh</code>, and press Enter. If a list of suggestions is open, the first press closes it and the second adds the host. The field empties, and the host joins the Hosts list above it. It isn't connected yet.</li>
-<li>Press Shift+Tab once, which goes to the button of the host you added, and press Space to connect it. With the pointer, it is the round button at the end of the host's row.</li>
+<li>Press Shift+Tab once, which goes to the button of the host you added, and press Space to connect it. With the pointer, it is the button at the end of the host's row.</li>
 <li>If TRC asks whether to trust the host's key, <a href="#hosts-trust-a-host-key">Hosts</a> says how to check it.</li>
 <li>When the host shows in the session list, press Shift+F10 on that button, or right-click its row, and choose New session. The shortcut for a new session opens one on the computer of the session you have open.</li>
 </ol>
@@ -2614,8 +2628,9 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">What happens</th><th scope="col" role="columnheader">What to do</th></tr></thead>
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="What happens">GNOME's zoom shortcut turns on but nothing gets larger</td><td role="cell" data-column="What to do">The magnification may be 1. Press Super+Alt+= a few times, or set Magnification Factor in Settings.</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">KDE's Zoom doesn't follow the cursor or the focus</td><td role="cell" data-column="What to do">Turn on both kinds of tracking on the Zoom &amp; Magnifier page. If they are on, keep the pointer near what you read, and <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report it</a>, as nobody has checked it.</td></tr>
-<tr role="row"><td role="cell" data-column="What happens">Some text is much fainter than the rest</td><td role="cell" data-column="What to do">The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1. Review mode, Ctrl+Shift+F2, shows it in the full text color.</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">KDE's Zoom doesn't follow the cursor</td><td role="cell" data-column="What to do">Turn on Enable text caret tracking on the Zoom &amp; Magnifier page. If it is on, keep the pointer near what you read, and <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report it</a>, as nobody has checked it.</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">KDE's Zoom doesn't follow the keyboard focus</td><td role="cell" data-column="What to do">It doesn't on Wayland since Plasma 6.5. Move the pointer to the part of the window you work in.</td></tr>
+<tr role="row"><td role="cell" data-column="What happens">Some text is much fainter than the rest</td><td role="cell" data-column="What to do">The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1, and in High contrast light to about 4 to 1. Review mode, Ctrl+Shift+F2, shows it in the full text color.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">The desktop's High Contrast changes nothing in TRC</td><td role="cell" data-column="What to do">Only the System theme follows it. Choose System, or one of the high contrast themes, in Settings.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Ctrl+Shift+Up selects nothing</td><td role="cell" data-column="What to do">The shell doesn't mark its commands. bash, zsh, fish and PowerShell do; see <a href="#commands">Commands</a>. Drag over the text instead.</td></tr>
 <tr role="row"><td role="cell" data-column="What happens">Lines break in awkward places at a large size</td><td role="cell" data-column="What to do">The terminal has fewer columns when the text is larger. Hide the sidebar, choose Full Screen under View in the Menu button, or read in review mode.</td></tr>
@@ -2645,7 +2660,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="Setting and its place">macOS: Keyboard navigation, in System Settings, Keyboard</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Tab and Shift-Tab move between all controls, in macOS dialogs as well</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">macOS: Full Keyboard Access, in System Settings, Accessibility, Keyboard</td><td role="cell" data-column="Value">On, if you want more</td><td role="cell" data-column="Why">Adds its own highlight and commands: Tab-H lists them, and Fn-Control-F2 goes to the menu bar</td></tr>
-<tr role="row"><td role="cell" data-column="Setting and its place">macOS: &quot;Use F1, F2, etc. keys as standard function keys&quot;, in Keyboard, Keyboard Shortcuts, Function Keys</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Command-F6, Option-F1 and Option-F2 then work without holding Fn</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its place">macOS: &quot;Use F1, F2, etc. keys as standard function keys&quot;, in Keyboard, Keyboard Shortcuts, Function Keys</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Command-F6, Option-F1, Option-F2, F2 and Shift-F10 then work without holding Fn</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Windows: Underline access keys, in Settings, Accessibility, Keyboard</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Shows the letter that opens each menu</td></tr>
 </tbody>
 </table>
@@ -2698,7 +2713,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <li>Press Command-P, or Ctrl+Shift+G, and type part of a session's name or host. Return opens the first match, and Down Arrow goes to the others.</li>
 <li>For the next or previous session, press Shift-Command-] or Shift-Command-[, or Ctrl+Tab or Ctrl+Shift+Tab.</li>
 <li>For everything else about a session, go to its row in the session list and press Shift-F10 or the Menu key: Rename, Stop, Restart, Duplicate, Move up, Move down and Close are there. F2 renames the session.</li>
-<li>Closing a session deletes it and its output, so TRC asks first. Quitting TRC, with Command-Q or Alt+F4, ends nothing.</li>
+<li>Closing a session deletes it and its output, so TRC asks first. Quitting TRC, with Command-Q or Alt+F4, ends nothing, except on <a href="#sessions-hosts-that-end-your-programs">some Linux hosts</a>.</li>
 </ol>
 <h4 id="keyboard-only-keys-you-will-use-most">Keys you will use most</h4>
 <table role="table">
@@ -2736,7 +2751,7 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <h3 id="voice-control">How to use it with your voice</h3>
 <p>This page is for people who use their voice instead of a keyboard and mouse, or beside them, with Terminal Remote Control (TRC): Voice Control and Dictation on macOS, Voice Access and voice typing on Windows. At the end you will be able to open a session, dictate a command, check it, run it, and move between sessions by speaking.</p>
 <h4 id="voice-control-how-this-page-was-checked">How this page was checked</h4>
-<p>Nobody has recorded a try of Voice Control, Voice Access or voice typing with TRC. macOS Dictation was tried by a person in a prototype, before the first release: it put the dictated text in the terminal once. Automated checks cover what is under these tools: that buttons and lists have names, and that a correction made by dictation reaches the shell as the same change, or is refused with a message.</p>
+<p>Nobody has recorded a try of Voice Control, Voice Access or voice typing with TRC. macOS Dictation was tried by a person in a prototype, before the first release: it put the dictated text in the terminal, and did not double it. Automated checks cover what is under these tools: that buttons and lists have names, and that a correction made by dictation reaches the shell as the same change, or is refused with a message.</p>
 <p>The phrases below are Apple's and Microsoft's, from their own guides. So treat this page as a plan to try, start in a session where a wrong command does no harm, and please <a href="https://github.com/renatorroliveira/terminal-remote-control/issues">report what works and what doesn't</a>.</p>
 <h4 id="voice-control-what-each-system-has">What each system has</h4>
 <table role="table">
@@ -2753,12 +2768,13 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Setting and its place</th><th scope="col" role="columnheader">Value</th><th scope="col" role="columnheader">Why</th></tr></thead>
 <tbody role="rowgroup">
 <tr role="row"><td role="cell" data-column="Setting and its place">Voice Control, in Accessibility</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Say &quot;Stop listening&quot; and &quot;Start listening&quot; to pause and resume it</td></tr>
-<tr role="row"><td role="cell" data-column="Setting and its place">Commands, in Voice Control: a command of your own for each key you need</td><td role="cell" data-column="Value">Action: Press Keyboard Shortcut. For TRC alone</td><td role="cell" data-column="Why">One phrase then presses Return, stops a program or opens the command palette. See the table of phrases</td></tr>
+<tr role="row"><td role="cell" data-column="Setting and its place">Commands, in Voice Control: a command of your own for each shortcut you need</td><td role="cell" data-column="Value">Action: Press Keyboard Shortcut. For TRC alone</td><td role="cell" data-column="Why">One phrase then stops a program or opens the command palette. See the table of phrases</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Vocabulary, in Voice Control</td><td role="cell" data-column="Value">The names of your hosts and tools</td><td role="cell" data-column="Why">Dictation then writes them right</td></tr>
 <tr role="row"><td role="cell" data-column="Setting and its place">Auto-punctuation, in Keyboard, Dictation, if you use Dictation</td><td role="cell" data-column="Value">Off</td><td role="cell" data-column="Why">A period at the end of a command changes it</td></tr>
 </tbody>
 </table>
-<p>A command of your own in Voice Control needs a name of two or more words. Choose one you would not say while dictating.</p>
+<p>A command of your own in Voice Control needs a name of two or more words. Choose one you would not say while dictating. To make one, macOS asks you to press its keys on a keyboard, so you may need someone to do that once.</p>
+<p>Voice Control may have phrases of its own for the keys you need. Apple's help doesn't list them, but lists that users made name &quot;Press Return key&quot; and &quot;Press Escape key&quot;, and &quot;Press Command&quot; with a letter. Say &quot;Show commands&quot; to see those your Mac has, before you make your own.</p>
 <h4 id="voice-control-settings-of-windows">Settings of Windows</h4>
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Setting and its place</th><th scope="col" role="columnheader">Value</th><th scope="col" role="columnheader">Why</th></tr></thead>
@@ -2791,8 +2807,8 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 <ol>
 <li>Say the command. For letters and signs that dictation gets wrong, spell: on macOS say &quot;Spelling mode&quot; and use the code words Alfa, Bravo, Charlie; on Windows say &quot;Spell out&quot;.</li>
 <li>Read the line on the screen before you run it. Dictation can add a capital letter, a space or a period, and each changes what a shell does. On Windows, &quot;Lowercase that&quot; and &quot;No space that&quot; change what you said last.</li>
-<li>If it is wrong, say &quot;Delete that&quot; on Windows and say it again. TRC sends the shell the matching deletes when the text is at the cursor. To clear the whole line, press Control-U, which works in bash and zsh.</li>
-<li>Run it by pressing Return: &quot;Press Enter&quot; on Windows, or the phrase you gave Return on macOS.</li>
+<li>If it is wrong, say &quot;Delete that&quot; on Windows and say it again. TRC sends the shell the matching deletes when the text is at the cursor. To clear the whole line, press Control-U in bash and zsh, or Escape in PowerShell.</li>
+<li>Run it by pressing Return: &quot;Press Enter&quot; on Windows; on macOS &quot;Press Return key&quot;, or your own phrase if your Mac doesn't know that one.</li>
 <li>To stop a program, press Control-C: &quot;Press Control C&quot; on Windows, or your phrase for it on macOS.</li>
 </ol>
 <p>Dictating long commands is slow, and a small slip spoils them. Give those you use often a name you can say, in your shell's startup file, such as <code>~/.bashrc</code> or <code>~/.zshrc</code>:</p>
@@ -2801,10 +2817,10 @@ alias tests='npm test'</code></pre>
 <h5 id="voice-control-add-a-computer-by-voice">Add a computer by voice</h5>
 <ol>
 <li>Say &quot;Click New host&quot;, then the computer as you would type it after <code>ssh</code>. Spell it: names of computers are seldom words.</li>
-<li>Press Return: &quot;Press Enter&quot; on Windows, or your phrase for it on macOS. If a list of suggestions is open, the first one closes it and the second adds the host.</li>
-<li>The host isn't connected yet. Say &quot;Click Connect devbox&quot;, with your host's name instead of devbox. The button is the round one at the end of the host's row, so &quot;Show numbers&quot; and its number work too. Connected, it becomes &quot;Disconnect devbox&quot;.</li>
+<li>Press Return, as above. If a list of suggestions is open, the first one closes it and the second adds the host.</li>
+<li>The host isn't connected yet. Say &quot;Click Connect devbox&quot;, with your host's name instead of devbox. The button is at the end of the host's row, so &quot;Show numbers&quot; and its number work too. Connected, it becomes &quot;Disconnect devbox&quot;.</li>
 <li>If TRC asks whether to trust the host's key, say &quot;Click Trust&quot; or &quot;Click Reject&quot;. <a href="#hosts-trust-a-host-key">Hosts</a> says how to check it.</li>
-<li>The host is now in the session list. Choose the + button beside its name, then the first item of its menu.</li>
+<li>The host is now in the session list. Say &quot;Click New session on devbox&quot;, with your host's name, which is the + button beside it, then choose the first item of its menu.</li>
 </ol>
 <h5 id="voice-control-read-copy-and-move-around">Read, copy and move around</h5>
 <ol>
@@ -2814,11 +2830,11 @@ alias tests='npm test'</code></pre>
 <li>For anything else, open the command palette with Shift-Command-P or Ctrl+Shift+P, say part of what you want, such as &quot;find&quot;, and press Return for the first match. It has every command, and the actions of every host and of the open session.</li>
 </ol>
 <h4 id="voice-control-what-to-say">What to say</h4>
-<p>On macOS, make a command of your own for each key in the last column that you use. The names in the second column are suggestions.</p>
+<p>On macOS, make a command of your own for each key in the last column that you use and your Mac has no phrase for. The names in the second column are suggestions.</p>
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">To do this</th><th scope="col" role="columnheader">macOS</th><th scope="col" role="columnheader">Windows</th><th scope="col" role="columnheader">The keys</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="To do this">Run the line</td><td role="cell" data-column="macOS">Your own: &quot;Run it now&quot;</td><td role="cell" data-column="Windows">&quot;Press Enter&quot;</td><td role="cell" data-column="The keys">Return</td></tr>
+<tr role="row"><td role="cell" data-column="To do this">Run the line</td><td role="cell" data-column="macOS">&quot;Press Return key&quot;, or your own: &quot;Run it now&quot;</td><td role="cell" data-column="Windows">&quot;Press Enter&quot;</td><td role="cell" data-column="The keys">Return</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Stop a program</td><td role="cell" data-column="macOS">Your own: &quot;Stop the program&quot;</td><td role="cell" data-column="Windows">&quot;Press Control C&quot;</td><td role="cell" data-column="The keys">Control-C</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">New session</td><td role="cell" data-column="macOS">Your own: &quot;New session&quot;</td><td role="cell" data-column="Windows">&quot;Press Control Shift T&quot;</td><td role="cell" data-column="The keys">Command-T or Ctrl+Shift+T</td></tr>
 <tr role="row"><td role="cell" data-column="To do this">Go to a session</td><td role="cell" data-column="macOS">Your own: &quot;Go to session&quot;</td><td role="cell" data-column="Windows">&quot;Press Control Shift G&quot;</td><td role="cell" data-column="The keys">Command-P or Ctrl+Shift+G</td></tr>
@@ -2862,7 +2878,7 @@ alias tests='npm test'</code></pre>
 <tr role="row"><td role="cell" data-column="System">macOS</td><td role="cell" data-column="Where">System Settings, Accessibility, Keyboard, Sticky Keys</td><td role="cell" data-column="Faster">Its Info button can turn it on and off with five presses of Shift</td></tr>
 <tr role="row"><td role="cell" data-column="System">Windows</td><td role="cell" data-column="Where">Settings, Accessibility, Keyboard, Sticky keys</td><td role="cell" data-column="Faster">Shift five times</td></tr>
 <tr role="row"><td role="cell" data-column="System">GNOME</td><td role="cell" data-column="Where">Settings, Accessibility, Typing, Sticky Keys</td><td role="cell" data-column="Faster">Shift five times, with Enable by Keyboard on</td></tr>
-<tr role="row"><td role="cell" data-column="System">KDE Plasma</td><td role="cell" data-column="Where">System Settings, Accessibility, Modifier keys, Use Sticky Keys</td><td role="cell" data-column="Faster">&quot;Lock Sticky Keys&quot; holds a modifier until you press it again</td></tr>
+<tr role="row"><td role="cell" data-column="System">KDE Plasma</td><td role="cell" data-column="Where">System Settings, Accessibility, Modifier Keys, Sticky keys</td><td role="cell" data-column="Faster">&quot;Lock sticky keys&quot; holds a modifier until you press it again</td></tr>
 </tbody>
 </table>
 <h5 id="limited-hand-use-keys-pressed-by-accident">Keys pressed by accident</h5>
@@ -2872,7 +2888,7 @@ alias tests='npm test'</code></pre>
 <tr role="row"><td role="cell" data-column="System">macOS</td><td role="cell" data-column="Setting">Slow Keys, in Accessibility, Keyboard</td><td role="cell" data-column="What it does">A key counts after you hold it for a moment</td></tr>
 <tr role="row"><td role="cell" data-column="System">Windows</td><td role="cell" data-column="Setting">Filter keys, in Accessibility, Keyboard</td><td role="cell" data-column="What it does">Ignores brief and repeated presses</td></tr>
 <tr role="row"><td role="cell" data-column="System">GNOME</td><td role="cell" data-column="Setting">Slow Keys and Bounce Keys, in Accessibility, Typing</td><td role="cell" data-column="What it does">A key counts after a hold, or not twice in a row</td></tr>
-<tr role="row"><td role="cell" data-column="System">KDE Plasma</td><td role="cell" data-column="Setting">Use slow keys and Use bounce keys, in Accessibility, Keyboard Filters</td><td role="cell" data-column="What it does">The same</td></tr>
+<tr role="row"><td role="cell" data-column="System">KDE Plasma</td><td role="cell" data-column="Setting">Slow keys and Bounce keys, in Accessibility, Keyboard Filters</td><td role="cell" data-column="What it does">The same</td></tr>
 </tbody>
 </table>
 <h5 id="limited-hand-use-a-keyboard-on-the-screen">A keyboard on the screen</h5>
@@ -2902,7 +2918,7 @@ alias tests='npm test'</code></pre>
 <tr role="row"><td role="cell" data-column="Setting">Plain F6 moves between regions, in Keyboard</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">One key goes from the sidebar to the terminal to the status bar. htop and mc no longer get F6</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Shortcuts, in Keyboard</td><td role="cell" data-column="Value">Single keys for what you use most</td><td role="cell" data-column="Why">A function key alone can be a shortcut. See the next section</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">New sessions start in, in Sessions</td><td role="cell" data-column="Value">The open session's folder</td><td role="cell" data-column="Why">You don't have to type your way back to the folder you work in</td></tr>
-<tr role="row"><td role="cell" data-column="Setting">Ask before pasting more than one line, in Sessions</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">A slip on Paste runs nothing</td></tr>
+<tr role="row"><td role="cell" data-column="Setting">Ask before pasting more than one line, in Sessions</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">A slip on Paste shows you the lines first. One line with its line break goes in without asking, and some shells run it</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Seconds Stop waits before forcing, in Sessions</td><td role="cell" data-column="Value">5, as it comes</td><td role="cell" data-column="Why">This is the program's time, not yours</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Sidebar width, pixels, in Appearance</td><td role="cell" data-column="Value">Any number from 300 to 800</td><td role="cell" data-column="Why">Instead of dragging the sidebar's edge</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Shell integration, in Hosts</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">One command copies or selects all of the last output</td></tr>
@@ -2919,8 +2935,8 @@ alias tests='npm test'</code></pre>
 <tr role="row"><td role="cell" data-column="Command">Show command palette</td><td role="cell" data-column="Key">F9</td><td role="cell" data-column="What it replaces">Shift-Command-P or Ctrl+Shift+P</td></tr>
 </tbody>
 </table>
-<p>Programs that use these keys, such as htop and mc, no longer get them. When you need one there, give Send next key a key as well, press it, and then the program's key. TRC refuses keys the system needs, such as F10 on Windows and Linux, and says why.</p>
-<p>For combinations you can hold with one hand, choose keys on one side: Control or Alt with a function key, for example. TRC doesn't take Control with a letter, as those are the shell's.</p>
+<p>Programs that use these keys, such as htop and mc, no longer get them, and neither does PowerShell on Windows, where F8 searches your history. When you need one there, give Send next key a key as well, press it, and then the program's key. TRC refuses keys the system needs, such as F10 on Windows and Linux, and says why.</p>
+<p>A function key alone is the surest choice. With Control, Option or Alt, the system or TRC already uses many of them, and TRC says so when it refuses one. It doesn't take Control with a letter alone, as those are the shell's.</p>
 <p>On a Mac laptop, function keys need Fn, a second key. To press them alone, turn on &quot;Use F1, F2, etc. keys as standard function keys&quot; in System Settings, Keyboard, Keyboard Shortcuts, Function Keys.</p>
 <h4 id="limited-hand-use-step-by-step">Step by step</h4>
 <h5 id="limited-hand-use-with-few-keys">With few keys</h5>
@@ -2930,7 +2946,7 @@ alias tests='npm test'</code></pre>
 <li>Type the first letters of a command and press Tab: the shell completes names of commands and files. Up Arrow brings back earlier commands, and in bash and zsh Control-R searches them.</li>
 <li>Copy the output with one shortcut: F8 if you took the set above. Nothing has to be selected.</li>
 <li>Change sessions with Go to session: type a few letters of a name or a host, then Return for the first match. That is shorter than walking through the sidebar.</li>
-<li>Leave without closing anything. Quitting TRC, or a computer that goes to sleep, ends no session, so you never have to set your work up again.</li>
+<li>Leave without closing anything. Quitting TRC, or a computer that goes to sleep, ends no session, so you don't have to set your work up again. The exception is <a href="#sessions-hosts-that-end-your-programs">some Linux hosts</a>.</li>
 </ol>
 <p>To reach another computer, type it in New host as you would after <code>ssh</code> and press Return, once more if a list of suggestions is open. That adds it, not connected yet. Shift-Tab goes to its button, and Space connects it. Next time TRC connects to it by itself.</p>
 <p>Two more things save keys. The command palette takes part of a name, such as &quot;dup&quot; for Duplicate, so no shortcut has to be learned or reached. And a short name for a long command, in your shell's startup file, saves it every time:</p>
@@ -2938,7 +2954,7 @@ alias tests='npm test'</code></pre>
 <h5 id="limited-hand-use-with-only-a-mouse-or-a-pointer">With only a mouse or a pointer</h5>
 <ol>
 <li>Click the + to the right of This computer, then the first item of its menu. The session opens.</li>
-<li>For another computer, click New host, type it as you would after <code>ssh</code>, and click Add host. Then click the round button at the end of its row, which connects it. Its name appears in the session list, with a + of its own.</li>
+<li>For another computer, click New host, type it as you would after <code>ssh</code>, and click Add host. Then click the button at the end of its row, Connect and the host's name, which connects it. Its name appears in the session list, with a + of its own.</li>
 <li>Click the letters on your on-screen keyboard. For text you have elsewhere, copy it, right-click in the terminal and choose Paste.</li>
 <li>Scroll with the wheel. When output arrives below, a &quot;New output below&quot; button appears; click it to go to the end.</li>
 <li>To copy, use the Terminal menu: Copy Last Command Output takes everything, with no dragging. Double-click selects one word. Then right-click and choose Copy.</li>
@@ -3010,8 +3026,12 @@ alias tests='npm test'</code></pre>
 <p>These messages show nowhere on the screen yet. None is lost work, but it helps to know them.</p>
 <ul>
 <li><strong>The steps of connecting to a host that isn't in the session list,</strong> such as one you added a moment ago, and the request to touch your security key for it. In the Hosts list only the icon of its button changes. Details, in the host's actions (right-click it), has the state in words, and the host joins the session list once it is connected.</li>
+<li><strong>The connection works,</strong> after Test connection. When it doesn't, a dialog says why.</li>
 <li><strong>Copied the last command's output.</strong> Nothing shows that it worked. Paste to check.</li>
-<li><strong>Why moving between commands, or reading and copying output, does nothing:</strong> no command has run yet, the shell doesn't mark its commands, or a full-screen program is running. <a href="#commands">Commands</a> lists the reasons.</li>
+<li><strong>Read last command output.</strong> The command is for a screen reader and shows nothing.</li>
+<li><strong>Why moving between commands, or copying output, does nothing:</strong> no command has run yet, there is no earlier or later one, the shell doesn't mark its commands, or a full-screen program is running. <a href="#commands">Commands</a> lists the reasons.</li>
+<li><strong>Why New session does nothing:</strong> no host is connected.</li>
+<li><strong>Why a link doesn't open, or the list of links doesn't:</strong> TRC refuses that kind of link, or none is on the screen.</li>
 <li><strong>The next key goes to the terminal,</strong> after Send next key.</li>
 <li><strong>A program put text on the clipboard,</strong> on a host where you allow that.</li>
 <li><strong>Input from another client:</strong> someone, or you on another computer, types in the same session. When the other computer sets the size, the status bar does say &quot;Size set by another client&quot;.</li>
@@ -3027,7 +3047,7 @@ alias tests='npm test'</code></pre>
 <tr role="row"><td role="cell" data-column="System">KDE Plasma</td><td role="cell" data-column="Setting and its place">Hide after, in the notification settings of System Settings</td><td role="cell" data-column="Value">Up to 120 seconds</td></tr>
 </tbody>
 </table>
-<p>For the sounds of other apps, macOS has &quot;Flash the screen when an alert sound occurs&quot; in Accessibility, Audio; Windows has &quot;Flash my screen during audio notifications&quot; in Accessibility, Audio; GNOME has Visual Alerts in Accessibility, Hearing; and KDE Plasma has &quot;Use visual bell&quot; in Accessibility, System Bell. They aren't needed for TRC.</p>
+<p>For the sounds of other apps, macOS has &quot;Flash the screen when an alert sound occurs&quot; in Accessibility, Audio; Windows has &quot;Flash my screen during audio notifications&quot; in Accessibility, Audio; GNOME has Visual Alerts in Accessibility, Hearing; and KDE Plasma has &quot;Visual bell&quot; in Accessibility, System Bell. They aren't needed for TRC.</p>
 <h4 id="without-sound-settings-of-trc">Settings of TRC</h4>
 <p>Open Settings with Command-, on macOS or Ctrl+, on Windows and Linux.</p>
 <table role="table">
@@ -3117,7 +3137,7 @@ alias tests='npm test'</code></pre>
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Setting</th><th scope="col" role="columnheader">Value</th><th scope="col" role="columnheader">Why</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="Setting">Notify of a bell, a session that ends, a long command that finishes, in Background sessions</td><td role="cell" data-column="Value">Off, as they come</td><td role="cell" data-column="Why">Nothing pops up over your work. The badges in the sidebar and the Notifications list wait until you look</td></tr>
+<tr role="row"><td role="cell" data-column="Setting">Notify of a bell, a session that ends, a long command that finishes, in Background sessions</td><td role="cell" data-column="Value">Off, as they come</td><td role="cell" data-column="Why">Nothing pops up over your work. The badges in the sidebar wait until you open the session. While these are off, the Notifications list doesn't keep these events either</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Seconds before a command counts as long, in Background sessions</td><td role="cell" data-column="Value">60 or more</td><td role="cell" data-column="Why">Only what took long gets a &quot;command finished&quot; badge</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Close sessions that exit cleanly, in Sessions</td><td role="cell" data-column="Value">On, as it comes</td><td role="cell" data-column="Why">Finished sessions leave the list</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Sound cues, in Sound</td><td role="cell" data-column="Value">Off, as they come</td><td role="cell" data-column="Why">No tones</td></tr>
@@ -3146,7 +3166,7 @@ alias tests='npm test'</code></pre>
 <li>Press Command-T, or Ctrl+Shift+T on Windows and Linux. The focus is in the new terminal.</li>
 <li>Name the session after the task: press Shift-Command-P, or Ctrl+Shift+P, type &quot;rename&quot; and press Return, then type the name and press Return again. The window's title shows it, so you can see what you were doing after an interruption.</li>
 <li>Hide the sidebar with Control-Command-S or Ctrl+Shift+S.</li>
-<li>Run your command. You can leave it: the session keeps running when you quit TRC, and its output is there when you come back.</li>
+<li>Run your command. You can leave it: the session keeps running when you quit TRC, except on <a href="#sessions-hosts-that-end-your-programs">some Linux hosts</a>, and its output is there when you come back.</li>
 </ol>
 <h5 id="fewer-distractions-read-output-that-wont-stand-still">Read output that won't stand still</h5>
 <ol>
@@ -3159,8 +3179,8 @@ alias tests='npm test'</code></pre>
 <ol>
 <li>Press Command-P, or Ctrl+Shift+G, type part of the task's name and press Return, which opens the first match.</li>
 <li>Press Option-Command-Up, or Ctrl+Up, to go to the last command you ran. Each press more goes one command back.</li>
-<li>The status bar shows how the last command ended, if you had the session open then.</li>
-<li>When you have time, open the Notifications list with Shift-Command-N or Ctrl+Shift+N, and choose Clear all when you are done.</li>
+<li>The status bar shows how the last command ended, if you had the session open then and no command has ended in another session you had open since.</li>
+<li>When you have time, open the Notifications list with Shift-Command-N or Ctrl+Shift+N, which has lost and restored connections, and what you turned Notify of on for. Choose Clear all when you are done.</li>
 </ol>
 <h4 id="fewer-distractions-keys-you-will-use-most">Keys you will use most</h4>
 <table role="table">
@@ -3201,17 +3221,18 @@ alias tests='npm test'</code></pre>
 <tr role="row"><td role="cell" data-column="Setting">Seconds before a command counts as long (Background sessions)</td><td role="cell" data-column="Value">60, for example</td><td role="cell" data-column="Why">The default, 10, also tells you about short commands.</td></tr>
 </tbody>
 </table>
-<p>TRC already announces both events. On Windows, notifications need the installed app, not the one from the zip.</p>
+<p>With a screen reader, TRC already says both. On Windows, notifications need the installed app, not the one from the zip.</p>
 <h4 id="long-running-work-step-by-step">Step by step</h4>
 <ol>
 <li>Add the server if TRC doesn't have it. In the sidebar, type it in the New host field as you would after <code>ssh</code>, and choose Add host. Then connect it with its button in the Hosts list, &quot;Connect&quot; and its name, which Shift-Tab reaches from the field. TRC installs its daemon there, with no root and no packages.</li>
 <li>Start a session with a name: press Shift-Command-T on macOS, or Ctrl+Shift+Space on Windows and Linux. Choose the server, type a name such as <code>build</code>, and choose Create.</li>
 <li>Start the work, for example <code>make all</code>.</li>
-<li>Do something else. Open another session, or work in another app. When the command finishes, TRC says something like &quot;Session build on devbox: command finished, exit code 1.&quot;, and the session's row in the sidebar shows &quot;command finished&quot; until you open it.</li>
+<li>Do something else. Open another session, or work in another app. When the command finishes, the session's row in the sidebar shows &quot;command finished&quot; until you open it. With the settings above, your system notifies you too, and the Notifications list keeps a line such as &quot;Session build on devbox: command finished, exit code 1.&quot;, which a screen reader also says.</li>
 <li>Close the laptop, or quit TRC. The first time you quit while sessions run, TRC says that they keep running. Choose Quit, not Quit and Stop All Sessions.</li>
 <li>Come back. When your computer wakes, TRC reconnects by itself. If you quit it, open it: it connects to every host, and your sessions are in the list.</li>
 <li>Go to the session: press Command-P on macOS, or Ctrl+Shift+G on Windows and Linux, type part of <code>build</code>, and press Return or Enter. The terminal has the output written while you were away.</li>
-<li>Find out how the command ended. Press Option-Command-Up on macOS, or Ctrl+Up on Windows and Linux: TRC goes to the last command, and says if it failed. To hear the end of its output, press Option-Command-R, or Ctrl+Shift+R.</li>
+<li>Find out how the command ended. If TRC was running when it did, the Notifications list has the exit code: press Shift-Command-N on macOS, or Ctrl+Shift+N on Windows and Linux. Otherwise ask the shell before you run anything else: <code>echo $?</code>, or <code>$LASTEXITCODE</code> in PowerShell. 0 means that it succeeded.</li>
+<li>To go to where the command started, press Option-Command-Up on macOS, or Ctrl+Up on Windows and Linux. With a screen reader, TRC also says if it failed, and Option-Command-R or Ctrl+Shift+R reads the end of its output.</li>
 <li>When you no longer need the output, close the session with Command-W on macOS, or Ctrl+Shift+W on Windows and Linux. TRC asks first, because closing deletes the session and its output.</li>
 </ol>
 <h4 id="long-running-work-look-in-from-another-computer">Look in from another computer</h4>
@@ -3258,16 +3279,14 @@ Host web1 web2 db1
     HostName %h.internal.example.org
     User me
     ProxyJump bastion</code></pre></li>
-</ol>
-<ol>
-<li>Check that <code>ssh web1</code> works in a terminal without asking for a password. TRC uses the same configuration, keys and agent, and never asks for one.</li>
-<li>In TRC, move to the sidebar with Command-F6 on macOS, or Ctrl+F6 on Windows and Linux, and press Tab until you reach New host.</li>
-<li>Type the first letters, such as <code>web</code>. TRC offers the matching <code>Host</code> names of your SSH config and of the files it includes, and hosts you added before. Press Down Arrow to pick one, then Return or Enter to take it, and add it with Return or Enter, or Add host. Then press Shift-Tab, which goes to its button, &quot;Connect web1&quot;, and press Space. Do the same for each server.</li>
-<li>Answer the question about each new host key. Read which machine it names: the first is likely the jump host, and the server's own comes next. Compare the fingerprint, then choose Trust.</li>
-<li>Start a session with a name on a server: press Shift-Command-T on macOS, or Ctrl+Shift+Space on Windows and Linux. Choose the host, and give the session a name that says what it's for, such as <code>web1 logs</code>. For one you have already, press F2 on it in the Sessions list.</li>
-<li>Go to any session: press Command-P on macOS, or Ctrl+Shift+G on Windows and Linux. Type part of a session's name, its host or the title of what runs in it. TRC says how many match. Return or Enter opens the first, and Down Arrow goes on to the others.</li>
-<li>Reorder a host's sessions with Move up and Move down in a session's actions (Shift-F10 on macOS, Shift+F10 on Windows and Linux), or drag them.</li>
-<li>Collapse a host you don't need to see: press Left Arrow on it in the Sessions list, and Right Arrow to expand it.</li>
+<li><p>Check that <code>ssh web1</code> works in a terminal without asking for a password. TRC uses the same configuration, keys and agent, and never asks for one.</p></li>
+<li><p>In TRC, move to the sidebar with Command-F6 on macOS, or Ctrl+F6 on Windows and Linux, and press Tab until you reach New host.</p></li>
+<li><p>Type the first letters, such as <code>web</code>. TRC offers the matching <code>Host</code> names of your SSH config and of the files it includes, and hosts you added before. Press Down Arrow to pick one, then Return or Enter to take it, and add it with Return or Enter, or Add host. Then press Shift-Tab, which goes to its button, &quot;Connect web1&quot;, and press Space. Do the same for each server.</p></li>
+<li><p>Answer the question about each new host key. Read which machine it names: the first is likely the jump host, and the server's own comes next. Compare the fingerprint, then choose Trust.</p></li>
+<li><p>Start a session with a name on a server: press Shift-Command-T on macOS, or Ctrl+Shift+Space on Windows and Linux. Choose the host, and give the session a name that says what it's for, such as <code>web1 logs</code>. For one you have already, press F2 on it in the Sessions list.</p></li>
+<li><p>Go to any session: press Command-P on macOS, or Ctrl+Shift+G on Windows and Linux. Type part of a session's name, its host or the title of what runs in it. TRC says how many match. Return or Enter opens the first, and Down Arrow goes on to the others.</p></li>
+<li><p>Reorder a host's sessions with Move up and Move down in a session's actions (Shift-F10 on macOS, Shift+F10 on Windows and Linux), or drag them.</p></li>
+<li><p>Collapse a host you don't need to see: press Left Arrow on it in the Sessions list, and Right Arrow to expand it.</p></li>
 </ol>
 <p>The command palette (Shift-Command-P on macOS, Ctrl+Shift+P on Windows and Linux) also reaches every host. Type part of a host's name to find New session, Connect, Disconnect and Details for it.</p>
 <h4 id="many-servers-servers-that-need-something-else">Servers that need something else</h4>
@@ -3278,7 +3297,7 @@ Host web1 web2 db1
 </ul>
 <h4 id="many-servers-good-to-know">Good to know</h4>
 <ul>
-<li><strong>TRC connects to every known host when it opens.</strong> You can't leave one out, but you can work in any host that is back while the others connect, and a host that fails shows no dialog.</li>
+<li><strong>TRC connects to every known host when it opens,</strong> except one whose daemon you removed. You can work in any host that is back while the others connect, and a host that fails shows no dialog.</li>
 <li><strong>Disconnecting ends no session.</strong> Disconnect takes a host's sessions out of the list until you connect it again. They keep running on the server, unless its status says that programs end when its last connection closes.</li>
 <li><strong>Hosts stay in the order you added them.</strong> Sessions move only within their host.</li>
 <li><strong>An update of TRC updates the daemons.</strong> TRC upgrades each server's daemon the next time it connects. Every session keeps running.</li>
@@ -3293,18 +3312,18 @@ Host web1 web2 db1
 <li><a href="#troubleshooting-a-host-does-not-connect">Troubleshooting</a>: what to do for each reason a host doesn't connect.</li>
 </ul>
 <h3 id="coding-agents">How to use it with coding agents</h3>
-<p>This page is for people who work with a coding agent that runs in a terminal, such as Claude Code, with or without a screen reader. With Terminal Remote Control (TRC) you can leave an agent working on your computer or on a host, do something else, hear when it needs you, and read its long answers as text. The steps use Claude Code as the example; what TRC does is the same for any program.</p>
+<p>This page is for people who work with a coding agent that runs in a terminal, such as Claude Code, with or without a screen reader. With Terminal Remote Control (TRC) you can leave an agent working on your computer or on a host, do something else, find out when it needs you, and read its long answers as text. The steps use Claude Code as the example; what TRC does is the same for any program.</p>
 <h4 id="coding-agents-settings-to-change">Settings to change</h4>
 <p>Open Settings with Command-, (comma) on macOS, or Ctrl+, (comma) on Windows and Linux.</p>
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Setting</th><th scope="col" role="columnheader">Value</th><th scope="col" role="columnheader">Why</th></tr></thead>
 <tbody role="rowgroup">
-<tr role="row"><td role="cell" data-column="Setting">Announce a bell, under Background sessions</td><td role="cell" data-column="Value">On, the default</td><td role="cell" data-column="Why">TRC says when an agent in a session you don't have open rings the bell</td></tr>
+<tr role="row"><td role="cell" data-column="Setting">Announce a bell, under Background sessions</td><td role="cell" data-column="Value">On, the default</td><td role="cell" data-column="Why">With a screen reader, TRC says when an agent in a session you don't have open rings the bell</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Notify of a bell, under Background sessions</td><td role="cell" data-column="Value">On</td><td role="cell" data-column="Why">Your system shows it too, so you notice it from another app</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Notify of a long command that finishes</td><td role="cell" data-column="Value">On, if you run agents as one command</td><td role="cell" data-column="Why">A command that prints an answer and ends, such as <code>claude -p</code>, is a long command to TRC. It needs <a href="#commands">shell integration</a></td></tr>
 <tr role="row"><td role="cell" data-column="Setting">New sessions start in, under Sessions</td><td role="cell" data-column="Value">The open session's folder</td><td role="cell" data-column="Why">A second agent, or a shell beside the first, starts in the same project</td></tr>
 <tr role="row"><td role="cell" data-column="Setting">Scrollback lines, under Sessions</td><td role="cell" data-column="Value">More than 10,000 for long work</td><td role="cell" data-column="Why">You can read further back. It counts for sessions you create afterwards</td></tr>
-<tr role="row"><td role="cell" data-column="Setting">Ask before pasting more than one line, under Sessions</td><td role="cell" data-column="Value">On, the default</td><td role="cell" data-column="Why">You see what a pasted prompt holds before the agent gets it. Turn it off if you paste prompts all day</td></tr>
+<tr role="row"><td role="cell" data-column="Setting">Ask before pasting more than one line, under Sessions</td><td role="cell" data-column="Value">On, the default</td><td role="cell" data-column="Why">You see what a pasted prompt holds before the agent gets it. Leave it on: it is one switch for all sessions, and without it a shell may run each line you paste by mistake</td></tr>
 </tbody>
 </table>
 <p>With a screen reader, also look at these:</p>
@@ -3329,11 +3348,11 @@ Host web1 web2 db1
 <li>Write your prompt. Shift-Return (Shift+Enter) starts a new line in Claude Code 2.1.269 or later, as TRC sends it as a key of its own. Ctrl+J does in any version. Return (Enter) sends the prompt.</li>
 <li>To paste a longer prompt, press Command-V, or Ctrl+Shift+V. For several lines, TRC shows the text and asks first; choose Paste.</li>
 <li>Go on with something else in another session. Press Command-T, or Ctrl+Shift+T, for a new one. The agent's session keeps running in the background, and TRC doesn't read it out.</li>
-<li>When the agent rings the bell, TRC says &quot;Session docs agent on devbox: bell.&quot;, its row in the session list shows &quot;bell&quot;, and your system shows a notification if you turned that on. Choose the notification, or press Command-P (Ctrl+Shift+G), type part of the name and press Return (Enter).</li>
+<li>When the agent rings the bell, its row in the session list shows &quot;bell&quot;, and your system shows a notification if you turned that on. With a screen reader, TRC says &quot;Session docs agent on devbox: bell.&quot;. Choose the notification, or press Command-P (Ctrl+Shift+G), type part of the name and press Return (Enter).</li>
 <li>Read a long answer in review mode. Press Option-F2 on macOS, Alt+F2 on Windows or Ctrl+Shift+F2 on Linux. The text stays still while the agent goes on printing. Move with the arrow keys and select with Shift; copy with Command-C, or Ctrl+Shift+C.</li>
 <li>To jump to a part of it, press Command-F, or Ctrl+Shift+F, and type a word. In Claude Code's screen reader mode, search for a label, such as <code>claude:</code>, and press Return (Enter) to go back from one answer to the one before.</li>
 <li>Press Escape to close Find, and again to return to the terminal. Answer the agent there.</li>
-<li>Quit TRC when you like, with Command-Q or Alt+F4. The agent keeps working, and its session shows what it printed when you open TRC again.</li>
+<li>Quit TRC when you like, with Command-Q or Alt+F4. The agent keeps working, except on <a href="#sessions-hosts-that-end-your-programs">some Linux hosts</a>, and its session shows what it printed when you open TRC again.</li>
 </ol>
 <h4 id="coding-agents-good-to-know">Good to know</h4>
 <ul>
@@ -3367,7 +3386,7 @@ Host web1 web2 db1
 <li>On the second computer, check that your key reaches the host: <code>ssh</code> to it must work without a password.</li>
 <li>Open TRC there and add the same host. Press Command-F6, or Ctrl+F6, until you are in Sessions and hosts, Tab to New host, type the host and choose Add host. Then press its button in the Hosts list, &quot;Connect&quot; and its name, which Shift-Tab reaches from the field. TRC lists the sessions that already run there.</li>
 <li>Open the session. In the session list, move to it with the arrow keys and press Return (Enter), or press Command-P (Ctrl+Shift+G) and type part of its name. You see its scrollback and its screen, and what it prints from now on arrives on both computers.</li>
-<li>Type. The session takes the size of this computer's window. The first computer shows it at that size, and says &quot;Input from another client&quot; if it has the session open.</li>
+<li>Type. The session takes the size of this computer's window. The first computer shows it at that size. If it has the session open, a screen reader there says &quot;Input from another client&quot;.</li>
 <li>Back at the first computer, move focus to the terminal or type, and the session takes that window's size again.</li>
 </ol>
 <h5 id="two-computers-your-own-computer-as-the-host">Your own computer as the host</h5>
@@ -3381,7 +3400,7 @@ Host web1 web2 db1
 <h4 id="two-computers-good-to-know">Good to know</h4>
 <ul>
 <li><strong>The size belongs to the computer you used last.</strong> When the other one set it, the status bar and the terminal's description say &quot;Size set by another client&quot;. A large text size or window zoom gives a session fewer columns, on both screens. Focus the terminal, or type, to take the size back.</li>
-<li><strong>Both can type at once.</strong> TRC says &quot;Input from another client&quot; once, until the other computer has been still for a few seconds. What both type goes to the same program.</li>
+<li><strong>Both can type at once.</strong> With a screen reader, TRC says &quot;Input from another client&quot; once, until the other computer has been still for a few seconds. Nothing on the screen shows it. What both type goes to the same program.</li>
 <li><strong>What both share:</strong> the list of sessions, their names and order, their scrollback, and what you do to them. Stopping or closing a session, clearing its scrollback, and Remove daemon take effect for both, and so does Quit and Stop All Sessions. To leave the other computer's work alone, choose Quit.</li>
 <li><strong>What each keeps for itself:</strong> its settings, the &quot;bell&quot; and &quot;new output&quot; marks, and which sessions you muted.</li>
 <li><strong>Forgetting a host</strong> on one computer, with Forget and leave sessions running, changes nothing on the other.</li>

@@ -8,7 +8,7 @@ Each page here is for one way of using Terminal Remote Control (TRC). It says wh
 and in TRC, takes you through a first session step by step, and answers common problems. You can work from one page
 alone. The rest of the [user guide](../_index.md) has the details.
 
-Every page also says what a person has tried and what only automated checks cover. Several tools have not been tried by
+The pages for a tool or a way of working also say what a person has tried and what only automated checks cover. Several tools have not been tried by
 a person yet. If yours is one of them, your [report](https://github.com/renatorroliveira/terminal-remote-control/issues)
 helps the next reader.
 

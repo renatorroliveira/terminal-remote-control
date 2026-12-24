@@ -20,9 +20,10 @@ function man(markdown: string, page: Partial<ManPage> = {}): string {
 describe('renderMan: a page in the man macros (P-153)', () => {
     it('has the header, the name with its one line, and the other pages', () => {
         const page = man('Text.');
-        expect(page).toContain('.TH "TRC-TEST" "7" "" "TRC 1.0.0" "User guide"\n.SH NAME\ntrc\\-test \\- A test\n');
+        expect(page).toContain(
+            '.TH "TRC-TEST" "7" "" "TRC 1.0.0" "User guide"\n.nr HY 0\n.ds AD l\n.nh\n.ad l\n.SH NAME\ntrc\\-test \\- A test\n',
+        );
         expect(page).toContain('.SH DESCRIPTION\nText.\n.SH SEE ALSO\n\\fBother\\fR(7)\n');
-        expect(page.indexOf('.nr HY 0')).toBeLessThan(page.indexOf('.TH'));
     });
 
     it('starts no line of text with a request, and escapes what roff would change', () => {

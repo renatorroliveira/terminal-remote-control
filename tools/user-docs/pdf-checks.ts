@@ -4,8 +4,11 @@ import { inflateSync } from 'node:zlib';
 const NEEDED: Readonly<Record<string, RegExp>> = {
     'a tag tree': /\/StructTreeRoot\b/,
     'its marked content declared': /\/Marked\s+true/,
-    'a language': /\/Lang\s*\(en/,
+    // Chromium writes the browser's own language, en-US, for a page that names none.
+    'the guide’s language': /\/Lang\s*\(en\)/,
     'an outline': /\/Outlines\b/,
+    'a title in its metadata': /<<(?:(?!>>)[\s\S])*\/Title\s*[(<](?:(?!>>)[\s\S])*\/Producer\b/,
+    'tagged headings': /\/S\s*\/H1\b/,
     'tagged table headers': /\/S\s*\/TH\b/,
     'tagged lists': /\/S\s*\/LI\b/,
 };

@@ -37,7 +37,11 @@ systems:
                 kind: 'Package (rpm)',
                 name: 'terminal-remote-control-%s-linux-x86_64.rpm',
             }
-          - { for: 'Fedora, arm64', kind: 'Package (rpm)', name: 'terminal-remote-control-%s-linux-aarch64.rpm' }
+          - {
+                for: 'Fedora and openSUSE, arm64',
+                kind: 'Package (rpm)',
+                name: 'terminal-remote-control-%s-linux-aarch64.rpm',
+            }
           - {
                 for: 'Other distributions, x64',
                 kind: 'AppImage',
@@ -62,7 +66,8 @@ echo 'gui-terms/terminal-remote-control' | sudo tee /etc/portage/package.accept_
 sudo emerge --ask gui-terms/terminal-remote-control
 ```
 
-`eselect repository` comes with `app-eselect/eselect-repository`, and syncing needs `dev-vcs/git`.
+`eselect repository` comes with `app-eselect/eselect-repository`, and syncing needs `dev-vcs/git`. If you have version 0.9,
+[remove it first](guide/install.md#from-version-09-on-linux).
 
 ## Check your download
 

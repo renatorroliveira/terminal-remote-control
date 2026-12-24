@@ -40,15 +40,16 @@ still work in TRC. These ways don't depend on that function, because they are or
 
 ## Settings of JAWS
 
-| Setting and its key               | Value                                        | Why                                                                                                |
-| --------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Typing Echo, INSERT+2             | Characters, or Characters and Words          | TRC never repeats what you type, so this is your only typing echo                                  |
-| Punctuation level, INSERT+SHIFT+2 | Most, or All                                 | Paths, options and pipes are mostly punctuation                                                    |
-| Auto Forms Mode                   | On, as it comes                              | The terminal is an edit field, so your keys should go to the shell when you reach it               |
-| Virtual cursor, INSERT+Z          | Off, if the arrow keys don't reach the shell | It uses the arrow keys and letters to read the window. The key turns it on and off for the program |
-| Braille mode                      | Structured, as it comes, or Speech Output    | Speech Output shows what JAWS says, which would include TRC's announcements if JAWS speaks them    |
+| Setting and its key                                   | Value                                        | Why                                                                                                |
+| ----------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Typing Echo, INSERT+2 (CAPS LOCK+2)                   | Characters, or Characters and Words          | TRC never repeats what you type, so this is your only typing echo                                  |
+| Punctuation level, INSERT+SHIFT+2 (CAPS LOCK+SHIFT+2) | Most, or All                                 | Paths, options and pipes are mostly punctuation                                                    |
+| Auto Forms Mode                                       | On, as it comes                              | The terminal is an edit field, so your keys should go to the shell when you reach it               |
+| Virtual cursor, INSERT+Z                              | Off, if the arrow keys don't reach the shell | It uses the arrow keys and letters to read the window. The key turns it on and off for the program |
+| Braille mode                                          | Structured, as it comes, or Speech Output    | Speech Output shows what JAWS says, which would include TRC's announcements if JAWS speaks them    |
 
-Changes made with INSERT+2 and INSERT+SHIFT+2 last until JAWS restarts. To keep them for TRC alone, press INSERT+F2
+A change made with INSERT+2 lasts until you switch to another window, and one made with INSERT+SHIFT+2 until JAWS
+restarts. To keep them for TRC alone, press INSERT+F2
 while TRC is in front and choose Settings Center. Its title bar names the program the settings are for.
 
 Settings that JAWS has for the Windows console or Windows Terminal don't apply here. TRC is an app built like a web
@@ -85,13 +86,13 @@ in brackets. Sound cues matter more here than with other screen readers, until y
 
 ### Start JAWS and open a session
 
-1. Start JAWS, then open Terminal Remote Control from the Start menu. TRC sends "Screen reader mode on." If JAWS says
-   it, JAWS speaks TRC's announcements. If the app isn't on your computer yet, [Install and update](../install.md) has
+1. Start JAWS, then open Terminal Remote Control from the Start menu. You may hear "Screen reader mode on." If you
+   do, JAWS speaks TRC's announcements. If you don't, go on: the first command you type will tell. If the app isn't on your computer yet, [Install and update](../install.md) has
    the steps.
 2. The first time, TRC sets up "This computer" by itself. That takes a few seconds.
 3. Press Ctrl+Shift+T for a session on your computer, in PowerShell. The focus moves to its terminal, an edit field
    named with the session and "This computer". If nothing opens, wait a moment and press it again.
-4. If you aren't sure where you are, INSERT+T reads the window's title, which names the open session.
+4. If you aren't sure where you are, INSERT+T (CAPS LOCK+T) reads the window's title, which names the open session.
 
 ### Connect to another computer
 
@@ -103,8 +104,9 @@ in brackets. Sound cues matter more here than with other screen readers, until y
    instead, the fingerprint is in an edit field. Compare it with one from the host's owner. Tab goes to Reject and
    Trust.
 5. The focus is still on the button, now called "Disconnect ada@build.example.com". Press Shift+F10 or the Menu key for
-   the host's actions. The first one, "New session on ada@build.example.com", has the focus. Press ENTER, and you are in
-   the new session's terminal.
+   the host's actions. The first one, "New session on ada@build.example.com", has the focus. Press ENTER, and you are in the new session's terminal.
+6. On some Linux hosts, TRC asks first: "Programs on build.example.com end when you disconnect". The focus is on Create
+   Session, and ENTER creates it. [Sessions](../sessions.md#hosts-that-end-your-programs) says what that means.
 
 From then on, Ctrl+Shift+T opens more sessions on that host, as long as one of its sessions is open. With no session
 open, it takes the computer you used last, or else the first connected one, which is usually "This computer". The
@@ -120,13 +122,15 @@ command palette, Ctrl+Shift+P, also has "New session on" with the name of each c
 4. To silence a session that talks too much, press Ctrl+Shift+A. Press it again to hear it.
 
 TRC can't tell that a program is asking for a password, so JAWS may speak its letters as you type them. Use headphones,
-or turn typing echo off first with INSERT+2.
+or turn typing echo off first: press INSERT+2 (CAPS LOCK+2) until JAWS says Off, as one press may only go to the next
+choice. Then stay in TRC until you have typed it, because JAWS goes back to your usual echo when you switch to another
+window. Try it with a word that is no secret.
 
 ### Read output in review mode
 
 1. Press Alt+F2. Review mode opens on the cursor's line. It is a read-only edit field with everything the session kept.
-2. Read with the arrow keys. Ctrl+Home goes to the start and Ctrl+End to the end. INSERT+DOWN ARROW reads on without
-   stopping.
+2. Read with the arrow keys. Ctrl+Home goes to the start and Ctrl+End to the end. INSERT+DOWN ARROW (CAPS LOCK+A) reads on
+   without stopping.
 3. Press Ctrl+Up Arrow to go to the command before the caret, and Ctrl+Down Arrow to the next. TRC selects the command's
    line, so INSERT+SHIFT+DOWN ARROW (CAPS LOCK+SHIFT+A) reads it. DOWN ARROW then goes into its output.
 4. New output doesn't move you, and TRC doesn't read it out. Ctrl+End brings it in.
@@ -139,8 +143,9 @@ lines in review mode.
 
 1. Type `cmd /c exit 2` in PowerShell and press ENTER. TRC sends "Command failed, exit code 2." With Sound cues on, two
    short low tones play.
-2. To read it as text, look in the status bar region. In the virtual cursor, R moves by region and INSERT+CTRL+R lists
-   the regions. "Status bar" holds "Last command failed, exit code 2".
+2. To read it as text, press Ctrl+F6, which goes from the terminal to the first switch of the status bar. Press UP ARROW
+   until you hear "Last command failed, exit code 2". If the arrow does nothing, turn the virtual cursor on with INSERT+Z.
+   Ctrl+Shift+F6 goes back to the terminal.
 3. If JAWS speaks announcements, Ctrl+Up Arrow in the terminal says the last command and whether it failed, and
    Ctrl+Shift+R reads its output again, up to its last 100 lines.
 
@@ -152,17 +157,20 @@ This works in PowerShell, and in bash, zsh and fish on other computers, but not 
 1. For the whole output of the last command, press Ctrl+Shift+Y. It is on the clipboard, ready to read in Notepad.
 2. For part of it, open review mode with Alt+F2, move to where it starts, hold Shift, and move to where it ends. Press
    Ctrl+Shift+C to copy it.
-3. Paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but INSERT may be your JAWS key.
-4. To find a word, open review mode, press Ctrl+Shift+F and type the word. ENTER goes to the match before and
-   Shift+ENTER to the one after. The count, such as "3 of 17", is text beside the field.
-5. Press Escape to close Find. The caret is on the match, so you can read around it with the arrow keys.
+3. Press Alt+F2 to go back to the terminal, then paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but INSERT may be your JAWS key.
+4. To find a word, open review mode again with Alt+F2, press Ctrl+Shift+F and type the word. ENTER goes to the match before and
+   Shift+ENTER to the one after. The count, such as "3 of 17", is text after the field and
+   its buttons, which the virtual cursor reads.
+5. Press Escape to close Find. The caret is on the match, so you can read around it with the arrow keys. Alt+F2
+   then goes back to the terminal.
 
 ### Go to another session
 
 1. Press Ctrl+Shift+G and type part of a session's name or host. The first match is chosen already: ENTER opens it, and
    DOWN ARROW goes on to the next ones.
-2. Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one. INSERT+T then says which one is open.
-3. For the list itself, press Ctrl+F6 until you hear "Sessions and hosts". UP and DOWN ARROW read the sessions without
+2. Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one. INSERT+T (CAPS LOCK+T) then says which one is open.
+3. For the list itself, press Ctrl+F6 until you hear "Sessions and hosts". If you land on a host's button or on New host,
+   press Shift+Tab until you hear a session. UP and DOWN ARROW read the sessions without
    opening them, with "new output", "bell" or "command finished" where that applies. ENTER opens one, and Shift+F10 has
    its actions.
 
@@ -176,23 +184,23 @@ This works in PowerShell, and in bash, zsh and fish on other computers, but not 
 
 ## Keys you will use most
 
-| To do this                    | TRC                                          | JAWS                                        |
-| ----------------------------- | -------------------------------------------- | ------------------------------------------- |
-| Stop speech                   | Any key in the terminal drops waiting output | CTRL                                        |
-| Silence this session's output | Ctrl+Shift+A                                 | None                                        |
-| Read the current line         | None                                         | INSERT+UP ARROW (CAPS LOCK+I)               |
-| Read everything               | Alt+F2, then the arrow keys                  | INSERT+DOWN ARROW                           |
-| Select the last output        | Ctrl+Shift+Up Arrow                          | None                                        |
-| Read the selection            | None                                         | INSERT+SHIFT+DOWN ARROW (CAPS LOCK+SHIFT+A) |
-| Hear it again                 | Ctrl+Shift+R, the last output                | INSERT+SPACEBAR, then H, the speech history |
-| Previous and next command     | Ctrl+Up Arrow, Ctrl+Down Arrow               | None                                        |
-| Copy the last output          | Ctrl+Shift+Y                                 | None                                        |
-| Where am I                    | Alt+F1, the keys for where you are           | INSERT+T, the window's title                |
-| Next region                   | Ctrl+F6                                      | None                                        |
-| Go to a session               | Ctrl+Shift+G                                 | None                                        |
-| New session                   | Ctrl+Shift+T                                 | None                                        |
-| Any command, by name          | Ctrl+Shift+P                                 | None                                        |
-| Send the next key past it     | Ctrl+Shift+K, to the program                 | INSERT+3 (CAPS LOCK+3), to the app          |
+| To do this                    | TRC                                          | JAWS                                                             |
+| ----------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
+| Stop speech                   | Any key in the terminal drops waiting output | CTRL                                                             |
+| Silence this session's output | Ctrl+Shift+A                                 | None                                                             |
+| Read the current line         | None                                         | INSERT+UP ARROW (CAPS LOCK+I)                                    |
+| Read everything               | Alt+F2, then the arrow keys                  | INSERT+DOWN ARROW (CAPS LOCK+A)                                  |
+| Select the last output        | Ctrl+Shift+Up Arrow                          | None                                                             |
+| Read the selection            | None                                         | INSERT+SHIFT+DOWN ARROW (CAPS LOCK+SHIFT+A)                      |
+| Hear it again                 | Ctrl+Shift+R, the last output                | INSERT+SPACEBAR (CAPS LOCK+SPACEBAR), then H, the speech history |
+| Previous and next command     | Ctrl+Up Arrow, Ctrl+Down Arrow               | None                                                             |
+| Copy the last output          | Ctrl+Shift+Y                                 | None                                                             |
+| Where am I                    | Alt+F1, the keys for where you are           | INSERT+T (CAPS LOCK+T), the window's title                       |
+| Next region                   | Ctrl+F6                                      | None                                                             |
+| Go to a session               | Ctrl+Shift+G                                 | None                                                             |
+| New session                   | Ctrl+Shift+T                                 | None                                                             |
+| Any command, by name          | Ctrl+Shift+P                                 | None                                                             |
+| Send the next key past it     | Ctrl+Shift+K, to the program                 | INSERT+3 (CAPS LOCK+3), to the app                               |
 
 [Keyboard shortcuts](../keyboard.md) has them all.
 
@@ -223,11 +231,11 @@ line, or when that line changes. If JAWS doesn't speak it, INSERT+UP ARROW (CAPS
 | What happens                                                                 | What to do                                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | JAWS doesn't speak new output                                                | In the command palette, Ctrl+Shift+P, choose "Screen reader mode: on". If that changes nothing, JAWS may not speak this kind of announcement. Use the ways [listed above](#whether-jaws-speaks-new-output), and please report your JAWS version |
-| Only one session stays silent                                                | It may be muted. Go to the status bar with Ctrl+F6: the "Mute output" switch says whether it is on                                                                                                                                              |
+| Only one session stays silent                                                | It may be muted. Go to the status bar with Ctrl+F6 and Tab to the "Mute output" switch, which says whether it is on                                                                                                                             |
 | Arrow keys read the window, and letters jump around                          | The virtual cursor is in use. Press ENTER on the terminal, or turn the virtual cursor off for TRC with INSERT+Z                                                                                                                                 |
 | A TRC shortcut does nothing, or something of JAWS                            | Press INSERT+3 (CAPS LOCK+3) first, which passes the next key to the app. You can also change the shortcut in Settings, under Keyboard                                                                                                          |
 | PowerShell doesn't search its history with Ctrl+R, or complete as you expect | Windows PowerShell 5.1 and PowerShell 7.5 or earlier start without PSReadLine, their line editor, while JAWS runs. PowerShell 7.6 and later load it. TRC notices failed commands either way                                                     |
-| No Windows notification appears                                              | They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way. JAWS keeps a history of its own: INSERT+SPACEBAR, then N                                                                      |
+| No Windows notification appears                                              | They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way. JAWS keeps a history of its own: INSERT+SPACEBAR (CAPS LOCK+SPACEBAR), then N                                                 |
 | What you type has no effect                                                  | The connection may be down. The window then shows "Disconnected — input not sent", and with Sound cues on, one low tone plays. TRC reconnects by itself after a lost connection                                                                 |
 | You are lost in the window                                                   | Press Ctrl+F6 until you hear the terminal's name. Alt+F1 lists the keys for where you are                                                                                                                                                       |
 

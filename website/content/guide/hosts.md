@@ -39,7 +39,8 @@ TRC uses the SSH setup you have: `~/.ssh/config` (aliases, `ProxyCommand`, `Prox
 your `known_hosts`. On Windows, the config and `known_hosts` are in `%USERPROFILE%\.ssh`. It never changes your SSH
 configuration or your keys.
 
-- **The known hosts file** is the one file TRC writes, and only when you trust a new host key: the first
+- **The known hosts file** is the one file TRC writes, and only when you trust a new host key. OpenSSH itself may
+  also update a known host's keys there, as it does in a terminal. The file is the first
   `UserKnownHostsFile` your SSH config names, or `~/.ssh/known_hosts` unless you set another. If your config sends known
   hosts to `/dev/null`, as some generated configs do, TRC's own connections use `~/.ssh/known_hosts` instead, so a key
   you trust is kept and checked. `ssh` in a terminal still follows your config.
@@ -110,7 +111,7 @@ runs.
 
 TRC asks what happens to the host's sessions:
 
-- **Forget and leave sessions running** keeps them on the host. Adding the host again shows them.
+- **Forget and leave sessions running** keeps them on the host. Adding the host again and connecting it shows them.
 - **Stop sessions, remove the daemon and forget** removes the daemon first, as above, and keeps the host if that fails.
 
 TRC still offers the address of a forgotten host in the New host field. The list is in `hosts.json`, described in [Files

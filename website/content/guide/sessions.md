@@ -43,8 +43,11 @@ the title its program sets, or else its shell's name.
 
 The + beside a connected host's name, and the host's actions, offer a new session in its default shell, and one in each
 shell it has when there are several. The default is your login shell on the host, or PowerShell on
-[Windows](this-computer.md#shells), until you choose another in Settings, under Hosts. A new session starts in your home
-folder, or in the folder of the open session on the same host if Settings, under Sessions, says so.
+[Windows](this-computer.md#shells), until you choose another in Settings, under Hosts. These sessions start in your home
+folder.
+
+New session (Command-T, or Ctrl+Shift+T on Windows and Linux) starts one on the open session's host. It starts in your
+home folder too, or in the open session's folder if Settings, under Sessions, says so.
 
 New session with options asks for the host, the shell, the working folder, a name, and environment variables (one
 `NAME=value` per line; `NAME=` removes a variable). Two switches also choose whether the session is [restored after a
@@ -83,7 +86,8 @@ A screen reader also reads a session's position, such as "2 of 3".
 
 - **Rename** changes the name. An empty name shows the title the program sets.
 - **Session settings** has two switches: restore after a restart, and save the scrollback to disk.
-- **Stop** asks the program to end, then forces it after the seconds Settings sets (5 by default). On Windows it asks
+- **Stop** asks the program to end, asks more firmly after the seconds Settings sets (5 by default), and forces it
+  after as many again. On Windows it asks
   the shell to close, as closing its window does.
 - **Restart** starts the same shell again, in the same folder and environment. The scrollback stays.
 - **Duplicate** starts a new session with the same shell and folder.

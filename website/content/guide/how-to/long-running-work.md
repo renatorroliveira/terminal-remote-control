@@ -19,7 +19,7 @@ Open Settings with Command-, on macOS, or Ctrl+, on Windows and Linux. The secti
 | Notify of a session that ends (Background sessions)           | On              | The same when the shell itself ends.                                                        |
 | Seconds before a command counts as long (Background sessions) | 60, for example | The default, 10, also tells you about short commands.                                       |
 
-TRC already announces both events. On Windows, notifications need the installed app, not the one from the zip.
+With a screen reader, TRC already says both. On Windows, notifications need the installed app, not the one from the zip.
 
 ## Step by step
 
@@ -29,19 +29,23 @@ TRC already announces both events. On Windows, notifications need the installed 
 2. Start a session with a name: press Shift-Command-T on macOS, or Ctrl+Shift+Space on Windows and Linux. Choose the
    server, type a name such as `build`, and choose Create.
 3. Start the work, for example `make all`.
-4. Do something else. Open another session, or work in another app. When the command finishes, TRC says something like
-   "Session build on devbox: command finished, exit code 1.", and the session's row in the sidebar shows "command
-   finished" until you open it.
+4. Do something else. Open another session, or work in another app. When the command finishes, the session's row in the
+   sidebar shows "command finished" until you open it. With the settings above, your system notifies you too, and the
+   Notifications list keeps a line such as "Session build on devbox: command finished, exit code 1.", which a screen
+   reader also says.
 5. Close the laptop, or quit TRC. The first time you quit while sessions run, TRC says that they keep running. Choose
    Quit, not Quit and Stop All Sessions.
 6. Come back. When your computer wakes, TRC reconnects by itself. If you quit it, open it: it connects to every host,
    and your sessions are in the list.
 7. Go to the session: press Command-P on macOS, or Ctrl+Shift+G on Windows and Linux, type part of `build`, and press
    Return or Enter. The terminal has the output written while you were away.
-8. Find out how the command ended. Press Option-Command-Up on macOS, or Ctrl+Up on Windows and Linux: TRC goes to the
-   last command, and says if it failed. To hear the end of its output, press Option-Command-R, or Ctrl+Shift+R.
-9. When you no longer need the output, close the session with Command-W on macOS, or Ctrl+Shift+W on Windows and Linux.
-   TRC asks first, because closing deletes the session and its output.
+8. Find out how the command ended. If TRC was running when it did, the Notifications list has the exit code: press
+   Shift-Command-N on macOS, or Ctrl+Shift+N on Windows and Linux. Otherwise ask the shell before you run anything else:
+   `echo $?`, or `$LASTEXITCODE` in PowerShell. 0 means that it succeeded.
+9. To go to where the command started, press Option-Command-Up on macOS, or Ctrl+Up on Windows and Linux. With a screen
+   reader, TRC also says if it failed, and Option-Command-R or Ctrl+Shift+R reads the end of its output.
+10. When you no longer need the output, close the session with Command-W on macOS, or Ctrl+Shift+W on Windows and Linux.
+    TRC asks first, because closing deletes the session and its output.
 
 ## Look in from another computer
 

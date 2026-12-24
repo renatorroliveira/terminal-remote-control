@@ -42,7 +42,7 @@ describe('parseMarkdown and renderHtml: the subset the user guide uses (A11Y-10.
         expect(html(markdown)).toBe(
             [
                 '<ol>',
-                '<li>First continued.</li>',
+                '<li><p>First continued.</p></li>',
                 '<li><p>Second:</p>\n<pre><code class="language-sh">echo &lt;hi&gt;</code></pre></li>',
                 '</ol>',
                 '<ul>',
@@ -50,6 +50,27 @@ describe('parseMarkdown and renderHtml: the subset the user guide uses (A11Y-10.
                 '</ul>',
             ].join('\n'),
         );
+    });
+
+    it('keeps one list where blank lines part its items, whose text is then paragraphs, as Hugo does', () => {
+        expect(html('1. One\n\n2. Two\n    - a\n\n    - b\n\nAfter.')).toBe(
+            [
+                '<ol>',
+                '<li><p>One</p></li>',
+                '<li><p>Two</p>\n<ul>\n<li><p>a</p></li>\n<li><p>b</p></li>\n</ul></li>',
+                '</ol>\n<p>After.</p>',
+            ].join('\n'),
+        );
+        expect(html('- One\n    1. a\n\n        ```sh\n        b\n        ```\n\n- Two')).toContain(
+            '<li><p>Two</p></li>',
+        );
+        expect(html('- One\n- Two\n\n1. Three')).toBe(
+            '<ul>\n<li>One</li>\n<li>Two</li>\n</ul>\n<ol>\n<li>Three</li>\n</ol>',
+        );
+    });
+
+    it('refuses a numbered list that starts elsewhere, such as a wrapped line that starts with a year', () => {
+        expect(() => html('It shipped in\n2024. Then')).toThrow(/starts at 1/);
     });
 
     it('renders tables with column headers, whose cells name their columns for a narrow window', () => {

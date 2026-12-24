@@ -46,14 +46,14 @@ Open Settings with Command-, on macOS or Ctrl+, on Windows and Linux.
 
 ### To have less on the screen
 
-| Setting                                                                                     | Value                             | Why                                                                                                      |
-| ------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Notify of a bell, a session that ends, a long command that finishes, in Background sessions | Off, as they come                 | Nothing pops up over your work. The badges in the sidebar and the Notifications list wait until you look |
-| Seconds before a command counts as long, in Background sessions                             | 60 or more                        | Only what took long gets a "command finished" badge                                                      |
-| Close sessions that exit cleanly, in Sessions                                               | On, as it comes                   | Finished sessions leave the list                                                                         |
-| Sound cues, in Sound                                                                        | Off, as they come                 | No tones                                                                                                 |
-| Blinking cursor, in Appearance                                                              | Off, as it comes                  | Nothing blinks                                                                                           |
-| Announcements, in Speech and announcements                                                  | Brief, if you use a screen reader | It leaves out each step of connecting. Without a screen reader it changes nothing                        |
+| Setting                                                                                     | Value                             | Why                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notify of a bell, a session that ends, a long command that finishes, in Background sessions | Off, as they come                 | Nothing pops up over your work. The badges in the sidebar wait until you open the session. While these are off, the Notifications list doesn't keep these events either |
+| Seconds before a command counts as long, in Background sessions                             | 60 or more                        | Only what took long gets a "command finished" badge                                                                                                                     |
+| Close sessions that exit cleanly, in Sessions                                               | On, as it comes                   | Finished sessions leave the list                                                                                                                                        |
+| Sound cues, in Sound                                                                        | Off, as they come                 | No tones                                                                                                                                                                |
+| Blinking cursor, in Appearance                                                              | Off, as it comes                  | Nothing blinks                                                                                                                                                          |
+| Announcements, in Speech and announcements                                                  | Brief, if you use a screen reader | It leaves out each step of connecting. Without a screen reader it changes nothing                                                                                       |
 
 Then hide the sidebar with Control-Command-S, or Ctrl+Shift+S on Windows and Linux. The same keys bring it back, and TRC
 keeps it hidden the next time you start it. View, then Full Screen, takes the rest of your desktop away.
@@ -83,8 +83,7 @@ terminal's. TRC has no setting for another font.
    the name and press Return again. The window's title shows it, so you can see what you were doing after an
    interruption.
 4. Hide the sidebar with Control-Command-S or Ctrl+Shift+S.
-5. Run your command. You can leave it: the session keeps running when you quit TRC, and its output is there when you
-   come back.
+5. Run your command. You can leave it: the session keeps running when you quit TRC, except on [some Linux hosts](../sessions.md#hosts-that-end-your-programs), and its output is there when you come back.
 
 ### Read output that won't stand still
 
@@ -99,9 +98,10 @@ terminal's. TRC has no setting for another font.
 
 1. Press Command-P, or Ctrl+Shift+G, type part of the task's name and press Return, which opens the first match.
 2. Press Option-Command-Up, or Ctrl+Up, to go to the last command you ran. Each press more goes one command back.
-3. The status bar shows how the last command ended, if you had the session open then.
-4. When you have time, open the Notifications list with Shift-Command-N or Ctrl+Shift+N, and choose Clear all when you
-   are done.
+3. The status bar shows how the last command ended, if you had the session open then and no command has ended in another
+   session you had open since.
+4. When you have time, open the Notifications list with Shift-Command-N or Ctrl+Shift+N, which has lost and restored
+   connections, and what you turned Notify of on for. Choose Clear all when you are done.
 
 ## Keys you will use most
 

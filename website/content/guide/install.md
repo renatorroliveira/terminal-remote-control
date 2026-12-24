@@ -28,7 +28,7 @@ TRC runs the system's OpenSSH client by its full path: `/usr/bin/ssh` on macOS a
   on macOS 26. A Windows PC can't be a host.
 - `sshd` that accepts your key, and a POSIX shell.
 - A few megabytes free in your home folder, or in another folder you choose, that allows running programs (not mounted
-  `noexec`), and `sha256sum` or `shasum`.
+  `noexec`), and `sha256sum`, `shasum` or `openssl`.
 
 The host needs no internet access, no root or sudo, and no packages.
 

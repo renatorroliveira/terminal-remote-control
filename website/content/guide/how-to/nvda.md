@@ -35,8 +35,9 @@ from NVDA's own guide, version 2026.3, and nobody has tried them as a set with T
 | Speech mode, NVDA+S                                                      | Talk                                       | In the other modes, output stays silent or beeps                                                                  |
 | Show Messages, in Braille                                                | Use timeout, with a longer Message Timeout | What TRC says can appear on the display as a message                                                              |
 
-NVDA+Ctrl+C saves the configuration. To keep these for TRC alone, press NVDA+Ctrl+P while TRC is in front, choose New,
-and let the profile start with the current application.
+To keep these for TRC alone, make a profile before you change them: press NVDA+Ctrl+P while TRC is in front, choose New,
+and let the profile start with the current application. Without one, they change NVDA in every app. NVDA+Ctrl+C saves the
+configuration.
 
 ### NVDA settings that don't apply to TRC
 
@@ -85,7 +86,7 @@ ones worth knowing, with their section in brackets.
 ### Start NVDA and open a session
 
 1. Start NVDA with Ctrl+Alt+N.
-2. Open Terminal Remote Control from the Start menu. TRC says "Screen reader mode on." If the app isn't on your computer
+2. Open Terminal Remote Control from the Start menu. You may hear "Screen reader mode on." If the app isn't on your computer
    yet, [Install and update](../install.md) has the steps.
 3. The first time, TRC sets up "This computer" by itself. That takes a few seconds.
 4. Press Ctrl+Shift+T for a session on your computer, in PowerShell. The focus moves to its terminal, and NVDA says the
@@ -101,8 +102,9 @@ ones worth knowing, with their section in brackets.
 4. TRC says that it is connecting, then "ada@build.example.com connected." If it asks about the host's key instead, the
    fingerprint is in a text field. Compare it with one from the host's owner. Tab goes to Reject and Trust.
 5. The focus is still on the button, now called "Disconnect ada@build.example.com". Press Shift+F10 or the Menu key for
-   the host's actions. The first one, "New session on ada@build.example.com", has the focus. Press Enter, and you are in
-   the new session's terminal.
+   the host's actions. The first one, "New session on ada@build.example.com", has the focus. Press Enter, and you are in the new session's terminal.
+6. On some Linux hosts, TRC asks first: "Programs on build.example.com end when you disconnect". The focus is on Create
+   Session, and Enter creates it. [Sessions](../sessions.md#hosts-that-end-your-programs) says what that means.
 
 From then on, Ctrl+Shift+T opens more sessions on that host, as long as one of its sessions is open. With no session
 open, it takes the computer you used last, or else the first connected one, which is usually "This computer". The
@@ -118,7 +120,9 @@ command palette, Ctrl+Shift+P, also has "New session on" with the name of each c
 4. To silence a session that talks too much, press Ctrl+Shift+A. Press it again to hear it.
 
 TRC can't tell that a program is asking for a password, so NVDA may speak its letters as you type them. Use headphones,
-or turn typing echo off first with NVDA+2 and NVDA+3.
+or turn typing echo off first: press NVDA+2 until NVDA says that typed characters are off, and NVDA+3 until it says that
+typed words are off. One press isn't always enough, as each key goes through several choices. Try it with a word that is no
+secret, and turn the echo on again afterwards.
 
 ### Read the screen line by line
 
@@ -154,17 +158,19 @@ This works in PowerShell, and in bash, zsh and fish on other computers, but not 
 1. For the whole output of the last command, press Ctrl+Shift+Y. TRC says how many lines it copied.
 2. For part of it, open review mode with Alt+F2, move to where it starts, hold Shift, and move to where it ends.
    NVDA+Shift+Up Arrow (NVDA+Shift+S) reads the selection. Ctrl+Shift+C copies it.
-3. Paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your NVDA key.
-4. To find a word, open review mode, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as
+3. Press Alt+F2 to go back to the terminal, then paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your NVDA key.
+4. To find a word, open review mode again with Alt+F2, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as
    "Match 1 of 17." Enter goes to the match before it and Shift+Enter to the one after.
-5. Press Escape to close Find. The caret is on the match, so you can read around it.
+5. Press Escape to close Find, twice if the first one only changes NVDA's mode. The caret is on the match, so you can read around it. Alt+F2 then goes back to the terminal,
+   where TRC speaks output again.
 
 ### Go to another session
 
 1. Press Ctrl+Shift+G and type part of a session's name or host. The first match is chosen already: Enter opens it, and
    Down Arrow goes on to the next ones. TRC says the opened session's name, host and state.
 2. Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one.
-3. For the list itself, press Ctrl+F6 until you hear "Sessions and hosts". Up and Down Arrow read the sessions without
+3. For the list itself, press Ctrl+F6 until you hear "Sessions and hosts". If you land on a host's button or on New host,
+   press Shift+Tab until you hear a session. Up and Down Arrow read the sessions without
    opening them, Enter opens one, and Shift+F10 has its actions.
 
 ### Leave the terminal, quit and come back
@@ -226,18 +232,18 @@ that line changes. Within a line, NVDA reads the letters you move over.
 
 ## Problems and answers
 
-| What happens                                                                 | What to do                                                                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TRC says nothing about output                                                | In the command palette, Ctrl+Shift+P, choose "Screen reader mode: on". Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. Output isn't spoken while review mode is open, or while another app is in front |
-| NVDA says nothing at all in TRC                                              | Sleep mode may be on for the app. Press NVDA+Shift+S (NVDA+Shift+Z). NVDA+S brings speech back if its mode is off                                                                                                                             |
-| Arrow keys read the window, and letters jump around                          | NVDA is in browse mode. Press NVDA+Space                                                                                                                                                                                                      |
-| Escape doesn't reach vim, or doesn't close review mode                       | NVDA used it to leave focus mode. Press NVDA+Space until you are in focus mode. Alt+F2 also closes review mode                                                                                                                                |
-| Ctrl+Up Arrow reads a paragraph and not a command                            | Set Paragraph Style to "Handled by application" in NVDA                                                                                                                                                                                       |
-| PowerShell doesn't search its history with Ctrl+R, or complete as you expect | Windows PowerShell 5.1 and PowerShell 7.5 or earlier start without PSReadLine, their line editor, while NVDA runs. PowerShell 7.6 and later load it. TRC announces failed commands either way                                                 |
-| You hear nothing from TRC in another app                                     | NVDA leaves out announcements of apps in the background. Turn on the "Notify of" settings under Background sessions                                                                                                                           |
-| No Windows notification appears                                              | They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way                                                                                                                              |
-| "Disconnected — input not sent"                                              | The connection is down, and what you typed went nowhere. TRC reconnects by itself after a lost connection. Type again once it says so                                                                                                         |
-| NVDA reads nothing under the mouse                                           | Turn mouse tracking on with NVDA+M. In version 0.8.0, it found no text, so update TRC                                                                                                                                                         |
-| You are lost in the window                                                   | Press Ctrl+F6 until you hear the terminal's name. Alt+F1 lists the keys for where you are                                                                                                                                                     |
+| What happens                                                                 | What to do                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TRC says nothing about output                                                | In the command palette, Ctrl+Shift+P, choose "Screen reader mode: on". Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. If it says that they are off, press it again. Output isn't spoken while review mode is open, or while another app is in front |
+| NVDA says nothing at all in TRC                                              | Sleep mode may be on for the app. Press NVDA+Shift+S (NVDA+Shift+Z), and once more if NVDA says that it is now on. If the speech mode is off, press NVDA+S until NVDA says "talk"                                                                                                           |
+| Arrow keys read the window, and letters jump around                          | NVDA is in browse mode. Press NVDA+Space                                                                                                                                                                                                                                                    |
+| Escape doesn't reach vim, or doesn't close review mode                       | NVDA used it to leave focus mode. Press NVDA+Space until you are in focus mode. Alt+F2 also closes review mode                                                                                                                                                                              |
+| Ctrl+Up Arrow reads a paragraph and not a command                            | Set Paragraph Style to "Handled by application" in NVDA                                                                                                                                                                                                                                     |
+| PowerShell doesn't search its history with Ctrl+R, or complete as you expect | Windows PowerShell 5.1 and PowerShell 7.5 or earlier start without PSReadLine, their line editor, while NVDA runs. PowerShell 7.6 and later load it. TRC announces failed commands either way                                                                                               |
+| You hear nothing from TRC in another app                                     | NVDA leaves out announcements of apps in the background. Turn on the "Notify of" settings under Background sessions                                                                                                                                                                         |
+| No Windows notification appears                                              | They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way                                                                                                                                                                            |
+| "Disconnected — input not sent"                                              | The connection is down, and what you typed went nowhere. TRC reconnects by itself after a lost connection. Type again once it says so                                                                                                                                                       |
+| NVDA reads nothing under the mouse                                           | Press NVDA+M until NVDA says that mouse tracking is on. In version 0.8.0, it found no text, so update TRC                                                                                                                                                                                   |
+| You are lost in the window                                                   | Press Ctrl+F6 until you hear the terminal's name. Alt+F1 lists the keys for where you are                                                                                                                                                                                                   |
 
 [Troubleshooting](../troubleshooting.md) covers connections, the daemon and shells.

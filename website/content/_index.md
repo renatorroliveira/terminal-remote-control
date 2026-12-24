@@ -6,15 +6,15 @@ lead: 'Terminal sessions on your own computer and on your servers, in one window
 screenshotAlt: 'The app’s window. On the left, sessions under two hosts, devbox and build-1. On the right, the open session’s terminal, with a list of files and the disk’s free space.'
 features:
     - title: 'Sessions that outlive the app'
-      text: 'Each session belongs to a small program on its host. Quit the app, close the laptop or lose the network, and what runs in it goes on. When you come back, you see what you missed.'
+      text: 'Each session belongs to a small program on its host. Quit the app, close the laptop or lose the network, and what runs in it goes on, except on [some Linux hosts](guide/sessions.md#hosts-that-end-your-programs). When you come back, you see what you missed.'
     - title: 'Back after a restart'
-      text: 'When a host restarts, each session comes back in a new shell, in the folder it was in, below its saved scrollback. TRC never runs a command again by itself.'
+      text: 'When a host restarts, each session that was running comes back in a new shell, in the folder it was in, below its saved scrollback. TRC never runs a command again by itself.'
     - title: 'Text that assistive technology can read'
       text: 'To the system, the terminal is a real text field with a real cursor and selection. So [screen readers](guide/how-to/_index.md) can read it, magnifiers can follow the cursor, and read-aloud tools can speak what you select.'
     - title: 'Review mode'
       text: 'One shortcut turns the whole scrollback into text that you read, search, select and copy with the arrow keys, while new output waits for you.'
     - title: 'Every action from the keyboard'
-      text: 'Focus never gets trapped in the terminal. A palette lists every command, and you can change [every shortcut](guide/keyboard.md).'
+      text: 'Focus never gets trapped in the terminal. A palette lists every command, and you can change [each command’s shortcut](guide/keyboard.md).'
     - title: 'Spoken and shown'
       text: 'With a screen reader running, new output is spoken as it arrives, and a flood of it is summed up instead. Every sound cue is also shown or announced.'
     - title: 'Your own SSH setup'
@@ -54,6 +54,6 @@ and remote ones when the connection drops. A multiplexer such as tmux keeps them
 it draws its status bar and borders as characters, which a screen reader reads out as noise.
 
 TRC is for people who want sessions that last and a terminal that their assistive technology can use. Accessibility
-is its first requirement: a version that fails it isn't released. Automated checks read the app through each system's
+is its first requirement. Automated checks read the app through each system's
 accessibility interface on every change. What people have tried by hand so far, and what nobody has yet, is
 [written down in the guide](guide/accessibility.md#what-was-tested-and-how).

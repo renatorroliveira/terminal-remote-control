@@ -33,8 +33,8 @@ session. If the other app is then too old for it, it says so when it connects: u
 4. Open the session. In the session list, move to it with the arrow keys and press Return (Enter), or press Command-P
    (Ctrl+Shift+G) and type part of its name. You see its scrollback and its screen, and what it prints from now on
    arrives on both computers.
-5. Type. The session takes the size of this computer's window. The first computer shows it at that size, and says "Input
-   from another client" if it has the session open.
+5. Type. The session takes the size of this computer's window. The first computer shows it at that size. If it
+   has the session open, a screen reader there says "Input from another client".
 6. Back at the first computer, move focus to the terminal or type, and the session takes that window's size again.
 
 ### Your own computer as the host
@@ -54,8 +54,8 @@ open sessions elsewhere, but can't be a host for another computer.
 - **The size belongs to the computer you used last.** When the other one set it, the status bar and the terminal's
   description say "Size set by another client". A large text size or window zoom gives a session fewer columns, on both
   screens. Focus the terminal, or type, to take the size back.
-- **Both can type at once.** TRC says "Input from another client" once, until the other computer has been still for a
-  few seconds. What both type goes to the same program.
+- **Both can type at once.** With a screen reader, TRC says "Input from another client" once, until the other computer
+  has been still for a few seconds. Nothing on the screen shows it. What both type goes to the same program.
 - **What both share:** the list of sessions, their names and order, their scrollback, and what you do to them. Stopping
   or closing a session, clearing its scrollback, and Remove daemon take effect for both, and so does Quit and Stop All
   Sessions. To leave the other computer's work alone, choose Quit.

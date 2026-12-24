@@ -41,7 +41,7 @@ Windows and Linux need nothing for TRC. On macOS, two settings make the rest of 
 | -------------------------------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
 | macOS: Keyboard navigation, in System Settings, Keyboard                                                 | On                   | Tab and Shift-Tab move between all controls, in macOS dialogs as well                         |
 | macOS: Full Keyboard Access, in System Settings, Accessibility, Keyboard                                 | On, if you want more | Adds its own highlight and commands: Tab-H lists them, and Fn-Control-F2 goes to the menu bar |
-| macOS: "Use F1, F2, etc. keys as standard function keys", in Keyboard, Keyboard Shortcuts, Function Keys | On                   | Command-F6, Option-F1 and Option-F2 then work without holding Fn                              |
+| macOS: "Use F1, F2, etc. keys as standard function keys", in Keyboard, Keyboard Shortcuts, Function Keys | On                   | Command-F6, Option-F1, Option-F2, F2 and Shift-F10 then work without holding Fn               |
 | Windows: Underline access keys, in Settings, Accessibility, Keyboard                                     | On                   | Shows the letter that opens each menu                                                         |
 
 Full Keyboard Access uses Tab for commands of its own. How that goes together with Tab in a terminal isn't recorded. If
@@ -114,7 +114,7 @@ that name.
 2. For the next or previous session, press Shift-Command-] or Shift-Command-[, or Ctrl+Tab or Ctrl+Shift+Tab.
 3. For everything else about a session, go to its row in the session list and press Shift-F10 or the Menu key: Rename,
    Stop, Restart, Duplicate, Move up, Move down and Close are there. F2 renames the session.
-4. Closing a session deletes it and its output, so TRC asks first. Quitting TRC, with Command-Q or Alt+F4, ends nothing.
+4. Closing a session deletes it and its output, so TRC asks first. Quitting TRC, with Command-Q or Alt+F4, ends nothing, except on [some Linux hosts](../sessions.md#hosts-that-end-your-programs).
 
 ## Keys you will use most
 

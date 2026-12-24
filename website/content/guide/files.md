@@ -34,9 +34,11 @@ For [This computer](this-computer.md), the TRC home also holds the daemon's own 
 
 You can edit `config.json`, `hosts.json` and `accept_urls.json`. Do it while the app is closed.
 
-- A value in `config.json` that TRC can't use falls back to its default.
-- If TRC can't use part of a file, for example after a typo, it uses the rest and saves a copy, such as
-  `hosts.unusable-1.json`, before it changes the file. It never replaces a file it can't open.
+- A value in `config.json` that TRC can't use falls back to its default, and TRC uses the rest.
+- A typo that leaves the file no longer valid JSON makes TRC use none of it: the settings are the defaults, or the list of
+  hosts is empty.
+- Either way, TRC saves a copy, such as `hosts.unusable-1.json`, before it changes the file. It never replaces a file it
+  can't open.
 - TRC drops a key it doesn't know the next time it changes the file.
 
 ### config.json
@@ -125,14 +127,27 @@ Outside those folders, TRC adds one thing, which starts the daemon at login:
 | This computer on Linux with systemd | `~/.config/systemd/user/trcd-login-<8 hexadecimal digits>.service`                                                        |
 | This computer on Linux with OpenRC  | `~/.config/rc/init.d/trcd-login-<8 hexadecimal digits>`                                                                   |
 
-It adds no shell startup line and nothing that starts at boot. On a Linux host it adds nothing outside the install
-location at all.
+It adds no shell startup line and nothing that starts at boot. On a Linux host, apart from that folder in
+`/tmp`, it adds nothing outside the install location.
 
 ## Removing TRC by hand
 
 Remove daemon from host, in the details of a host or of This computer, does all of this for you, except for deleting the
 app's own files. [Remove the app](install.md#remove-the-app) says how to remove the app. Use the steps below where the
-app isn't there. They end the daemon's sessions.
+app isn't there. They end the daemon's sessions and delete their saved scrollback.
+
+**Look before you delete.** Remove daemon from host deletes only what TRC made. The commands below delete whole folders,
+with anything of yours in them. They are safe in `~/.trc`, unless you put files there. If you moved the install location
+or `TRC_HOME` to a folder that holds other things, such as your home folder or a project, don't run them there. Delete
+only these, by hand:
+
+| Folder                               | What TRC made in it                                                           |
+| ------------------------------------ | ----------------------------------------------------------------------------- |
+| `versions/`                          | Folders named with 64 hexadecimal digits, and those that start `.staging.`    |
+| `sessions/` and `shell-integration/` | Folders named with 16 hexadecimal digits                                      |
+| `logs/`                              | Files that start with `core.` and end with `log`, and `launchd.log`           |
+| `run/`                               | `core.sock`, `core.lock`, `upgrade.lock`, and in `holders/` the `.sock` files |
+| The install location itself          | `install.lock`                                                                |
 
 ### Remove the daemon on macOS
 
@@ -179,12 +194,12 @@ Then end what is left and delete its folders.
 
 ### Delete the daemon on macOS and Linux
 
-If you moved the install location, use it instead of `~/.trc` and `$HOME/.trc`.
+If you moved the install location, read [Look before you delete](#removing-trc-by-hand), then use it instead of `~/.trc`.
 
 1. End the daemon and its sessions:
 
     ```sh
-    pkill -f "$HOME/.trc/versions/"
+    (cd -P ~/.trc && pkill -f "$PWD/versions/")
     ```
 
 2. Delete what TRC wrote:
@@ -198,8 +213,10 @@ If you moved the install location, use it instead of `~/.trc` and `$HOME/.trc`.
 
 ### Remove the daemon on Windows
 
-In PowerShell, this removes the daemon, its startup entry and its sessions' files. Set `$trc` to your TRC home first if
-`TRC_HOME` names another folder. A program a session started may keep running; end it in Task Manager.
+In PowerShell, this removes the daemon, its startup entry and its sessions' files. If `TRC_HOME` names another folder,
+read [Look before you delete](#removing-trc-by-hand), then change the first line to that folder's full path. The commands
+remove the startup entry of every TRC home of your account; the app adds one again when it next uses This computer. A
+program a session started may keep running; end it in Task Manager.
 
 ```powershell
 $trc = "$env:USERPROFILE\.trc"
@@ -214,14 +231,15 @@ $daemon | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 
 ### Delete the app's own files
 
-Quit TRC, then delete the TRC home and the folder with its logs and Chromium's data, both in the [table
-above](#on-your-computer). On Linux, for example:
+Remove the daemon first, as above, since it keeps running when you quit TRC. Then quit TRC, and delete the TRC home and the
+folder with its logs and Chromium's data, both in the [table above](#on-your-computer). If `TRC_HOME` names a folder that
+holds other things, delete only the files that table lists. On Linux, for example:
 
 ```sh
 rm -r ~/.trc ~/.config/"Terminal Remote Control"
 ```
 
-The keys TRC accepted at a first connection stay in your `~/.ssh/known_hosts`, as any ssh client's do.
+The host keys you trusted stay in your [known hosts file](hosts.md), as any ssh client's do.
 
 ## Licenses
 

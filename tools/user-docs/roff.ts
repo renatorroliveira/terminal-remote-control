@@ -25,11 +25,13 @@ export interface ManPage {
  */
 export function renderMan(page: ManPage): string {
     const lines = [
-        // Words are not cut at line ends, which a screen reader would read as two, and lines are not stretched. Set before
-        // .TH, these hold for the page; the requests .nh and .ad would last only until the next paragraph.
+        `.TH "${quoted(page.name.toUpperCase())}" "${page.section}" "" "${quoted(page.source)}" "User guide"`,
+        // Words are not cut at line ends, which a screen reader would read as two, and lines are not stretched. The macros
+        // take these at each paragraph, and set their own at .TH, so they come after it.
         '.nr HY 0',
         '.ds AD l',
-        `.TH "${quoted(page.name.toUpperCase())}" "${page.section}" "" "${quoted(page.source)}" "User guide"`,
+        '.nh',
+        '.ad l',
         '.SH NAME',
         `${escapeCode(page.name)} \\- ${escapeText(page.summary)}`,
         ...(page.synopsis === undefined ? [] : ['.SH SYNOPSIS', textLine(`\\fB${escapeCode(page.synopsis)}\\fR`)]),

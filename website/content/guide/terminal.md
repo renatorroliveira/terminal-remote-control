@@ -153,7 +153,7 @@ as `ls --hyperlink` does, to open it with the app your system assigns to it, suc
 keyboard, press Shift-Command-O, or Ctrl+Shift+O: TRC lists the links on the screen.
 
 Programs decide what links say, so TRC first shows the full address and asks. When the link's text differs from its
-address, the dialog says so. Links without a site, such as `mailto:` or `file:` links, always ask. TRC never opens
+address, the dialog says so. Links that name no site or computer, such as `mailto:` links, always ask. TRC never opens
 `javascript:` or `data:` links.
 
 ### Trusting a site
@@ -165,7 +165,11 @@ open without asking. TRC keeps the trusted prefixes in `accept_urls.json`; see [
 
 In [This computer](this-computer.md)'s sessions, TRC also finds file paths that start from the root, such as
 `/opt/notes/todo.md`, or from a drive on Windows, such as `D:\Projects\notes.txt`, and opens them with the app your
-system assigns to the file. Paths in a host's sessions name files on that host, so TRC leaves them alone.
+system assigns to the file. Paths in a host's sessions name files on that host, so TRC makes no links of them.
+
+A program on a host can still print a file link itself, as `ls --hyperlink` does. It names a file on that host, but on
+macOS and Linux TRC opens the file at the same path on your own computer, if there is one. Windows refuses a file link that
+names another computer.
 
 A file link opens only a folder or a document, such as text, a PDF, an image, a video or source code. Anything else,
 such as a program, a script, a web page, an SVG or XML file, a shortcut or a type TRC doesn't list, could run if opened,

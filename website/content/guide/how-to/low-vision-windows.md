@@ -13,7 +13,7 @@ If you use a screen reader as well, read the page for [NVDA](nvda.md), [JAWS](ja
 
 ## How this page was checked
 
-A person uses Magnifier and its read aloud with TRC, without a test script. That is how the fault described under
+A person used Magnifier and its read aloud with TRC, on version 0.8 and without a test script. That is how the fault described under
 Problems and answers became known: now and then Magnifier stops following the keyboard focus. Automated checks on
 Windows read the cursor's place, the selected text and the line under the pointer the way Magnifier asks for them.
 
@@ -111,8 +111,7 @@ across.
 2. Press Ctrl+Shift+T for a second session. Ctrl+Tab goes from one to the next.
 3. Press Ctrl+Shift+G and type part of a session's name or its host. Enter opens the first match, and Down Arrow goes to
    the others. This is less to look through than the sidebar at high zoom.
-4. Type `exit` to end a session, or close the window with Alt+F4: sessions keep running, and are there when you open TRC
-   again. The first time, TRC says so and asks; choose Quit.
+4. Type `exit` to end a session, or close the window with Alt+F4: sessions keep running, except on [some Linux hosts](../sessions.md#hosts-that-end-your-programs), and are there when you open TRC again. The first time, TRC says so and asks; choose Quit.
 
 ### Work on another computer
 
@@ -120,7 +119,7 @@ across.
    suggestions is open, the first press closes it and the second adds the host. The field empties, and the host joins
    the Hosts list above it. It isn't connected yet.
 2. Press Shift+Tab once, which goes to the button of the host you added, and press Space to connect it. With the
-   pointer, it is the round button at the end of the host's row.
+   pointer, it is the button at the end of the host's row.
 3. If TRC asks whether to trust the host's key, [Hosts](../hosts.md#trust-a-host-key) says how to check it.
 4. When the host shows in the session list, press Shift+F10 on that button, or right-click its row, and choose New
    session. The shortcut for a new session opens one on the computer of the session you have open.
@@ -147,16 +146,16 @@ across.
 
 ## Problems and answers
 
-| What happens                                      | What to do                                                                                                                                                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Magnifier stops following the focus or the cursor | Press Alt+Tab to another window and Alt+Tab back. Read aloud is one thing that sets it off, though not every time. The cause isn't known, and there is no better answer yet.                     |
-| The view jumps around too much                    | In Magnifier's settings, turn off what you don't need under "Have Magnifier follow my", and keep the text cursor within the edges of the screen.                                                 |
-| Some text is much fainter than the rest           | The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1. Review mode, Alt+F2, shows it in the full text color. |
-| Colors programs use are gone                      | A contrast theme is on and Theme is System. Choose another theme in TRC to keep them in the terminal.                                                                                            |
-| Ctrl+Alt+Enter reads the wrong thing              | It starts at the selection, or at the cursor when nothing is selected. Select the text first, with Ctrl+Shift+Up, by dragging, or in review mode.                                                |
-| Ctrl+Shift+Up selects nothing                     | The shell doesn't mark its commands. PowerShell, bash, zsh and fish do; Command Prompt and WSL's shells don't. See [Commands](../commands.md). Drag over the text instead.                       |
-| Lines break in awkward places at a large size     | The terminal has fewer columns when the text is larger. Hide the sidebar, choose View, then Full Screen, or read in review mode.                                                                 |
-| The sidebar is gone                               | Press Ctrl+Shift+S. In a small or zoomed window it is a panel behind the "Sessions and hosts" button.                                                                                            |
-| The terminal's cursor stays thin or small         | Windows' text cursor thickness doesn't change it. Use Cursor shape and "Bar cursor width, pixels" in TRC.                                                                                        |
+| What happens                                      | What to do                                                                                                                                                                                                                                   |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Magnifier stops following the focus or the cursor | Press Alt+Tab to another window and Alt+Tab back. Read aloud is one thing that sets it off, though not every time. The cause isn't known, and there is no better answer yet.                                                                 |
+| The view jumps around too much                    | In Magnifier's settings, turn off what you don't need under "Have Magnifier follow my", and keep the text cursor within the edges of the screen.                                                                                             |
+| Some text is much fainter than the rest           | The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1, and in High contrast light to about 4 to 1. Review mode, Alt+F2, shows it in the full text color. |
+| Colors programs use are gone                      | A contrast theme is on and Theme is System. Choose another theme in TRC to keep them in the terminal.                                                                                                                                        |
+| Ctrl+Alt+Enter reads the wrong thing              | It starts at the selection, or at the cursor when nothing is selected. Select the text first, with Ctrl+Shift+Up, by dragging, or in review mode.                                                                                            |
+| Ctrl+Shift+Up selects nothing                     | The shell doesn't mark its commands. PowerShell, bash, zsh and fish do; Command Prompt and WSL's shells don't. See [Commands](../commands.md). Drag over the text instead.                                                                   |
+| Lines break in awkward places at a large size     | The terminal has fewer columns when the text is larger. Hide the sidebar, choose View, then Full Screen, or read in review mode.                                                                                                             |
+| The sidebar is gone                               | Press Ctrl+Shift+S. In a small or zoomed window it is a panel behind the "Sessions and hosts" button.                                                                                                                                        |
+| The terminal's cursor stays thin or small         | Windows' text cursor thickness doesn't change it. Use Cursor shape and "Bar cursor width, pixels" in TRC.                                                                                                                                    |
 
 [Settings](../settings.md) describes every setting, and [Accessibility](../accessibility.md) what TRC gives to Windows.

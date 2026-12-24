@@ -1,26 +1,26 @@
 ---
 title: 'How to use it with coding agents'
-description: 'Run Claude Code and similar programs in TRC: read long answers, hear when an agent needs you, and keep one session for each task.'
+description: 'Run Claude Code and similar programs in TRC: read long answers, find out when an agent needs you, and keep one session for each task.'
 weight: 330
 ---
 
 This page is for people who work with a coding agent that runs in a terminal, such as Claude Code, with or without a
 screen reader. With Terminal Remote Control (TRC) you can leave an agent working on your computer or on a host, do
-something else, hear when it needs you, and read its long answers as text. The steps use Claude Code as the example;
+something else, find out when it needs you, and read its long answers as text. The steps use Claude Code as the example;
 what TRC does is the same for any program.
 
 ## Settings to change
 
 Open Settings with Command-, (comma) on macOS, or Ctrl+, (comma) on Windows and Linux.
 
-| Setting                                               | Value                                | Why                                                                                                                                   |
-| ----------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Announce a bell, under Background sessions            | On, the default                      | TRC says when an agent in a session you don't have open rings the bell                                                                |
-| Notify of a bell, under Background sessions           | On                                   | Your system shows it too, so you notice it from another app                                                                           |
-| Notify of a long command that finishes                | On, if you run agents as one command | A command that prints an answer and ends, such as `claude -p`, is a long command to TRC. It needs [shell integration](../commands.md) |
-| New sessions start in, under Sessions                 | The open session's folder            | A second agent, or a shell beside the first, starts in the same project                                                               |
-| Scrollback lines, under Sessions                      | More than 10,000 for long work       | You can read further back. It counts for sessions you create afterwards                                                               |
-| Ask before pasting more than one line, under Sessions | On, the default                      | You see what a pasted prompt holds before the agent gets it. Turn it off if you paste prompts all day                                 |
+| Setting                                               | Value                                | Why                                                                                                                                                                        |
+| ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Announce a bell, under Background sessions            | On, the default                      | With a screen reader, TRC says when an agent in a session you don't have open rings the bell                                                                               |
+| Notify of a bell, under Background sessions           | On                                   | Your system shows it too, so you notice it from another app                                                                                                                |
+| Notify of a long command that finishes                | On, if you run agents as one command | A command that prints an answer and ends, such as `claude -p`, is a long command to TRC. It needs [shell integration](../commands.md)                                      |
+| New sessions start in, under Sessions                 | The open session's folder            | A second agent, or a shell beside the first, starts in the same project                                                                                                    |
+| Scrollback lines, under Sessions                      | More than 10,000 for long work       | You can read further back. It counts for sessions you create afterwards                                                                                                    |
+| Ask before pasting more than one line, under Sessions | On, the default                      | You see what a pasted prompt holds before the agent gets it. Leave it on: it is one switch for all sessions, and without it a shell may run each line you paste by mistake |
 
 With a screen reader, also look at these:
 
@@ -60,8 +60,8 @@ visible for the magnifier to follow. Setting `prefersReducedMotion` to `true` in
    choose Paste.
 5. Go on with something else in another session. Press Command-T, or Ctrl+Shift+T, for a new one. The agent's session
    keeps running in the background, and TRC doesn't read it out.
-6. When the agent rings the bell, TRC says "Session docs agent on devbox: bell.", its row in the session list shows
-   "bell", and your system shows a notification if you turned that on. Choose the notification, or press Command-P
+6. When the agent rings the bell, its row in the session list shows "bell", and your system shows a notification if you
+   turned that on. With a screen reader, TRC says "Session docs agent on devbox: bell.". Choose the notification, or press Command-P
    (Ctrl+Shift+G), type part of the name and press Return (Enter).
 7. Read a long answer in review mode. Press Option-F2 on macOS, Alt+F2 on Windows or Ctrl+Shift+F2 on Linux. The text
    stays still while the agent goes on printing. Move with the arrow keys and select with Shift; copy with Command-C, or
@@ -69,8 +69,7 @@ visible for the magnifier to follow. Setting `prefersReducedMotion` to `true` in
 8. To jump to a part of it, press Command-F, or Ctrl+Shift+F, and type a word. In Claude Code's screen reader mode,
    search for a label, such as `claude:`, and press Return (Enter) to go back from one answer to the one before.
 9. Press Escape to close Find, and again to return to the terminal. Answer the agent there.
-10. Quit TRC when you like, with Command-Q or Alt+F4. The agent keeps working, and its session shows what it printed
-    when you open TRC again.
+10. Quit TRC when you like, with Command-Q or Alt+F4. The agent keeps working, except on [some Linux hosts](../sessions.md#hosts-that-end-your-programs), and its session shows what it printed when you open TRC again.
 
 ## Good to know
 

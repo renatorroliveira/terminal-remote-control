@@ -53,8 +53,8 @@ function contents(pages: readonly GuidePage[]): Block {
     const items = (listed: readonly GuidePage[]): Extract<Block, { kind: 'list' }> => ({
         kind: 'list',
         ordered: false,
+        tight: true,
         items: listed.map((page) => ({
-            tight: true,
             blocks: [
                 { kind: 'paragraph', content: [link(`#${page.slug}`, page.title)] },
                 ...(page.slug === 'how-to' ? [items(pages.filter((other) => depthOf(other) === 3))] : []),

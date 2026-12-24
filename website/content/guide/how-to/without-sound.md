@@ -50,9 +50,13 @@ These messages show nowhere on the screen yet. None is lost work, but it helps t
 - **The steps of connecting to a host that isn't in the session list,** such as one you added a moment ago, and the
   request to touch your security key for it. In the Hosts list only the icon of its button changes. Details, in the
   host's actions (right-click it), has the state in words, and the host joins the session list once it is connected.
+- **The connection works,** after Test connection. When it doesn't, a dialog says why.
 - **Copied the last command's output.** Nothing shows that it worked. Paste to check.
-- **Why moving between commands, or reading and copying output, does nothing:** no command has run yet, the shell
-  doesn't mark its commands, or a full-screen program is running. [Commands](../commands.md) lists the reasons.
+- **Read last command output.** The command is for a screen reader and shows nothing.
+- **Why moving between commands, or copying output, does nothing:** no command has run yet, there is no earlier or later
+  one, the shell doesn't mark its commands, or a full-screen program is running. [Commands](../commands.md) lists the reasons.
+- **Why New session does nothing:** no host is connected.
+- **Why a link doesn't open, or the list of links doesn't:** TRC refuses that kind of link, or none is on the screen.
 - **The next key goes to the terminal,** after Send next key.
 - **A program put text on the clipboard,** on a host where you allow that.
 - **Input from another client:** someone, or you on another computer, types in the same session. When the other computer
@@ -73,7 +77,7 @@ longer instead.
 
 For the sounds of other apps, macOS has "Flash the screen when an alert sound occurs" in Accessibility, Audio; Windows
 has "Flash my screen during audio notifications" in Accessibility, Audio; GNOME has Visual Alerts in Accessibility,
-Hearing; and KDE Plasma has "Use visual bell" in Accessibility, System Bell. They aren't needed for TRC.
+Hearing; and KDE Plasma has "Visual bell" in Accessibility, System Bell. They aren't needed for TRC.
 
 ## Settings of TRC
 

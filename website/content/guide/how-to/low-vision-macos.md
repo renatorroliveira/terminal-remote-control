@@ -38,8 +38,8 @@ are those of macOS 27, with older ones where they differ.
 | Pointer size and Pointer outline color, in Display            | Large, in a strong color      | The pointer is easier to find on a dark terminal                                                       |
 | Shake mouse pointer to locate, in Display                     | On                            | Move the mouse quickly and the pointer grows for a moment                                              |
 
-On a Mac laptop, the keys F1 to F12 change brightness, sound and so on unless you hold Fn. TRC uses Option-F2, Option-F1
-and Command-F6. To press them without Fn, turn on "Use F1, F2, etc. keys as standard function keys" in System Settings,
+On a Mac laptop, the keys F1 to F12 change brightness, sound and so on unless you hold Fn. TRC uses Option-F1, Option-F2,
+Command-F6, F2 to rename and Shift-F10 for a menu. To press them without Fn, turn on "Use F1, F2, etc. keys as standard function keys" in System Settings,
 Keyboard, Keyboard Shortcuts, Function Keys.
 
 ## Settings of TRC
@@ -108,8 +108,7 @@ less to pan across.
 2. Press Command-T for a second session.
 3. Press Command-P and type part of a session's name or its host. Return opens the first match, and Down Arrow goes to
    the others. This is less to look through than the sidebar at high zoom.
-4. Type `exit` to end a session, or quit TRC with Command-Q: sessions keep running, and are there when you open it
-   again. The first time, TRC says so and asks; choose Quit.
+4. Type `exit` to end a session, or quit TRC with Command-Q: sessions keep running, except on [some Linux hosts](../sessions.md#hosts-that-end-your-programs), and are there when you open it again. The first time, TRC says so and asks; choose Quit.
 
 ### Work on another computer
 
@@ -117,7 +116,7 @@ less to pan across.
    suggestions is open, the first press closes it and the second adds the host. The field empties, and the host joins
    the Hosts list above it. It isn't connected yet.
 2. Press Shift-Tab once, which goes to the button of the host you added, and press Space to connect it. With the
-   pointer, it is the round button at the end of the host's row.
+   pointer, it is the button at the end of the host's row.
 3. If TRC asks whether to trust the host's key, [Hosts](../hosts.md#trust-a-host-key) says how to check it.
 4. When the host shows in the session list, press Shift-F10 on that button, or right-click its row, and choose New
    session. The shortcut for a new session opens one on the computer of the session you have open.
@@ -143,16 +142,16 @@ less to pan across.
 
 ## Problems and answers
 
-| What happens                                                         | What to do                                                                                                                                                                                          |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The zoomed view stays where it was when you press Tab                | In System Settings, Accessibility, Zoom, Advanced, set Follow keyboard focus to Always.                                                                                                             |
-| Some text is much fainter than the rest                              | The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1. Review mode, Option-F2, shows it in the full text color. |
-| Colors look different from those in another terminal                 | Minimum text contrast changes colors that are too close to the background. That is what you asked it to do; 4.5 to 1 changes fewer.                                                                 |
-| Option-Esc makes a sound and reads nothing, or reads the wrong thing | Nothing is selected. Select text first, with Option-Command-A, by dragging, or in review mode.                                                                                                      |
-| Option-Command-A selects nothing                                     | The shell doesn't mark its commands. bash, zsh, fish and PowerShell do; see [Commands](../commands.md). Drag over the text instead.                                                                 |
-| Lines break in awkward places at a large size                        | The terminal has fewer columns when the text is larger. Hide the sidebar, make the window full screen with Control-Command-F, or read in review mode.                                               |
-| The sidebar is gone                                                  | Press Control-Command-S. In a small or zoomed window it is a panel behind the "Sessions and hosts" button.                                                                                          |
-| Option-F2 or Command-F6 changes the brightness or does nothing       | Hold Fn too, or make F1 to F12 standard function keys, as above.                                                                                                                                    |
-| Holding Command for Hover Text and clicking opens a link             | Command-click opens the link under the pointer, after asking. Point without clicking, or choose another activation modifier in Hover Text's settings.                                               |
+| What happens                                                         | What to do                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The zoomed view stays where it was when you press Tab                | In System Settings, Accessibility, Zoom, Advanced, set Follow keyboard focus to Always.                                                                                                                                                         |
+| Some text is much fainter than the rest                              | The program prints it as dim. TRC can't yet bring dim text up to the contrast you chose: in Midnight it falls to between 2.3 and 3.8 to 1, and in High contrast light to about 4 to 1. Review mode, Option-F2, shows it in the full text color. |
+| Colors look different from those in another terminal                 | Minimum text contrast changes colors that are too close to the background. That is what you asked it to do; 4.5 to 1 changes fewer.                                                                                                             |
+| Option-Esc makes a sound and reads nothing, or reads the wrong thing | Nothing is selected. Select text first, with Option-Command-A, by dragging, or in review mode.                                                                                                                                                  |
+| Option-Command-A selects nothing                                     | The shell doesn't mark its commands. bash, zsh, fish and PowerShell do; see [Commands](../commands.md). Drag over the text instead.                                                                                                             |
+| Lines break in awkward places at a large size                        | The terminal has fewer columns when the text is larger. Hide the sidebar, make the window full screen with Control-Command-F, or read in review mode.                                                                                           |
+| The sidebar is gone                                                  | Press Control-Command-S. In a small or zoomed window it is a panel behind the "Sessions and hosts" button.                                                                                                                                      |
+| Option-F2 or Command-F6 changes the brightness or does nothing       | Hold Fn too, or make F1 to F12 standard function keys, as above.                                                                                                                                                                                |
+| Holding Command for Hover Text and clicking opens a link             | Command-click opens the link under the pointer, after asking. Point without clicking, or choose another activation modifier in Hover Text's settings.                                                                                           |
 
 [Settings](../settings.md) describes every setting, and [Accessibility](../accessibility.md) what TRC gives to macOS.

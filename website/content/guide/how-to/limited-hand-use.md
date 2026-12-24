@@ -28,21 +28,21 @@ Find your need in the first column. The others say where macOS, Windows, GNOME a
 Sticky Keys turns a combination into keys pressed one after another: Control, then Shift, then T. TRC gets the finished
 combination, so every shortcut works.
 
-| System     | Where                                                          | Faster                                                            |
-| ---------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| macOS      | System Settings, Accessibility, Keyboard, Sticky Keys          | Its Info button can turn it on and off with five presses of Shift |
-| Windows    | Settings, Accessibility, Keyboard, Sticky keys                 | Shift five times                                                  |
-| GNOME      | Settings, Accessibility, Typing, Sticky Keys                   | Shift five times, with Enable by Keyboard on                      |
-| KDE Plasma | System Settings, Accessibility, Modifier keys, Use Sticky Keys | "Lock Sticky Keys" holds a modifier until you press it again      |
+| System     | Where                                                      | Faster                                                            |
+| ---------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| macOS      | System Settings, Accessibility, Keyboard, Sticky Keys      | Its Info button can turn it on and off with five presses of Shift |
+| Windows    | Settings, Accessibility, Keyboard, Sticky keys             | Shift five times                                                  |
+| GNOME      | Settings, Accessibility, Typing, Sticky Keys               | Shift five times, with Enable by Keyboard on                      |
+| KDE Plasma | System Settings, Accessibility, Modifier Keys, Sticky keys | "Lock sticky keys" holds a modifier until you press it again      |
 
 ### Keys pressed by accident
 
-| System     | Setting                                                               | What it does                                     |
-| ---------- | --------------------------------------------------------------------- | ------------------------------------------------ |
-| macOS      | Slow Keys, in Accessibility, Keyboard                                 | A key counts after you hold it for a moment      |
-| Windows    | Filter keys, in Accessibility, Keyboard                               | Ignores brief and repeated presses               |
-| GNOME      | Slow Keys and Bounce Keys, in Accessibility, Typing                   | A key counts after a hold, or not twice in a row |
-| KDE Plasma | Use slow keys and Use bounce keys, in Accessibility, Keyboard Filters | The same                                         |
+| System     | Setting                                                       | What it does                                     |
+| ---------- | ------------------------------------------------------------- | ------------------------------------------------ |
+| macOS      | Slow Keys, in Accessibility, Keyboard                         | A key counts after you hold it for a moment      |
+| Windows    | Filter keys, in Accessibility, Keyboard                       | Ignores brief and repeated presses               |
+| GNOME      | Slow Keys and Bounce Keys, in Accessibility, Typing           | A key counts after a hold, or not twice in a row |
+| KDE Plasma | Slow keys and Bounce keys, in Accessibility, Keyboard Filters | The same                                         |
 
 ### A keyboard on the screen
 
@@ -68,15 +68,15 @@ macOS can also move the pointer with your head: Head pointer, in Accessibility, 
 Open Settings with Command-, on macOS or Ctrl+, on Windows and Linux, or with the Settings button at the bottom of the
 sidebar.
 
-| Setting                                            | Value                             | Why                                                                                           |
-| -------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------- |
-| Plain F6 moves between regions, in Keyboard        | On                                | One key goes from the sidebar to the terminal to the status bar. htop and mc no longer get F6 |
-| Shortcuts, in Keyboard                             | Single keys for what you use most | A function key alone can be a shortcut. See the next section                                  |
-| New sessions start in, in Sessions                 | The open session's folder         | You don't have to type your way back to the folder you work in                                |
-| Ask before pasting more than one line, in Sessions | On, as it comes                   | A slip on Paste runs nothing                                                                  |
-| Seconds Stop waits before forcing, in Sessions     | 5, as it comes                    | This is the program's time, not yours                                                         |
-| Sidebar width, pixels, in Appearance               | Any number from 300 to 800        | Instead of dragging the sidebar's edge                                                        |
-| Shell integration, in Hosts                        | On, as it comes                   | One command copies or selects all of the last output                                          |
+| Setting                                            | Value                             | Why                                                                                                                    |
+| -------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Plain F6 moves between regions, in Keyboard        | On                                | One key goes from the sidebar to the terminal to the status bar. htop and mc no longer get F6                          |
+| Shortcuts, in Keyboard                             | Single keys for what you use most | A function key alone can be a shortcut. See the next section                                                           |
+| New sessions start in, in Sessions                 | The open session's folder         | You don't have to type your way back to the folder you work in                                                         |
+| Ask before pasting more than one line, in Sessions | On, as it comes                   | A slip on Paste shows you the lines first. One line with its line break goes in without asking, and some shells run it |
+| Seconds Stop waits before forcing, in Sessions     | 5, as it comes                    | This is the program's time, not yours                                                                                  |
+| Sidebar width, pixels, in Appearance               | Any number from 300 to 800        | Instead of dragging the sidebar's edge                                                                                 |
+| Shell integration, in Hosts                        | On, as it comes                   | One command copies or selects all of the last output                                                                   |
 
 ### Shortcuts for one hand, or one finger
 
@@ -91,12 +91,13 @@ A set to start from, with no modifier at all:
 | Copy last command output | F8  | Option-Command-C or Ctrl+Shift+Y |
 | Show command palette     | F9  | Shift-Command-P or Ctrl+Shift+P  |
 
-Programs that use these keys, such as htop and mc, no longer get them. When you need one there, give Send next key a key
+Programs that use these keys, such as htop and mc, no longer get them, and neither does PowerShell on Windows, where F8
+searches your history. When you need one there, give Send next key a key
 as well, press it, and then the program's key. TRC refuses keys the system needs, such as F10 on Windows and Linux, and
 says why.
 
-For combinations you can hold with one hand, choose keys on one side: Control or Alt with a function key, for example.
-TRC doesn't take Control with a letter, as those are the shell's.
+A function key alone is the surest choice. With Control, Option or Alt, the system or TRC already uses many of them, and
+TRC says so when it refuses one. It doesn't take Control with a letter alone, as those are the shell's.
 
 On a Mac laptop, function keys need Fn, a second key. To press them alone, turn on "Use F1, F2, etc. keys as standard
 function keys" in System Settings, Keyboard, Keyboard Shortcuts, Function Keys.
@@ -112,8 +113,7 @@ function keys" in System Settings, Keyboard, Keyboard Shortcuts, Function Keys.
 4. Copy the output with one shortcut: F8 if you took the set above. Nothing has to be selected.
 5. Change sessions with Go to session: type a few letters of a name or a host, then Return for the first match. That is
    shorter than walking through the sidebar.
-6. Leave without closing anything. Quitting TRC, or a computer that goes to sleep, ends no session, so you never have to
-   set your work up again.
+6. Leave without closing anything. Quitting TRC, or a computer that goes to sleep, ends no session, so you don't have to set your work up again. The exception is [some Linux hosts](../sessions.md#hosts-that-end-your-programs).
 
 To reach another computer, type it in New host as you would after `ssh` and press Return, once more if a list of
 suggestions is open. That adds it, not connected yet. Shift-Tab goes to its button, and Space connects it. Next time TRC
@@ -129,8 +129,8 @@ alias up='cd ~/work/project && git pull && make'
 ### With only a mouse or a pointer
 
 1. Click the + to the right of This computer, then the first item of its menu. The session opens.
-2. For another computer, click New host, type it as you would after `ssh`, and click Add host. Then click the round
-   button at the end of its row, which connects it. Its name appears in the session list, with a + of its own.
+2. For another computer, click New host, type it as you would after `ssh`, and click Add host. Then click the
+   button at the end of its row, Connect and the host's name, which connects it. Its name appears in the session list, with a + of its own.
 3. Click the letters on your on-screen keyboard. For text you have elsewhere, copy it, right-click in the terminal and
    choose Paste.
 4. Scroll with the wheel. When output arrives below, a "New output below" button appears; click it to go to the end.

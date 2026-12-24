@@ -72,8 +72,8 @@ a host's name to find New session, Connect, Disconnect and Details for it.
 
 ## Good to know
 
-- **TRC connects to every known host when it opens.** You can't leave one out, but you can work in any host that is back
-  while the others connect, and a host that fails shows no dialog.
+- **TRC connects to every known host when it opens,** except one whose daemon you removed. You can work in any host that is
+  back while the others connect, and a host that fails shows no dialog.
 - **Disconnecting ends no session.** Disconnect takes a host's sessions out of the list until you connect it again. They
   keep running on the server, unless its status says that programs end when its last connection closes.
 - **Hosts stay in the order you added them.** Sessions move only within their host.

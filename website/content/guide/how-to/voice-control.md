@@ -11,7 +11,7 @@ able to open a session, dictate a command, check it, run it, and move between se
 ## How this page was checked
 
 Nobody has recorded a try of Voice Control, Voice Access or voice typing with TRC. macOS Dictation was tried by a person
-in a prototype, before the first release: it put the dictated text in the terminal once. Automated checks cover what is
+in a prototype, before the first release: it put the dictated text in the terminal, and did not double it. Automated checks cover what is
 under these tools: that buttons and lists have names, and that a correction made by dictation reaches the shell as the
 same change, or is refused with a message.
 
@@ -33,14 +33,19 @@ the last column under What to say are the ones to give it.
 
 ## Settings of macOS
 
-| Setting and its place                                                   | Value                                          | Why                                                                                                    |
-| ----------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Voice Control, in Accessibility                                         | On                                             | Say "Stop listening" and "Start listening" to pause and resume it                                      |
-| Commands, in Voice Control: a command of your own for each key you need | Action: Press Keyboard Shortcut. For TRC alone | One phrase then presses Return, stops a program or opens the command palette. See the table of phrases |
-| Vocabulary, in Voice Control                                            | The names of your hosts and tools              | Dictation then writes them right                                                                       |
-| Auto-punctuation, in Keyboard, Dictation, if you use Dictation          | Off                                            | A period at the end of a command changes it                                                            |
+| Setting and its place                                                        | Value                                          | Why                                                                                    |
+| ---------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Voice Control, in Accessibility                                              | On                                             | Say "Stop listening" and "Start listening" to pause and resume it                      |
+| Commands, in Voice Control: a command of your own for each shortcut you need | Action: Press Keyboard Shortcut. For TRC alone | One phrase then stops a program or opens the command palette. See the table of phrases |
+| Vocabulary, in Voice Control                                                 | The names of your hosts and tools              | Dictation then writes them right                                                       |
+| Auto-punctuation, in Keyboard, Dictation, if you use Dictation               | Off                                            | A period at the end of a command changes it                                            |
 
 A command of your own in Voice Control needs a name of two or more words. Choose one you would not say while dictating.
+To make one, macOS asks you to press its keys on a keyboard, so you may need someone to do that once.
+
+Voice Control may have phrases of its own for the keys you need. Apple's help doesn't list them, but lists that users
+made name "Press Return key" and "Press Escape key", and "Press Command" with a letter. Say "Show commands" to see those
+your Mac has, before you make your own.
 
 ## Settings of Windows
 
@@ -79,8 +84,9 @@ You can leave the shortcuts as they are: a phrase can press any of them, so noth
 2. Read the line on the screen before you run it. Dictation can add a capital letter, a space or a period, and each
    changes what a shell does. On Windows, "Lowercase that" and "No space that" change what you said last.
 3. If it is wrong, say "Delete that" on Windows and say it again. TRC sends the shell the matching deletes when the text
-   is at the cursor. To clear the whole line, press Control-U, which works in bash and zsh.
-4. Run it by pressing Return: "Press Enter" on Windows, or the phrase you gave Return on macOS.
+   is at the cursor. To clear the whole line, press Control-U in bash and zsh, or Escape in PowerShell.
+4. Run it by pressing Return: "Press Enter" on Windows; on macOS "Press Return key", or your own phrase if your Mac
+   doesn't know that one.
 5. To stop a program, press Control-C: "Press Control C" on Windows, or your phrase for it on macOS.
 
 Dictating long commands is slow, and a small slip spoils them. Give those you use often a name you can say, in your
@@ -95,14 +101,15 @@ alias tests='npm test'
 
 1. Say "Click New host", then the computer as you would type it after `ssh`. Spell it: names of computers are seldom
    words.
-2. Press Return: "Press Enter" on Windows, or your phrase for it on macOS. If a list of suggestions is open, the first
+2. Press Return, as above. If a list of suggestions is open, the first
    one closes it and the second adds the host.
-3. The host isn't connected yet. Say "Click Connect devbox", with your host's name instead of devbox. The button is the
-   round one at the end of the host's row, so "Show numbers" and its number work too. Connected, it becomes "Disconnect
+3. The host isn't connected yet. Say "Click Connect devbox", with your host's name instead of devbox. The button is at the
+   end of the host's row, so "Show numbers" and its number work too. Connected, it becomes "Disconnect
    devbox".
 4. If TRC asks whether to trust the host's key, say "Click Trust" or "Click Reject".
    [Hosts](../hosts.md#trust-a-host-key) says how to check it.
-5. The host is now in the session list. Choose the + button beside its name, then the first item of its menu.
+5. The host is now in the session list. Say "Click New session on devbox", with your host's name, which is the + button
+   beside it, then choose the first item of its menu.
 
 ### Read, copy and move around
 
@@ -118,22 +125,22 @@ alias tests='npm test'
 
 ## What to say
 
-On macOS, make a command of your own for each key in the last column that you use. The names in the second column are
-suggestions.
+On macOS, make a command of your own for each key in the last column that you use and your Mac has no phrase for. The
+names in the second column are suggestions.
 
-| To do this                     | macOS                                 | Windows                              | The keys                         |
-| ------------------------------ | ------------------------------------- | ------------------------------------ | -------------------------------- |
-| Run the line                   | Your own: "Run it now"                | "Press Enter"                        | Return                           |
-| Stop a program                 | Your own: "Stop the program"          | "Press Control C"                    | Control-C                        |
-| New session                    | Your own: "New session"               | "Press Control Shift T"              | Command-T or Ctrl+Shift+T        |
-| Go to a session                | Your own: "Go to session"             | "Press Control Shift G"              | Command-P or Ctrl+Shift+G        |
-| Command palette                | Your own: "Command palette"           | "Press Control Shift P"              | Shift-Command-P or Ctrl+Shift+P  |
-| Copy the last command's output | Your own: "Copy the output"           | "Press Control Shift Y"              | Option-Command-C or Ctrl+Shift+Y |
-| Choose a button                | "Click Settings"                      | "Click Settings"                     | Tab, then Space                  |
-| See what can be clicked        | "Show names" or "Show numbers"        | "Show numbers"                       | None                             |
-| Point where there is no name   | "Show grid" or "Show window grid"     | "Show grid" or "Show window grid"    | None                             |
-| Only commands, no typing       | "Command mode", then "Dictation mode" | "Commands mode", then "Default mode" | None                             |
-| Every phrase you can say now   | "Show commands"                       | "What can I say"                     | None                             |
+| To do this                     | macOS                                         | Windows                              | The keys                         |
+| ------------------------------ | --------------------------------------------- | ------------------------------------ | -------------------------------- |
+| Run the line                   | "Press Return key", or your own: "Run it now" | "Press Enter"                        | Return                           |
+| Stop a program                 | Your own: "Stop the program"                  | "Press Control C"                    | Control-C                        |
+| New session                    | Your own: "New session"                       | "Press Control Shift T"              | Command-T or Ctrl+Shift+T        |
+| Go to a session                | Your own: "Go to session"                     | "Press Control Shift G"              | Command-P or Ctrl+Shift+G        |
+| Command palette                | Your own: "Command palette"                   | "Press Control Shift P"              | Shift-Command-P or Ctrl+Shift+P  |
+| Copy the last command's output | Your own: "Copy the output"                   | "Press Control Shift Y"              | Option-Command-C or Ctrl+Shift+Y |
+| Choose a button                | "Click Settings"                              | "Click Settings"                     | Tab, then Space                  |
+| See what can be clicked        | "Show names" or "Show numbers"                | "Show numbers"                       | None                             |
+| Point where there is no name   | "Show grid" or "Show window grid"             | "Show grid" or "Show window grid"    | None                             |
+| Only commands, no typing       | "Command mode", then "Dictation mode"         | "Commands mode", then "Default mode" | None                             |
+| Every phrase you can say now   | "Show commands"                               | "What can I say"                     | None                             |
 
 Buttons with a word on them answer to that word: Settings, Add host, Restart Session. Those with an icon have a name
 that says what they do and to which host, such as "New session on devbox", "Connect devbox" or "Disconnect devbox".

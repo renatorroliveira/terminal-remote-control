@@ -81,7 +81,7 @@ Closing a session deletes everything saved for it.
 ## Sharing a session with another computer
 
 The app on another computer can open the same session at the same time. Add the same host there, with the same install
-location: both see the session's output as it comes, and both can type. [How to use it from two
+location, and connect it: both see the session's output as it comes, and both can type. [How to use it from two
 computers](how-to/two-computers.md) walks through it.
 
 - **Size.** The session's size follows the computer you used last. When the other computer sets it, your terminal shows

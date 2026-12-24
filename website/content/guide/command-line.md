@@ -69,8 +69,11 @@ TRC_HOME=~/work/trc terminal-remote-control-desktop
 ```
 
 TRC reads the variable at each launch, so set it every time you want that folder. Logs and Chromium's own data don't
-move with it. On Windows, name a folder for TRC alone: TRC leaves the permissions of a drive's root or of your profile
-folder as they are, so what it keeps there isn't limited to your account.
+move with it.
+
+On Windows, name a new folder for TRC alone. TRC changes the permissions of that folder and of everything in it, so that
+only your account and Windows itself can open it. It leaves a drive's root, your profile folder and any folder that holds
+your profile as they are, so what it keeps there isn't limited to your account.
 
 ## Start it a second time
 

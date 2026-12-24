@@ -14,7 +14,7 @@ numeric keypad. Where the laptop layout has other keys, they are in brackets.
 ## How this page was checked
 
 Nobody has listened to Orca with TRC and recorded it. Orca 50 did run with TRC on a test GNOME desktop, where a program
-read what Orca sent to its speech: typed letters, the prompt, a deleted letter, a selected word, and a command's output,
+read what Orca sent to its speech: typed letters, the prompt, the letter at the cursor after Backspace, a selected word, and a command's output,
 once.
 
 Other automated checks read the terminal's text, cursor, selection and review mode through AT-SPI, the interface Orca
@@ -25,20 +25,20 @@ the settings below as a set. If something differs for you, please
 ## Settings of Orca
 
 Orca+Space opens Orca's preferences. Ctrl+Orca+Space opens them for the program in front, so with TRC in front your
-changes count for TRC alone. The names below come from Orca's guide. Orca 50 has a new preferences window, where some
-may be in another place.
+changes count for TRC alone. The names below are those of Orca 50. Earlier versions say "Echo by word",
+"Speak description", "Speak child position" and "Enable flash messages", and may have them in another place.
 
-| Setting and its place             | Value                                      | Why                                                                                                          |
-| --------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Key echo, in Echo                 | On, as it comes                            | TRC never repeats what you type, so this is your typing echo                                                 |
-| Echo by word, in Echo             | To taste                                   | Useful if single letters are too much                                                                        |
-| Punctuation level, in Speech      | Most, as it comes, or All                  | Paths, options and pipes are mostly punctuation                                                              |
-| Speak description, in Speech      | On, as it comes                            | Orca can then read TRC's shortcut hint after the terminal's name                                             |
-| Speak child position, in Speech   | On, if you have many sessions              | Tells you which of how many sessions you are on in the list                                                  |
-| Speech, Orca+S                    | On                                         | Turning it off silences TRC's output too                                                                     |
-| Sleep mode, Ctrl+Alt+Shift+Q      | Off                                        | In sleep mode, Orca does nothing in the app. Recent versions can turn it on by themselves for apps you chose |
-| Speak object under mouse          | Off, as it comes, unless you use the mouse | Reads the line under the pointer in the terminal                                                             |
-| Enable flash messages, in Braille | On, as it comes                            | What TRC says can appear on the display for a moment                                                         |
+| Setting and its place        | Value                                      | Why                                                                                                          |
+| ---------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Key echo, in Echo            | On, as it comes                            | TRC never repeats what you type, so this is your typing echo                                                 |
+| Word, in Echo                | To taste                                   | Useful if single letters are too much                                                                        |
+| Punctuation level, in Speech | Most, as it comes, or All                  | Paths, options and pipes are mostly punctuation                                                              |
+| Description, in Speech       | On, as it comes                            | Orca can then read TRC's shortcut hint after the terminal's name                                             |
+| Position in set, in Speech   | On, if you have many sessions              | Tells you which of how many sessions you are on in the list                                                  |
+| Speech, Orca+S               | On                                         | Turning it off silences TRC's output too                                                                     |
+| Sleep mode, Ctrl+Alt+Shift+Q | Off                                        | In sleep mode, Orca does nothing in the app. Recent versions can turn it on by themselves for apps you chose |
+| Speak object under mouse     | Off, as it comes, unless you use the mouse | Reads the line under the pointer in the terminal                                                             |
+| Flash messages, in Braille   | On, as it comes                            | What TRC says can appear on the display for a moment                                                         |
 
 Orca+A switches between browse mode and focus mode in web content. In the terminal, you want focus mode, which leaves
 your keys to the shell. Pressed twice quickly, Orca+A keeps focus mode on.
@@ -73,7 +73,7 @@ ones worth knowing, with their section in brackets.
 ### Start Orca and open a session
 
 1. Turn Orca on with Super+Alt+S, before or after you open TRC.
-2. Open Terminal Remote Control from your desktop's list of apps, or run `terminal-remote-control-desktop`. TRC says
+2. Open Terminal Remote Control from your desktop's list of apps, or run `terminal-remote-control-desktop`. You may hear
    "Screen reader mode on." If the app isn't on your computer yet, [Install and update](../install.md) has the steps.
 3. The first time, TRC sets up "This computer" by itself. That takes a few seconds.
 4. Press Ctrl+Shift+T for a session on your computer. The focus moves to its terminal, and Orca says the session's name
@@ -89,8 +89,9 @@ ones worth knowing, with their section in brackets.
 4. TRC says that it is connecting, then "ada@build.example.com connected." If it asks about the host's key instead, the
    fingerprint is in a text field. Compare it with one from the host's owner. Tab goes to Reject and Trust.
 5. The focus is still on the button, now called "Disconnect ada@build.example.com". Press Shift+F10 or the Menu key for
-   the host's actions. The first one, "New session on ada@build.example.com", has the focus. Press Enter, and you are in
-   the new session's terminal.
+   the host's actions. The first one, "New session on ada@build.example.com", has the focus. Press Enter, and you are in the new session's terminal.
+6. On some Linux hosts, TRC asks first: "Programs on build.example.com end when you disconnect". The focus is on Create
+   Session, and Enter creates it. [Sessions](../sessions.md#hosts-that-end-your-programs) says what that means.
 
 From then on, Ctrl+Shift+T opens more sessions on that host, as long as one of its sessions is open. With no session
 open, it takes the computer you used last, or else the first connected one, which is usually "This computer". The
@@ -141,17 +142,19 @@ somewhere.
 1. For the whole output of the last command, press Ctrl+Shift+Y. TRC says how many lines it copied.
 2. For part of it, open review mode with Ctrl+Shift+F2, move to where it starts, hold Shift, and move to where it ends.
    Orca+Shift+Up Arrow reads the selection. Ctrl+Shift+C copies it.
-3. Paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your Orca modifier.
-4. To find a word, open review mode, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as
+3. Press Ctrl+Shift+F2 to go back to the terminal, then paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your Orca modifier.
+4. To find a word, open review mode again with Ctrl+Shift+F2, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as
    "Match 1 of 17." Enter goes to the match before it and Shift+Enter to the one after.
-5. Press Escape to close Find. The caret is on the match, so you can read around it.
+5. Press Escape to close Find. The caret is on the match, so you can read around it. Ctrl+Shift+F2 then goes back to the terminal,
+   where TRC speaks output again.
 
 ### Go to another session
 
 1. Press Ctrl+Shift+G and type part of a session's name or host. The first match is chosen already: Enter opens it, and
    Down Arrow goes on to the next ones. TRC says the opened session's name, host and state.
 2. Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one.
-3. For the list itself, press Ctrl+F6 until you hear "Sessions and hosts". Up and Down Arrow read the sessions without
+3. For the list itself, press Ctrl+F6 until you hear "Sessions and hosts". If you land on a host's button or on New host,
+   press Shift+Tab until you hear a session. Up and Down Arrow read the sessions without
    opening them, Enter opens one, and Shift+F10 has its actions.
 
 ### Leave the terminal, quit and come back
@@ -194,7 +197,7 @@ Logging out of your desktop can end the sessions on this computer, though not th
 
 No person has tested a braille display with TRC, on any system. This is what it is built to do.
 
-- **Orca needs BrlTTY** for braille, and "Enable Braille Support" in its preferences.
+- **Orca needs BrlTTY** for braille, and "Braille support" in its preferences, "Enable Braille Support" before Orca 50.
 - **In the terminal,** the display should follow the cursor as you type.
 - **In review mode,** it should follow the caret as you read with the arrow keys. Read long output here, because nothing
   moves you when more arrives.
@@ -218,16 +221,16 @@ that line changes. Within a line, Orca reads the letters you move over.
 
 ## Problems and answers
 
-| What happens                                             | What to do                                                                                                                                                                                                                              |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Orca says nothing in TRC                                 | Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login. If only TRC is silent, sleep mode may be on: press Ctrl+Alt+Shift+Q |
-| Orca reads the window, but TRC doesn't speak output      | In the command palette, Ctrl+Shift+P, choose "Screen reader mode: on". Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. Output isn't spoken while review mode is open                             |
-| A command you recall with Up Arrow is read twice         | This can happen: Orca reads the new line, and so does TRC. Nothing is typed twice                                                                                                                                                       |
-| Mouse review reads the wrong word                        | On GNOME with Wayland, Orca doesn't learn where a window is unless it is maximized. It finds the right line, but words in it can be off. Maximize the window                                                                            |
-| Arrow keys read the window instead of reaching the shell | Orca is in browse mode. Press Orca+A                                                                                                                                                                                                    |
-| No desktop notification appears                          | The Notifications list, Ctrl+Shift+N, keeps each one you asked for                                                                                                                                                                      |
-| "Disconnected — input not sent"                          | The connection is down, and what you typed went nowhere. TRC reconnects by itself after a lost connection. Type again once it says so                                                                                                   |
-| TRC can't reach your commands                            | It says why. [Commands and their output](../commands.md) explains each reason                                                                                                                                                           |
-| You are lost in the window                               | Press Ctrl+F6 until you hear the terminal's name. Ctrl+Shift+F1 lists the keys for where you are                                                                                                                                        |
+| What happens                                             | What to do                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Orca says nothing in TRC                                 | Check that Orca speaks in other apps. If it does in none, log out and in again: Orca and TRC meet on the desktop's accessibility bus, which starts with your login. If only TRC is silent, sleep mode may be on: press Ctrl+Alt+Shift+Q, and once more if Orca says that it is now on |
+| Orca reads the window, but TRC doesn't speak output      | In the command palette, Ctrl+Shift+P, choose "Screen reader mode: on". Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. If it says that they are off, press it again. Output isn't spoken while review mode is open                             |
+| A command you recall with Up Arrow is read twice         | This can happen: Orca reads the new line, and so does TRC. Nothing is typed twice                                                                                                                                                                                                     |
+| Mouse review reads the wrong word                        | On GNOME with Wayland, Orca doesn't learn where a window is unless it is maximized. It finds the right line, but words in it can be off. Maximize the window                                                                                                                          |
+| Arrow keys read the window instead of reaching the shell | Orca is in browse mode. Press Orca+A                                                                                                                                                                                                                                                  |
+| No desktop notification appears                          | The Notifications list, Ctrl+Shift+N, keeps each one you asked for                                                                                                                                                                                                                    |
+| "Disconnected — input not sent"                          | The connection is down, and what you typed went nowhere. TRC reconnects by itself after a lost connection. Type again once it says so                                                                                                                                                 |
+| TRC can't reach your commands                            | It says why. [Commands and their output](../commands.md) explains each reason                                                                                                                                                                                                         |
+| You are lost in the window                               | Press Ctrl+F6 until you hear the terminal's name. Ctrl+Shift+F1 lists the keys for where you are                                                                                                                                                                                      |
 
 [Troubleshooting](../troubleshooting.md) covers connections, the daemon and shells.

@@ -64,7 +64,7 @@ the ones worth knowing, with their section in brackets.
 ### Start Narrator and open a session
 
 1. Start Narrator with Windows+Ctrl+Enter.
-2. Open Terminal Remote Control from the Start menu. TRC says "Screen reader mode on." If the app isn't on your computer
+2. Open Terminal Remote Control from the Start menu. You may hear "Screen reader mode on." If the app isn't on your computer
    yet, [Install and update](../install.md) has the steps.
 3. The first time, TRC sets up "This computer" by itself. That takes a few seconds.
 4. Press Ctrl+Shift+T for a session on your computer, in PowerShell. The focus moves to its terminal, and Narrator says
@@ -81,8 +81,9 @@ the ones worth knowing, with their section in brackets.
 4. TRC says that it is connecting, then "ada@build.example.com connected." If it asks about the host's key instead, the
    fingerprint is in a text field. Compare it with one from the host's owner. Tab goes to Reject and Trust.
 5. The focus is still on the button, now called "Disconnect ada@build.example.com". Press Shift+F10 or the Menu key for
-   the host's actions. The first one, "New session on ada@build.example.com", has the focus. Press Enter, and you are in
-   the new session's terminal.
+   the host's actions. The first one, "New session on ada@build.example.com", has the focus. Press Enter, and you are in the new session's terminal.
+6. On some Linux hosts, TRC asks first: "Programs on build.example.com end when you disconnect". The focus is on Create
+   Session, and Enter creates it. [Sessions](../sessions.md#hosts-that-end-your-programs) says what that means.
 
 From then on, Ctrl+Shift+T opens more sessions on that host, as long as one of its sessions is open. With no session
 open, it takes the computer you used last, or else the first connected one, which is usually "This computer". The
@@ -97,7 +98,8 @@ command palette, Ctrl+Shift+P, also has "New session on" with the name of each c
 4. To silence a session that talks too much, press Ctrl+Shift+A. Press it again to hear it.
 
 TRC can't tell that a program is asking for a password, so Narrator may speak its letters as you type them. Use
-headphones, or turn typing echo off first with Narrator+2.
+headphones, or turn speech off first with Narrator+Shift+S, and press it again afterwards. Narrator+2 is not enough: it turns
+the letters off, and Narrator can still speak whole words.
 
 ### Read the screen line by line
 
@@ -131,17 +133,19 @@ This works in PowerShell, and in bash, zsh and fish on other computers, but not 
 1. For the whole output of the last command, press Ctrl+Shift+Y. TRC says how many lines it copied.
 2. For part of it, open review mode with Alt+F2, move to where it starts, hold Shift, and move to where it ends.
    Narrator+Shift+Down Arrow reads the selection. Ctrl+Shift+C copies it.
-3. Paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your Narrator key.
-4. To find a word, open review mode, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as
+3. Press Alt+F2 to go back to the terminal, then paste with Ctrl+Shift+V. TRC also has Ctrl+Insert and Shift+Insert, but Insert may be your Narrator key.
+4. To find a word, open review mode again with Alt+F2, press Ctrl+Shift+F and type the word. TRC says which match you are on, such as
    "Match 1 of 17." Enter goes to the match before it and Shift+Enter to the one after.
-5. Press Escape to close Find. The caret is on the match, so you can read around it.
+5. Press Escape to close Find. The caret is on the match, so you can read around it. Alt+F2 then goes back to the terminal,
+   where TRC speaks output again.
 
 ### Go to another session
 
 1. Press Ctrl+Shift+G and type part of a session's name or host. The first match is chosen already: Enter opens it, and
    Down Arrow goes on to the next ones. TRC says the opened session's name, host and state.
 2. Or press Ctrl+Tab for the next session and Ctrl+Shift+Tab for the previous one.
-3. For the list itself, press Ctrl+F6 until you hear "Sessions and hosts". Up and Down Arrow read the sessions without
+3. For the list itself, press Ctrl+F6 until you hear "Sessions and hosts". If you land on a host's button or on New host,
+   press Shift+Tab until you hear a session. Up and Down Arrow read the sessions without
    opening them, Enter opens one, and Shift+F10 has its actions.
 
 ### Leave the terminal, quit and come back
@@ -204,17 +208,17 @@ doesn't get the arrow keys.
 
 ## Problems and answers
 
-| What happens                                            | What to do                                                                                                                                                                                                  |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TRC says nothing about output                           | In the command palette, Ctrl+Shift+P, choose "Screen reader mode: on". Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. Output isn't spoken while review mode is open |
-| Up Arrow leaves the terminal, or letters jump around    | Scan mode is on. Press Narrator+Spacebar                                                                                                                                                                    |
-| Narrator reads the top of the screen, not the selection | That was a fault in version 0.9.0. Update TRC                                                                                                                                                               |
-| Narrator doesn't say slashes, dashes or pipes           | Raise the punctuation level with Narrator+Alt+Right bracket                                                                                                                                                 |
-| A TRC shortcut does nothing                             | Press Narrator+3 first, which passes the next keys to the app. You can also change the shortcut in Settings, under Keyboard                                                                                 |
-| No Windows notification appears                         | They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way                                                                                            |
-| "Disconnected — input not sent"                         | The connection is down, and what you typed went nowhere. TRC reconnects by itself after a lost connection. Type again once it says so                                                                       |
-| TRC can't reach your commands                           | It says why. [Commands and their output](../commands.md) explains each reason                                                                                                                               |
-| You are lost in the window                              | Press Ctrl+F6 until you hear the terminal's name. Alt+F1 lists the keys for where you are                                                                                                                   |
+| What happens                                            | What to do                                                                                                                                                                                                                                                |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TRC says nothing about output                           | In the command palette, Ctrl+Shift+P, choose "Screen reader mode: on". Then press Ctrl+Shift+A: if TRC says that announcements are on, the session was muted. If it says that they are off, press it again. Output isn't spoken while review mode is open |
+| Up Arrow leaves the terminal, or letters jump around    | Scan mode is on. Press Narrator+Spacebar                                                                                                                                                                                                                  |
+| Narrator reads the top of the screen, not the selection | That was a fault in version 0.9.0. Update TRC                                                                                                                                                                                                             |
+| Narrator doesn't say slashes, dashes or pipes           | Raise the punctuation level with Narrator+Alt+Right bracket                                                                                                                                                                                               |
+| A TRC shortcut does nothing                             | Press Narrator+3 first, which passes the next keys to the app. You can also change the shortcut in Settings, under Keyboard                                                                                                                               |
+| No Windows notification appears                         | They need the installed app, not the one from the zip. The Notifications list, Ctrl+Shift+N, has them either way                                                                                                                                          |
+| "Disconnected — input not sent"                         | The connection is down, and what you typed went nowhere. TRC reconnects by itself after a lost connection. Type again once it says so                                                                                                                     |
+| TRC can't reach your commands                           | It says why. [Commands and their output](../commands.md) explains each reason                                                                                                                                                                             |
+| You are lost in the window                              | Press Ctrl+F6 until you hear the terminal's name. Alt+F1 lists the keys for where you are                                                                                                                                                                 |
 
 PowerShell works as usual with Narrator. It leaves out its line editor only for screen readers that announce themselves
 to Windows, as NVDA and JAWS do.

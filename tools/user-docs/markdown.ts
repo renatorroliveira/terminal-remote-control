@@ -11,10 +11,9 @@ export type Inline =
     | { readonly kind: 'strong'; readonly children: readonly Inline[] }
     | { readonly kind: 'link'; readonly target: string; readonly children: readonly Inline[] };
 
-/** One item of a list; a tight one has no blank lines, so its text is no paragraph. */
+/** One item of a list. */
 export interface ListItem {
     readonly blocks: readonly Block[];
-    readonly tight: boolean;
 }
 
 /** A block of a page. */
@@ -27,7 +26,13 @@ export type Block =
           readonly header: readonly (readonly Inline[])[];
           readonly rows: readonly (readonly (readonly Inline[])[])[];
       }
-    | { readonly kind: 'list'; readonly ordered: boolean; readonly items: readonly ListItem[] };
+    | {
+          readonly kind: 'list';
+          readonly ordered: boolean;
+          /** Whether no blank line parts its items or their blocks, so that their text is no paragraph. */
+          readonly tight: boolean;
+          readonly items: readonly ListItem[];
+      };
 
 interface Read {
     readonly block: Block;
@@ -47,7 +52,7 @@ const INLINE = /`([^`]+)`|\[((?:`[^`]*`|[^\]`])+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*/g
 
 /** The blocks of a page. */
 export function parseMarkdown(markdown: string): readonly Block[] {
-    return readBlocks(markdown.replaceAll('\r\n', '\n').split('\n'), new Map());
+    return readBlocks(markdown.replaceAll('\r\n', '\n').split('\n'), new Map()).blocks;
 }
 
 /** The text of `content` without its formatting. */
@@ -89,18 +94,21 @@ function inlinePart(match: RegExpExecArray): Inline {
 
 const READERS: readonly Reader[] = [readFence, readHeading, readTable, readList, readParagraph];
 
-function readBlocks(lines: readonly string[], slugs: Slugs): readonly Block[] {
+/** The blocks of `lines`, and whether a blank line parts two of them. */
+function readBlocks(lines: readonly string[], slugs: Slugs): { blocks: readonly Block[]; parted: boolean } {
     const blocks: Block[] = [];
     let index = 0;
+    let parted = false;
     while (index < lines.length) {
         const line = (lines[index] ?? '').trim();
         const read = line === '' || COMMENT.test(line) ? undefined : firstRead(lines, index, slugs);
         if (read !== undefined) {
+            parted ||= blocks.length > 0 && (lines[index - 1] ?? '').trim() === '';
             blocks.push(read.block);
         }
         index = read?.next ?? index + 1;
     }
-    return blocks;
+    return { blocks, parted };
 }
 
 function firstRead(lines: readonly string[], start: number, slugs: Slugs): Read | undefined {
@@ -159,14 +167,27 @@ function readList(lines: readonly string[], start: number, slugs: Slugs): Read |
     }
     const base = first[1]?.length ?? 0;
     const ordered = /\d/.test(first[2] ?? '');
-    const items: ListItem[] = [];
-    let index = start;
-    while (isItem(lines[index], base, ordered)) {
-        const item = listItem(lines, index, base);
-        items.push({ blocks: readBlocks(item.body, slugs), tight: !item.body.some((line) => line.trim() === '') });
-        index = item.next;
+    if (ordered && first[2] !== '1.') {
+        throw new Error(`a numbered list starts at 1, not as in "${lines[start]}"`);
     }
-    return { block: { kind: 'list', ordered, items }, next: index };
+    const items: ListItem[] = [];
+    let tight = true;
+    let end = start;
+    let next = start;
+    while (isItem(lines[next], base, ordered)) {
+        const item = listItem(lines, next, base);
+        const { blocks, parted } = readBlocks(item.body, slugs);
+        items.push({ blocks });
+        tight &&= !parted && (next === end || items.length === 1);
+        end = item.next;
+        next = afterBlankLines(lines, end);
+    }
+    return { block: { kind: 'list', ordered, tight, items }, next: end };
+}
+
+function afterBlankLines(lines: readonly string[], start: number): number {
+    const next = lines.findIndex((line, index) => index >= start && line.trim() !== '');
+    return next < 0 ? lines.length : next;
 }
 
 function readParagraph(lines: readonly string[], start: number): Read {

@@ -51,7 +51,9 @@ function blockHtml(block: Block, resolve: LinkResolver): string {
             return tableHtml(block, resolve);
         case 'list': {
             const tag = block.ordered ? 'ol' : 'ul';
-            return [`<${tag}>`, ...block.items.map((item) => itemHtml(item, resolve)), `</${tag}>`].join('\n');
+            return [`<${tag}>`, ...block.items.map((item) => itemHtml(item, block.tight, resolve)), `</${tag}>`].join(
+                '\n',
+            );
         }
     }
 }
@@ -79,9 +81,9 @@ function tableHtml(table: Extract<Block, { kind: 'table' }>, resolve: LinkResolv
     ].join('\n');
 }
 
-function itemHtml(item: ListItem, resolve: LinkResolver): string {
+function itemHtml(item: ListItem, tight: boolean, resolve: LinkResolver): string {
     const shown = item.blocks.map((block) =>
-        item.tight && block.kind === 'paragraph' ? inlineHtml(block.content, resolve) : blockHtml(block, resolve),
+        tight && block.kind === 'paragraph' ? inlineHtml(block.content, resolve) : blockHtml(block, resolve),
     );
     return `<li>${shown.join('\n')}</li>`;
 }
