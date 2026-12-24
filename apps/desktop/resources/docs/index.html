@@ -93,7 +93,7 @@
 <li><strong>Test connection</strong>: connects, says whether it works, and disconnects again.</li>
 <li><strong>Details</strong>: the connection, the daemon's version, how long it has run, how it runs (as a systemd user service or on its own), whether it fails to save some sessions' scrollback, and its install and log locations, which you can select and copy. From there:
 <ul>
-<li><strong>Upgrade daemon</strong> shows when the host runs an older daemon than this app brings. TRC also upgrades an older daemon by itself when it connects; either way every session keeps running.</li>
+<li><strong>Upgrade daemon</strong> shows when the host runs an older daemon than this app brings. TRC also upgrades an older daemon by itself when it connects; either way every session keeps running. A session runs in the version it was started with until you close it, so what a new version fixes in the sessions themselves, such as file permissions and Clear scrollback in 0.10.1, counts for new sessions.</li>
 <li><strong>Restart daemon</strong> restarts the daemon's core. Sessions keep running, and TRC reconnects at once.</li>
 <li><strong>Remove daemon from host…</strong> lists the sessions that will stop and what it deletes, and asks first. If the host isn't connected, TRC can't tell which sessions run there, and says that all of them stop. It stops every session, then deletes the daemon's programs, the sessions' saved scrollback and its logs from the install location; files you put there stay. The host stays in TRC as &quot;Daemon removed&quot; and isn't connected again, even at launch, until you connect it, which installs the daemon again.</li>
 </ul></li>

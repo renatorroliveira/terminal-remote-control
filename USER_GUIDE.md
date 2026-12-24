@@ -166,11 +166,13 @@ find them in the command palette:
   on its own), whether it fails to save some sessions' scrollback, and its install and log locations, which you can
   select and copy. From there:
     - **Upgrade daemon** shows when the host runs an older daemon than this app brings. TRC also upgrades an older
-      daemon by itself when it connects; either way every session keeps running.
+      daemon by itself when it connects; either way every session keeps running. A session runs in the version it was
+      started with until you close it, so what a new version fixes in the sessions themselves, such as file permissions
+      and Clear scrollback in 0.10.1, counts for new sessions.
     - **Restart daemon** restarts the daemon's core. Sessions keep running, and TRC reconnects at once.
     - **Remove daemon from host…** lists the sessions that will stop and what it deletes, and asks first. If the host
-      isn't connected, TRC can't tell which sessions run there, and says that all of them stop. It stops every session, then deletes the daemon's programs, the sessions' saved scrollback and its logs from the install
-      location; files you put there stay. The host stays in TRC as "Daemon removed" and isn't connected again, even
+      isn't connected, TRC can't tell which sessions run there, and says that all of them stop. It stops every session,
+      then deletes the daemon's programs, the sessions' saved scrollback and its logs from the install location; files you put there stay. The host stays in TRC as "Daemon removed" and isn't connected again, even
       at launch, until you connect it, which installs the daemon again.
 - **Change install location**: for a host whose home folder can't run programs (mounted `noexec`), pick another
   folder, such as one on another disk. The next connection uses it. Only you, or root, may be able to change that

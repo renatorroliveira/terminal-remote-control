@@ -11,7 +11,8 @@ hosts (US-6.1), shipped as v0.7.0; part 2, local Windows sessions (US-6.2, US-6.
 shipped as v0.8.0, and the patch v0.8.1 fixed what the owner found in it. E7, the
 Linux app with local Linux sessions (US-7.1 to US-7.3), shipped as v0.9.0, and the
 patch v0.9.1 fixed the text selections that assistive technology did not get. v0.10.0
-renames the Linux packages and brings the Gentoo overlay (P-149, P-150).
+renames the Linux packages and brings the Gentoo overlay (P-149, P-150), and v0.10.1
+fixes what a review of the whole product before E8 found.
 `docs/plans/epic-07-implementation-plan.md` records E7's stories and status,
 and the E1 to E6 plans sit beside it. Usage is in `USER_GUIDE.md`. The monorepo holds
 the Electron app (`apps/desktop`), the protocol package (`packages/protocol`),
@@ -220,6 +221,10 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   key the OS acts on, such as Alt+F4, must leave in `leavesToBrowser`.
 - Holders outlive upgrades with their old code: a fix inside the holder needs a
   holder protocol bump and a core-side guard for older holders (round 5, 0.8.1).
+- An older OpenSSH refuses its whole configuration over an option it does not know:
+  gate any option newer than 8.5 on the client's version (`ssh/client-checks.ts`).
+- xterm.js never has the focus, so nothing it draws only with focus ever shows; the
+  view must ask for it (`docs/known-issues/xterm-js/cursor-ignores-focus-elsewhere.md`).
 
 ## What the product is
 

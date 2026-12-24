@@ -302,3 +302,22 @@ which had not run there before.
 commands then installed it from there in a clean Gentoo container. Two Windows jobs failed on the release's first
 attempt and passed on the second: the x64 app showed no window within 30 s, cause unknown, and a test pressed Escape
 before the notification list had moved focus to Close, which it now waits for.
+
+0.10.1 fixes what a review of the whole product before E8 found on 2026-12-23: the defects that lose data, run commands
+or block the app, and the accessibility defects of high severity. The owner chose that scope, one release for all of it,
+and an exception to the 14-day rule for libghostty-vt 1.1.0 (D-78). Nothing on the way to 1.0.0 is part of it.
+
+- **Sessions and data:** output no longer ends a session (`c1b2064`); apps stay with a session through its restore
+  (`4839b03`); sessions have the user's own umask (`92a5bf6`); a cleared scrollback stays cleared (`9f7e9ec`); a damaged state file keeps what it held (`1e59b02`).
+- **Connections:** a moved install location counts at once (`5e414c9`); any SSH config connects (`1c461ad`); one host key
+  is asked about at a time, by its machine's name (`c819d89`).
+- **Terminal and accessibility:** pasted text stays text (`d68b5d2`); the caret is right after wide characters
+  (`8abd20e`, D-79); the cursor's settings, review mode and terminal names work (`e191fcd`), and so do contrast themes,
+  the window title and the sidebar's width (`1bbefdd`); the accessibility suites listen for announcements (`31c6dff`).
+
+A session keeps the process it was started in, with its code, through an update and a Restart, so sessions from before
+0.10.1 keep their umask, their way to clear the scrollback and the old engine until they are closed. No holder protocol
+change marks this, as the core could not do these for an older holder.
+
+A pass with JAWS by hand stays open: reports about web pages disagree on whether JAWS speaks `ariaNotify`, which the app
+announces with, and none is about Electron.
