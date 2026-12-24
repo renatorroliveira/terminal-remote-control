@@ -323,11 +323,16 @@ are closed. No holder protocol change marks this, as the core could not do these
 Three code reviews and an audit of these commits on 2026-12-23 found nothing critical. The one high code finding, a
 notice that said how many copied lines assistive technology sees and was wrong, is fixed (`bf7b168`), as are the ones the
 changes themselves had caused or left (`86fbda7`, `58efced`). The audit's two high ones are the paragraph above and that
-nothing had run on Windows or macOS yet, which CI and the accessibility suites must do before the release. The
+nothing had run on Windows or macOS yet, which CI and the accessibility suites did before the release. The
 end-to-end suite then found an old defect: an app that quit at once forgot that it had shown its notice (`c91c697`).
-The first release run, whose checks failed before anything was published, found another: a session whose holder died while
-it started could not be restarted until the core was (`bcd6729`).
-Medium findings that 0.10.0 has too stay open for the owner.
+A release run whose checks failed before anything was published found another: a session whose holder died while it
+started could not be restarted until the core was (`bcd6729`). Medium findings that 0.10.0 has too stay open for the
+owner.
+
+0.10.1 shipped as v0.10.1 (`ea9a8d5`) on 2026-12-24, from `766654f` after CI and the accessibility suites passed on it on
+macOS, Windows and Linux; the `overlay` job added it to the overlay. A Windows x64 job had failed there once and passed
+when restarted: a test could not copy `trcd.exe` into its folder, as another process held a file. The cause is unproven, but
+a folder left by an earlier process with the same ID would explain it, so each test now makes a new one.
 
 A pass with JAWS by hand stays open: reports about web pages disagree on whether JAWS speaks `ariaNotify`, which the app
 announces with, and none is about Electron.
