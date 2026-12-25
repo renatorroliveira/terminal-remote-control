@@ -169,6 +169,7 @@
 .checksums {
     display: grid;
     gap: 0.75rem;
+    padding-top: 0.75rem;
 }
 
 .checksums dt {
@@ -222,13 +223,16 @@
     break-inside: avoid;
 }
 
-.guide-menu summary {
+summary {
     min-height: 2.75rem;
     padding-block: 0.4rem;
     color: var(--accent-text);
+    cursor: pointer;
+}
+
+.guide-menu summary {
     font-family: var(--mono);
     font-weight: 600;
-    cursor: pointer;
 }
 
 .guide-menu ul ul {

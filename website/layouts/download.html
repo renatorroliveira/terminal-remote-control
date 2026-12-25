@@ -41,13 +41,16 @@
         <div class="prose">{{ .Content }}</div>
         <section class="panel" aria-labelledby="checksums">
             <h2 class="panel-title" id="checksums">Checksums of version {{ $release.version }}</h2>
-            <dl class="checksums">
-                {{- range $release.assets }}
-                {{- if .sha256 }}
-                <div><dt>{{ .name }}</dt><dd><code>{{ .sha256 }}</code></dd></div>
-                {{- end }}
-                {{- end }}
-            </dl>
+            <details>
+                <summary>Show the checksum of each file</summary>
+                <dl class="checksums">
+                    {{- range $release.assets }}
+                    {{- if .sha256 }}
+                    <div><dt>{{ .name }}</dt><dd><code>{{ .sha256 }}</code></dd></div>
+                    {{- end }}
+                    {{- end }}
+                </dl>
+            </details>
         </section>
     </div>
     <div class="span-4 home-side">

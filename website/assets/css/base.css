@@ -101,6 +101,8 @@ pre {
     line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    /* The rest of a line that wraps is indented, so it doesn't look like the next command. */
+    text-indent: 2ch hanging each-line;
 }
 
 pre code {
