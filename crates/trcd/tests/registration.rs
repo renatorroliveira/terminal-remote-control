@@ -6,8 +6,10 @@
 mod support;
 
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 use support::Installed;
 use support::registered::{bootstrap, core_pid, create_session, greeted, pretend_older_core, running_session};
@@ -87,8 +89,16 @@ impl Desktop {
             .count()
     }
 
+    /// Kills the core and waits until it has let go of its socket and its lock, as the kernel resets the connection of a
+    /// bridge that reaches a core on its way out.
     fn end_core(&self) {
         support::kill_matching(&format!("{} core", self.0.binary.display()));
+        let lock = std::fs::File::open(self.0.root.join("run/core.lock")).unwrap();
+        let deadline = Instant::now() + support::WAIT;
+        while UnixStream::connect(self.0.core_socket()).is_ok() || trcd::lock::is_locked(&lock) {
+            assert!(Instant::now() < deadline, "the core did not end");
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let _ = std::fs::remove_file(self.file("state"));
     }
 }
