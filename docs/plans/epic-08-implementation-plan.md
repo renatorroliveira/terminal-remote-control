@@ -50,12 +50,12 @@ into the app by `tools/user-docs` (D-41); a release workflow that publishes pack
 
 ## 4. Status
 
-| Story  | Status                                     | Commit |
-| ------ | ------------------------------------------ | ------ |
-| ST-112 | Done                                       |        |
-| ST-113 | Done; not published                        |        |
-| ST-114 | Done; the files come with the next release |        |
-| ST-115 | In progress                                |        |
+| Story  | Status                                     | Commit                             |
+| ------ | ------------------------------------------ | ---------------------------------- |
+| ST-112 | Done                                       | d709392, e94b2a3, 7ecb4a3, b6494e9 |
+| ST-113 | Done                                       | 9b4ca99, ca1803b, 1fd4c7e, 5badc1d |
+| ST-114 | Done; the files come with the next release | 6812669                            |
+| ST-115 | Done; the site is public since 2026-12-24  | 5badc1d                            |
 
 Found on the way: the guide always said that TRC connects to a host as soon as it is added. It does not: the host waits
 as "Not connected" until its Connect button is pressed, and nothing is announced when it is added. The guide now says so.
