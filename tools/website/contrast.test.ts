@@ -10,6 +10,8 @@ const PAIRS = [
     ['accent-text', 'surface', 7],
     ['focus', 'surface', 7],
     ['text-primary', 'code-surface', 7],
+    ['accent-text', 'code-surface', 7],
+    ['focus', 'code-surface', 3],
     ['button-text', 'button', 7],
     ['text-primary', 'selection', 7],
     ['boundary', 'surface', 3],

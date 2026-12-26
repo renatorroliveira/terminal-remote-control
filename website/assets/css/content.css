@@ -13,6 +13,40 @@
     margin-bottom: 2rem;
 }
 
+/* What the home page says before anything else. */
+.banner {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    border: 2px solid var(--accent-text);
+    border-radius: 4px;
+    background: var(--code-surface);
+}
+
+.banner h2 {
+    color: var(--accent-text);
+    font-size: 1.8125rem;
+}
+
+.banner p {
+    max-width: 60rem;
+    font-size: 1.25rem;
+}
+
+.banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 2rem;
+    margin-top: 0.5rem;
+}
+
+.banner-actions a:not(.button) {
+    min-height: 2.75rem;
+    padding-block: 0.4rem;
+}
+
 .home-intro h1 {
     font-size: 2.5rem;
 }

@@ -1,5 +1,15 @@
 {{ define "main" }}
 {{- $release := hugo.Data.release }}
+{{- with .Params.priority }}
+<section class="banner" aria-labelledby="accessibility-first">
+    <h2 id="accessibility-first">{{ .title }}</h2>
+    <p>{{ .text }}</p>
+    <div class="banner-actions">
+        <a class="button" href="{{ (site.GetPage "/guide/how-to").RelPermalink }}">{{ .guide }}</a>
+        <a href="{{ site.Params.repository }}/issues">{{ .report }}</a>
+    </div>
+</section>
+{{- end }}
 <div class="home-intro">
     <h1>{{ site.Title }}</h1>
     <p>{{ .Params.lead }}</p>
