@@ -2,7 +2,8 @@
 //! Automation. `focused <pid> <timeout-ms>` waits until an element of `pid` has the focus and reports its role, name,
 //! text, caret, selection and their bounds, the calls Orca makes (A11Y-01, A11Y-04, A11Y-06); `caret <pid> <ms>`
 //! listens that long for the caret to move and reports what GNOME Magnifier then asks of the element that said so, to
-//! follow it (A11Y-06.3); `announcements <pid> <ms>` listens that long for what the app asks a screen reader to say, as
+//! follow it (A11Y-06.3); `focus-moves <pid> <ms>` listens that long for elements that take the focus, asking the app
+//! nothing before, as KMag and KDE's Zoom on X11 do; `announcements <pid> <ms>` listens that long for what the app asks a screen reader to say, as
 //! Orca does (A11Y-02, A11Y-12.1);
 //! `at <pid> <x> <y>` reports the element and the line of text under a point of the app's window, as Orca's mouse
 //! review does (A11Y-06.5); `tree <pid>` lists the app's elements, to find out why one of the others failed.
@@ -33,6 +34,10 @@ fn run(args: &[String]) -> std::process::ExitCode {
             (Ok(pid), Ok(time)) => probe::caret(pid, std::time::Duration::from_millis(time)),
             _ => return usage(),
         },
+        ["focus-moves", pid, time] => match (pid.parse(), time.parse()) {
+            (Ok(pid), Ok(time)) => probe::focus_moves(pid, std::time::Duration::from_millis(time)),
+            _ => return usage(),
+        },
         ["announcements", pid, time] => match (pid.parse(), time.parse()) {
             (Ok(pid), Ok(time)) => probe::announcements(pid, std::time::Duration::from_millis(time)),
             _ => return usage(),
@@ -58,7 +63,7 @@ fn run(args: &[String]) -> std::process::ExitCode {
 #[cfg(target_os = "linux")]
 fn usage() -> std::process::ExitCode {
     eprintln!(
-        "usage: atspi-probe focused <pid> <ms> | caret <pid> <ms> | announcements <pid> <ms> | at <pid> <x> <y> | tree <pid>"
+        "usage: atspi-probe focused <pid> <ms> | caret <pid> <ms> | focus-moves <pid> <ms> | announcements <pid> <ms> | at <pid> <x> <y> | tree <pid>"
     );
     std::process::ExitCode::from(EXIT_USAGE)
 }

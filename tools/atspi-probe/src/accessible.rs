@@ -226,6 +226,16 @@ impl Bus {
         Ok(events.iter().filter_map(source_of).collect())
     }
 
+    /// The elements that said they took the focus within `time`, in order, which is how a magnifier follows it.
+    pub fn focus_events(&self, time: Duration) -> Call<Vec<Accessible>> {
+        let events = self.events("StateChanged", "object:state-changed:focused", time)?;
+        Ok(events
+            .iter()
+            .filter(|event| took_focus(event))
+            .filter_map(source_of)
+            .collect())
+    }
+
     /// What any app asked assistive technology to say within `time`, in order, as Orca hears it (A11Y-12.1).
     pub fn announcements(&self, time: Duration) -> Call<Vec<Announcement>> {
         let events = self.events("Announcement", "object:announcement", time)?;
@@ -312,6 +322,14 @@ impl Bus {
 fn source_of(event: &Message) -> Option<Accessible> {
     let header = event.header();
     Accessible::at(header.sender()?.as_str(), header.path()?.as_str()).ok()
+}
+
+/// Whether a `StateChanged:focused` event says that its element has the focus now, not that it lost it.
+fn took_focus(event: &Message) -> bool {
+    event
+        .body()
+        .deserialize::<EventBody>()
+        .is_ok_and(|(state, on, ..)| state == "focused" && on == 1)
 }
 
 fn announcement_in(event: &Message) -> Option<Announcement> {

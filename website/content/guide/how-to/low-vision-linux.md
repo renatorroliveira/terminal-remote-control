@@ -73,7 +73,7 @@ decide: Theme, under View in the Menu button, switches between them.
 while TRC runs. The other themes keep their own colors whatever the desktop says.
 
 **Leave alone:** Screen-reader mode, on Automatic. Without a screen reader you hear nothing from it. GNOME's magnifier
-needs nothing turned on in TRC: the app notices it, also when you turn it on later.
+needs nothing turned on in TRC, also when you start it after the app.
 
 ### Making the whole window larger
 

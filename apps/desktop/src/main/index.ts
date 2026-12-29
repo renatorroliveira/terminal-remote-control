@@ -10,7 +10,7 @@ import { keymapFor } from '../shared/settings';
 import { windowsTrcd } from '../shared/windows-helper';
 import { aboutPanelOptions } from './about-panel';
 import { relayAccessibility } from './accessibility-relay';
-import { joinAccessibilityBus, magnifierFeatures } from './accessibility-support';
+import { joinAccessibilityBus, listenerFeatures } from './accessibility-support';
 import { AppConfigFile, settingsOf } from './app-config';
 import { appIconPath } from './app-icon';
 import { contentTypeFor, resolveAppRequest } from './app-protocol';
@@ -443,9 +443,9 @@ function menuActions(): MenuActions {
     };
 }
 
-/** Has Chromium report the caret and the focus to GNOME Magnifier, which only listens for them (A11Y-06.3, S10). */
-function serveMagnifier(on: boolean): void {
-    const features = magnifierFeatures(on, app.getAccessibilitySupportFeatures());
+/** Has Chromium on Linux report the caret and the focus to magnifiers, which only listen for them (A11Y-06.3, D-82). */
+function serveListeners(): void {
+    const features = listenerFeatures(process.env, process.platform, app.getAccessibilitySupportFeatures());
     if (features !== undefined) {
         app.setAccessibilitySupportFeatures([...features]);
     }
@@ -503,12 +503,10 @@ function createWindow(
         resources,
         seam: testSeam,
         localRoot,
-        onDesktop: (desktop) => {
-            display.setDesktop(desktop);
-            serveMagnifier(desktop.magnifier);
-        },
+        onDesktop: (desktop) => display.setDesktop(desktop),
     });
     display.attach(window);
+    serveListeners();
     relayAccessibility(window, screenReader);
     void window.loadURL(devServer ?? `${APP_IDENTITY.appScheme}://${APP_IDENTITY.appHost}/index.html`);
     return window;

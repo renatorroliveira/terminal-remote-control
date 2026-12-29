@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { joinAccessibilityBus, magnifierFeatures, watchAccessibilitySupport } from './accessibility-support';
+import { joinAccessibilityBus, listenerFeatures, watchAccessibilitySupport } from './accessibility-support';
 
 describe('joining the accessibility bus on Linux (A11Y-10.2, R3)', () => {
     it('asks Chromium to join it for the first window, and no longer once that is open', () => {
@@ -54,15 +54,19 @@ describe('noticing assistive technology on Linux, where Electron raises no event
     });
 });
 
-describe('magnifierFeatures (A11Y-06.3, S10)', () => {
-    it('turns on what reports the caret, keeping what is on', () => {
-        expect(magnifierFeatures(true, [])).toEqual(['nativeAPIs', 'webContents']);
-        expect(magnifierFeatures(true, ['nativeAPIs'])).toEqual(['nativeAPIs', 'webContents']);
+describe('serving clients that only listen for the caret and the focus on Linux (A11Y-06.3, D-82)', () => {
+    it('turns on what reports them, keeping what is on', () => {
+        expect(listenerFeatures({}, 'linux', [])).toEqual(['nativeAPIs', 'webContents']);
+        expect(listenerFeatures({}, 'linux', ['screenReader', 'nativeAPIs'])).toEqual([
+            'screenReader',
+            'nativeAPIs',
+            'webContents',
+        ]);
     });
 
-    it('leaves everything as it is once a screen reader turned it on, or when the Magnifier goes off', () => {
-        expect(magnifierFeatures(true, ['nativeAPIs', 'webContents', 'screenReader'])).toBeUndefined();
-        expect(magnifierFeatures(false, ['nativeAPIs', 'webContents'])).toBeUndefined();
-        expect(magnifierFeatures(false, [])).toBeUndefined();
+    it('leaves the other platforms, and an app the user keeps off the bus, alone', () => {
+        expect(listenerFeatures({ ACCESSIBILITY_ENABLED: '0' }, 'linux', [])).toBeUndefined();
+        expect(listenerFeatures({}, 'darwin', [])).toBeUndefined();
+        expect(listenerFeatures({}, 'win32', [])).toBeUndefined();
     });
 });

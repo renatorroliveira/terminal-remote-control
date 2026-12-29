@@ -37,7 +37,7 @@ process.parentPort.on('message', (event) => {
         );
         const created = router;
         new NetworkWatch(() => created.retryAll()).start();
-        followDesktop(sourcesOn(process.platform, process.env), (state) =>
+        followDesktop(sourcesOn(process.platform), (state) =>
             process.parentPort.postMessage({ type: 'desktop', state } satisfies DesktopStateMessage),
         );
     }

@@ -49,16 +49,21 @@ export function watchAccessibilitySupport({ enabled, changed, platform }: Access
 }
 
 /** What Chromium reports the caret and the focus with. */
-const MAGNIFIER_FEATURES = ['nativeAPIs', 'webContents'] as const;
+const LISTENER_FEATURES = ['nativeAPIs', 'webContents'] as const;
 
 /**
- * The accessibility features to turn on for GNOME Magnifier, or `undefined` to leave them. Chromium builds its
- * accessibility tree once a client asks about it, as Orca does, but the Magnifier only listens for caret and focus
- * events, which without a tree never come. These features do not count as a screen reader, so screen-reader mode stays
- * as it is; and once on they stay on, as another client may use them by then. Drop this once Chromium builds its tree for a
- * client that only listens.
+ * The accessibility features the app starts with, those already `active` included, or `undefined` to leave them. On Linux
+ * Chromium builds its accessibility tree once a client asks about it, as Orca does, but GNOME Magnifier, KDE's Zoom on
+ * X11 and KMag only listen for caret and focus events, which without a tree never come, and nothing tells the app that
+ * they run (A11Y-06.3, D-82). These features do not count as a screen reader, so screen-reader mode stays as it is. A user who keeps the
+ * app off the accessibility bus gets none. Drop this once Chromium builds its tree for a client that only listens.
  */
-export function magnifierFeatures(on: boolean, active: readonly string[]): readonly string[] | undefined {
-    const missing = MAGNIFIER_FEATURES.some((feature) => !active.includes(feature));
-    return on && missing ? [...new Set([...active, ...MAGNIFIER_FEATURES])] : undefined;
+export function listenerFeatures(
+    env: NodeJS.ProcessEnv,
+    platform: NodeJS.Platform,
+    active: readonly string[],
+): readonly string[] | undefined {
+    return platform === 'linux' && env[JOIN_VARIABLE] !== '0'
+        ? [...new Set([...active, ...LISTENER_FEATURES])]
+        : undefined;
 }

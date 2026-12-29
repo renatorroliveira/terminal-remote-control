@@ -2,8 +2,6 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { DesktopState } from '../../shared/desktop-state';
 
-type Environment = Readonly<Record<string, string | undefined>>;
-
 /** One setting in a line of output: what it turns on, where its value is, and the value that turns it on. */
 interface DesktopValue {
     readonly name: keyof DesktopState;
@@ -26,7 +24,6 @@ const PORTAL = [
     '/org/freedesktop/portal/desktop',
 ];
 const NAMESPACES = "['org.freedesktop.appearance', 'org.gnome.desktop.interface', 'org.gnome.desktop.a11y.interface']";
-const MAGNIFIER = ['org.gnome.desktop.a11y.applications', 'screen-magnifier-enabled'];
 /**
  * Runs a command that never ends until its own standard input closes, so it cannot outlive an app that was killed. The
  * command comes as arguments, never as shell text.
@@ -49,20 +46,9 @@ export const SETTINGS_PORTAL: DesktopSource = {
     ],
 };
 
-/** GNOME's own settings, for its magnifier, which the portal leaves out. */
-export const GNOME_MAGNIFIER: DesktopSource = {
-    read: ['gsettings', 'get', ...MAGNIFIER],
-    follow: ['gsettings', 'monitor', ...MAGNIFIER],
-    values: [{ name: 'magnifier', pattern: /^(?:screen-magnifier-enabled: )?(true|false)$/, on: 'true' }],
-};
-
-/** The sources to follow on this desktop. */
-export function sourcesOn(platform: NodeJS.Platform, env: Environment): readonly DesktopSource[] {
-    if (platform !== 'linux') {
-        return [];
-    }
-    const gnome = env['XDG_CURRENT_DESKTOP']?.split(':').includes('GNOME') === true;
-    return gnome ? [SETTINGS_PORTAL, GNOME_MAGNIFIER] : [SETTINGS_PORTAL];
+/** The sources to follow on this platform. */
+export function sourcesOn(platform: NodeJS.Platform): readonly DesktopSource[] {
+    return platform === 'linux' ? [SETTINGS_PORTAL] : [];
 }
 
 /**
@@ -125,14 +111,9 @@ function stateOf(active: ReadonlySet<DesktopValue>): DesktopState {
     return {
         highContrast: names.has('highContrast'),
         reducedMotion: names.has('reducedMotion'),
-        magnifier: names.has('magnifier'),
     };
 }
 
 function sameState(one: DesktopState, other: DesktopState): boolean {
-    return (
-        one.highContrast === other.highContrast &&
-        one.reducedMotion === other.reducedMotion &&
-        one.magnifier === other.magnifier
-    );
+    return one.highContrast === other.highContrast && one.reducedMotion === other.reducedMotion;
 }

@@ -1,13 +1,13 @@
 # The accessibility tree isn't built for a client that only listens (Linux)
 
-| Field               | Value                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------ |
-| Fix belongs in      | Chromium or GNOME Magnifier; either could solve it                                         |
-| Affects             | Linux; Chromium 156 (Electron 45.3.1)                                                      |
-| Who is hurt         | GNOME Magnifier, and any tool that only registers for events                               |
-| Upstream            | No report found, 2026-12-22                                                                |
-| Evidence            | Reproduced in bare Electron 45.3.1; both halves are in the source                          |
-| Drop the workaround | Once Chromium builds its tree for a client that only listens, or the Magnifier asks for it |
+| Field               | Value                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| Fix belongs in      | Chromium, or each tool that only listens; either could solve it                       |
+| Affects             | Linux; Chromium 156 (Electron 45.3.1)                                                 |
+| Who is hurt         | GNOME Magnifier, KDE's Zoom on X11, KMag, and any tool that only registers for events |
+| Upstream            | No report found, 2026-12-22                                                           |
+| Evidence            | Reproduced in bare Electron 45.3.1; both halves are in the source                     |
+| Drop the workaround | Once Chromium builds its tree for a client that only listens                          |
 
 ## What goes wrong
 
@@ -17,7 +17,9 @@ does, which is why it's a good signal". Text geometry on an element of the page 
 one once the tree exists.
 
 GNOME Magnifier makes none of these calls. It registers for caret and focus events and waits. Without a tree there are no
-events, so it never follows the caret or the focus.
+events, so it never follows the caret or the focus. KDE's Zoom on X11 and KMag wait for the same events, through
+libqaccessibilityclient, which makes none of these calls either. (KDE's Zoom on Wayland doesn't use the accessibility
+bus: it takes the caret from the input method and doesn't follow the focus.)
 
 ## Example
 
@@ -34,11 +36,16 @@ A client that only listened for `object:text-caret-moved` for 5 s, while the car
 
 ## Our workaround
 
-While GNOME's `screen-magnifier-enabled` setting is on, the app turns the tree on itself: `magnifierFeatures` in
+On Linux the app turns the tree on itself as it starts: `listenerFeatures` in
 `apps/desktop/src/main/accessibility-support.ts` adds `nativeAPIs` and `webContents` through
-`app.setAccessibilitySupportFeatures`. These don't count as a screen reader, so screen-reader mode stays off, and they
-stay on afterwards, as another client may use them by then (P-127). `accessibility-support.test.ts` and
-`gnome-magnifier.ax.test.ts` guard it.
+`app.setAccessibilitySupportFeatures` (D-82). These don't count as a screen reader, so screen-reader mode stays off, which
+Chromium's own `--force-renderer-accessibility` turns on. Until 0.10.1 it did so only while GNOME's
+`screen-magnifier-enabled` setting was on, which left out every other tool. `accessibility-support.test.ts`,
+`terminal-linux.ax.test.ts`, with a client that only listens, and `gnome-magnifier.ax.test.ts` guard it.
+
+The tree costs little. In four launches each way on a desktop computer, the medians were 0.3% of one processor core
+instead of none while idle, 55.5% instead of 54.5% while a line was redrawn 20 times a second, and 849 MiB of memory
+instead of 827. Three million lines took no longer to print.
 
 **For assistive technology:** ask for the attributes of each new window's frame, once.
 
@@ -46,6 +53,8 @@ stay on afterwards, as another client may use them by then (P-127). `accessibili
 
 - [The two calls that turn the tree on, and why](https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.96/ui/accessibility/platform/ax_platform_node_auralinux.cc#2237)
 - [GNOME Shell's caret tracker only registers listeners](https://gitlab.gnome.org/GNOME/gnome-shell/-/blob/50.1/js/ui/focusCaretTracker.js)
+- [KDE's Zoom on X11 only registers listeners](https://invent.kde.org/plasma/kwin-x11/-/blob/v6.7.6/src/plugins/zoom/accessibilityintegration.cpp),
+  and [on Wayland it takes the caret from the input method](https://invent.kde.org/plasma/kwin/-/blob/v6.7.6/src/plugins/zoom/textcarettracker.cpp)
 - Nearest reports, neither about the magnifier: [orca#275](https://gitlab.gnome.org/GNOME/orca/-/issues/275), closed, and
   [at-spi2-core#92](https://gitlab.gnome.org/GNOME/at-spi2-core/-/issues/92), open
 - Our measurements: [spike S10](../../spikes/S10.md)

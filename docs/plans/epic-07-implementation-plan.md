@@ -127,7 +127,7 @@ client cannot set anything else, and places them below the profile's and the ses
 S10 found two defects in how Chromium's AT-SPI2 bridge serves the Accessible Text Surface. Text bounds count from the
 page's corner, so the page starts at the window's corner (P-136). Caret events come from the row that holds the caret, so
 the cursor's row is the surface's own text (P-137). GNOME Magnifier listens for events without asking for the tree, so
-the app turns the tree on while the magnifier is on. The empty content view is hidden on Linux as on Windows. `tools/atspi-probe`, a Rust CLI like `uia-probe`, makes the calls Orca and GNOME Magnifier make: focus, text,
+the app turns the tree on while the magnifier is on; after 0.10.1 always, as other tools only listen too (D-82). The empty content view is hidden on Linux as on Windows. `tools/atspi-probe`, a Rust CLI like `uia-probe`, makes the calls Orca and GNOME Magnifier make: focus, text,
 caret offset and character extents, selection and hit tests, on the terminal, review mode and the session list.
 
 ### 3.4 Packages, CI and release (P-118, P-124, P-134)

@@ -58,6 +58,18 @@ pub fn caret(pid: u32, time: Duration) -> Call<Value> {
     }))
 }
 
+/// The elements of process `pid` that say they took the focus within `time`, in order, for a client that does nothing but
+/// listen, as KMag and KDE's Zoom on X11 do (A11Y-06.3). An empty list when none does.
+pub fn focus_moves(pid: u32, time: Duration) -> Call<Value> {
+    let bus = Bus::connect()?;
+    let took = bus.focus_events(time)?;
+    Ok(took
+        .into_iter()
+        .filter(|element| bus.belongs_to(element, pid))
+        .map(|element| json!({ "role": bus.role(&element).ok(), "name": bus.name(&element).ok() }))
+        .collect())
+}
+
 /// What process `pid` asks a screen reader to say within `time`, in order: the announcement events Orca speaks
 /// (A11Y-02, A11Y-12.1). An empty list when it says nothing. Chromium raises them only once a client has asked for its
 /// tree, so this looks at the app's windows first, as Orca does.

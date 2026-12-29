@@ -20,7 +20,7 @@ import {
     selectionIn,
     skipReason,
 } from './support/ax-app';
-import { invisibleBorder, ON_GNOME } from './support/gnome';
+import { focusWindow, invisibleBorder, ON_GNOME } from './support/gnome';
 
 const PROBE = resolve(import.meta.dirname, '../../../../tools/atspi-probe/target/release/atspi-probe');
 
@@ -229,6 +229,41 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
     });
 });
 
+describe.skipIf(skip !== undefined)(
+    'for a client that only listens, as KMag and KDE’s Zoom on X11 do (A11Y-06.3)',
+    () => {
+        let launched: AxApp;
+
+        beforeAll(async () => {
+            launched = await launchSayingHi();
+            await activate(launched.app);
+        }, 180_000);
+
+        afterAll(() => launched?.close());
+
+        // Nothing here may ask for an attribute, as every probe but these two does: Chromium builds its tree for that.
+        it('reports the caret and each move of the focus, and stays out of screen-reader mode', async () => {
+            const { app, window } = launched;
+            const prompt = await rowLength(launched, 1);
+            const typed = await caretAfter(launched, () => window.keyboard.type('x'));
+            expectOnCell(typed, await cellInPage(launched, 1, prompt + 1));
+            const listening = probe<readonly { readonly role: string; readonly name: string }[]>([
+                'focus-moves',
+                String(app.process().pid),
+                '2500',
+            ]);
+            await window.waitForTimeout(700);
+            await window.getByRole('button', { name: 'Menu', exact: true }).focus();
+            await window.waitForTimeout(300);
+            await launched.terminal.focus();
+            const moves = await listening;
+            expect(moves.map(({ role }) => role)).toEqual([expect.stringMatching(/button$/), 'entry']);
+            expect(moves[0]?.name).toBe('Menu');
+            expect(await app.evaluate((electron) => electron.app.isAccessibilitySupportEnabled())).toBe(false);
+        });
+    },
+);
+
 /**
  * Finds the first two rows near their top and bottom edges, the window's invisible border counted in. Chromium's first
  * answer after the window changed may still be for how it was before, so this asks until it settles.
@@ -259,6 +294,16 @@ async function maximize(app: ElectronApplication, on: boolean): Promise<void> {
         return wanted ? window?.maximize() : window?.unmaximize();
     }, on);
     await vi.waitFor(async () => expect((await invisibleBorder())[1] === 0).toBe(on), { timeout: 5_000 });
+}
+
+/** Makes the window the active one, as another tells nobody that its focus moved. GNOME starts in its overview. */
+async function activate(app: ElectronApplication): Promise<void> {
+    if (ON_GNOME) {
+        await focusWindow();
+    }
+    const active = (): Promise<boolean> =>
+        app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow() !== null);
+    await vi.waitFor(async () => expect(await active()).toBe(true), { timeout: 5_000 });
 }
 
 /** Opens review mode on the `hi` session, checks what AT-SPI2 reports for it, then closes it again. */
