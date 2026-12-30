@@ -21,5 +21,5 @@ This guide covers version 0.10.1 and later, and names the version that brought a
 alpha builds.
 
 The app holds the guide of its own version: choose Help, then Terminal Remote Control Help, which opens it in a window
-of its own and needs no network. From version 0.11, the Linux packages also install the guide as man pages
+of its own and needs no network. From version 0.10.2, the Linux packages also install the guide as man pages
 (`man terminal-remote-control`), and each release has it as a PDF.

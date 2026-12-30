@@ -11,8 +11,9 @@ hosts (US-6.1), shipped as v0.7.0; part 2, local Windows sessions (US-6.2, US-6.
 shipped as v0.8.0, and the patch v0.8.1 fixed what the owner found in it. E7, the
 Linux app with local Linux sessions (US-7.1 to US-7.3), shipped as v0.9.0, and the
 patch v0.9.1 fixed the text selections that assistive technology did not get. v0.10.0
-renames the Linux packages and brings the Gentoo overlay (P-149, P-150), and v0.10.1
-fixes what a review of the whole product before E8 found.
+renames the Linux packages and brings the Gentoo overlay (P-149, P-150), v0.10.1
+fixes what a review of the whole product before E8 found, and v0.10.2 reports the caret
+and focus to Linux tools that only listen (D-82) and brings the man pages and the PDF.
 `docs/plans/epic-07-implementation-plan.md` records E7's stories and status,
 and the E1 to E6 plans sit beside it. Of E8, only the website and the guide's man pages and
 PDF are started (`docs/plans/epic-08-implementation-plan.md`); the rest is parked. Usage is in
