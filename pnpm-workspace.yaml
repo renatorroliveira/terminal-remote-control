@@ -5,7 +5,6 @@ packages:
 minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
-    - 'electron@45.3.1'
     - '@biomejs/biome@2.6.7'
     - '@biomejs/cli-android-arm64@2.6.7'
     - '@biomejs/cli-android-x64@2.6.7'

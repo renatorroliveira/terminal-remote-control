@@ -34,7 +34,8 @@ ctx.font = ' 400 14px serif'; // with a leading space
 ## Our workaround
 
 A patch to xterm.js's WebGL addon writes `normal` instead of nothing: `patches/@xterm__addon-webgl@0.19.0.patch` (D-26).
-`terminal.spec.ts` checks the font that is really drawn.
+`terminal.spec.ts` checks the font that is really drawn. We use Electron 45.8.2 since 2026-12-30, so the patch is no longer
+needed; it stays until the addon is next updated, as it does no harm.
 
 ## References
 

@@ -19,6 +19,7 @@ Upstream states were checked on 2026-12-22. We have reported none of these ourse
 | Not searched         | We haven't looked properly                                                                                           |
 | Open                 | Reported and not fixed. "In part": the report covers only some of it                                                 |
 | Fixed, newer version | Fixed, but not in the version we use or must support, or not yet released. "Likely": the fix seems to be for our bug |
+| Fixed                | Fixed in the version we use. Our workaround is still in, and can go                                                  |
 | Declined             | Closed without a fix, by a person or a bot, or intended                                                              |
 
 ## Index
@@ -43,7 +44,7 @@ Upstream states were checked on 2026-12-22. We have reported none of these ourse
 | [Text being composed lands in the row above, and can stay there](chromium/composition-lands-in-previous-row.md)                       | Input         | All      | Open, in part                 |
 | [AltGr isn't always reported as AltGr (Windows)](chromium/windows-altgraph-flag.md)                                                   | Input         | Windows  | Fixed, newer version (likely) |
 | [The PRIMARY selection loses line breaks or isn't written (Linux)](chromium/linux-primary-selection.md)                               | Input         | Linux    | Not reported                  |
-| [A canvas font that starts with a space is ignored](chromium/canvas-font-leading-space.md)                                            | Drawing       | All      | Fixed, newer version          |
+| [A canvas font that starts with a space is ignored](chromium/canvas-font-leading-space.md)                                            | Drawing       | All      | Fixed                         |
 | [A fully transparent window draws about once a second (X11)](chromium/x11-transparent-window-slow-frames.md)                          | Tests         | Linux    | Not reported                  |
 | [A tagged PDF that Chromium prints doesn't meet PDF/UA](chromium/printed-pdf-not-pdf-ua.md)                                           | Accessibility | All      | Open, in part                 |
 

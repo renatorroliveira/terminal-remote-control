@@ -43,7 +43,8 @@ gsettings set org.gnome.desktop.a11y.interface reduced-motion reduce   # logs no
 The app reads `org.freedesktop.appearance` `contrast` and `reduced-motion`, and `enable-animations`, from the desktop
 portal itself and follows them live (`apps/desktop/src/connection-host/desktop/linux-desktop.ts`,
 `apps/desktop/src/main/display-relay.ts`, P-131). Its styles follow the app's own attributes, not the media queries.
-`linux-desktop.test.ts` and `gnome-display.ax.test.ts` guard it.
+`linux-desktop.test.ts` and `gnome-display.ax.test.ts` guard it. Electron 45.8.2, which we use since 2026-12-30, has
+the fix for `prefers-contrast` by its release notes, which we have not measured; the rest is still needed.
 
 ## References
 
