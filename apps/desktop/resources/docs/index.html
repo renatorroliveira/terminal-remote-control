@@ -323,6 +323,7 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <p>The + beside a connected host's name, and the host's actions, offer a new session in its default shell, and one in each shell it has when there are several. The default is your login shell on the host, or PowerShell on <a href="#this-computer-shells">Windows</a>, until you choose another in Settings, under Hosts. These sessions start in your home folder.</p>
 <p>New session (Command-T, or Ctrl+Shift+T on Windows and Linux) starts one on the open session's host. It starts in your home folder too, or in the open session's folder if Settings, under Sessions, says so.</p>
 <p>New session with options asks for the host, the shell, the working folder, a name, and environment variables (one <code>NAME=value</code> per line; <code>NAME=</code> removes a variable). Two switches also choose whether the session is <a href="#restore-what-each-session-keeps">restored after a restart</a> and whether its scrollback is saved to disk. They need a daemon of version 0.4.0 or later on the host.</p>
+<p>From version 0.11, the working folder can start with <code>~</code>, for your home folder on the host, as in <code>~/src</code>. If the folder isn't there, the session starts in your home folder, and its first line says so.</p>
 <h3 id="sessions-session-states">Session states</h3>
 <p>A shape at the end of each session says its state: filled while it runs, half filled while it starts or its host reconnects, hollow while its host is disconnected, and a circle with a dash once it has exited, stopped or failed to start. Pointing at the shape shows the state's name, and a screen reader reads the state with the session's name:</p>
 <table role="table">
@@ -450,7 +451,7 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <h4 id="terminal-programs-and-your-clipboard">Programs and your clipboard</h4>
 <p>Programs can't read your clipboard, and by default they can't write it either. To let a host's programs write it, for example tmux or Neovim copying over OSC 52, turn on that host's switch under &quot;Programs may write the clipboard (OSC 52)&quot; in <a href="#settings-hosts">Settings</a>. With a screen reader, TRC then says each time a program puts text on the clipboard. Nothing on the screen shows it.</p>
 <h3 id="terminal-selecting-text">Selecting text</h3>
-<p>Drag to select. Drag past the top or bottom edge to scroll; the farther you go, the faster it scrolls. A double-click selects a word, without the space after it. Typing clears the selection. To select from the keyboard, use <a href="#terminal-review-mode">review mode</a>.</p>
+<p>Drag to select. Drag past the top or bottom edge to scroll; the farther you go, the faster it scrolls. A double-click selects a word, without the space after it. From version 0.11, a drag that starts in selected text starts a new selection; in earlier versions it drops that text into the program, as if you typed it. Typing clears the selection. To select from the keyboard, use <a href="#terminal-review-mode">review mode</a>.</p>
 <p>What you select is the system's own text selection, so screen readers and read-aloud tools can read it, and on macOS Speak Selection, Look Up and Services work on it.</p>
 <p>When a program such as htop or vim uses the mouse, clicks and drags go to it. On Windows and Linux, hold Shift to select with a drag. On macOS, open review mode and select there. The program gets a right-click too: hold Shift, or press Shift-F10 (Shift+F10), for TRC's own menu.</p>
 <h4 id="terminal-the-primary-selection-on-linux">The PRIMARY selection on Linux</h4>
@@ -746,7 +747,16 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <li>Reset gives a command its default back.</li>
 </ol>
 <p>A few commands, such as User guide and Quit and Stop All Sessions, start without a shortcut; Change gives them one.</p>
-<p>TRC goes by where a key is on the keyboard, and names it as a US keyboard does. If your keyboard has another layout, a key may do what the US key in its place would. Record the shortcut you want with Change, and the table shows its US name.</p>
+<h4 id="keyboard-on-other-keyboard-layouts">On other keyboard layouts</h4>
+<p>From version 0.11, a shortcut's letter is the one your key types, so on AZERTY, QWERTZ or Dvorak you press the key with that letter on it. The rest works like this:</p>
+<ul>
+<li>A digit or a mark, such as a bracket, is the key that types it by itself. A key that types a plus sign by itself counts as <code>=</code>, which makes the terminal's text bigger, unless it is one of the keys 1 to 0 and you press it with Ctrl.</li>
+<li>If no key types a digit or mark by itself, it is the key in its place on a US keyboard. On AZERTY, for example, 0 is the key with à and 0 on it. On German, Spanish and Italian keyboards, Shift+Command+] is Shift+Command with the plus key.</li>
+<li>On a layout without Latin letters, such as Cyrillic, Greek or Arabic, a letter is the key in its place on your Latin layout, or else on a US keyboard.</li>
+<li>Ctrl with one of the keys 1 to 0 always counts as the digit, so on AZERTY Ctrl with the 6 and minus key doesn't make the text smaller. Ctrl with the key to the right of 0 does.</li>
+<li>Some layouts have no key for a mark: Turkish has none for <code>=</code> without Shift, Bépo none for brackets nor for Ctrl with the minus sign, and German none for <code>/</code>. The <code>\</code> key of a Norwegian keyboard counts as <code>=</code>. Choose another shortcut with Change, or use the command palette.</li>
+</ul>
+<p>Earlier versions go by where a key is on a US keyboard throughout. If you changed a shortcut there on another layout, the table shows the letter it now needs; record it again with Change if you prefer the old key.</p>
 <h4 id="keyboard-what-trc-refuses">What TRC refuses</h4>
 <p>When TRC can't take a shortcut, it says why and waits for another. On every system it refuses:</p>
 <ul>

@@ -76,8 +76,9 @@ program puts text on the clipboard. Nothing on the screen shows it.
 ## Selecting text
 
 Drag to select. Drag past the top or bottom edge to scroll; the farther you go, the faster it scrolls. A double-click
-selects a word, without the space after it. Typing clears the selection. To select from the keyboard, use
-[review mode](#review-mode).
+selects a word, without the space after it. From version 0.11, a drag that starts in selected text starts a
+new selection; in earlier versions it drops that text into the program, as if you typed it. Typing clears the selection.
+To select from the keyboard, use [review mode](#review-mode).
 
 What you select is the system's own text selection, so screen readers and read-aloud tools can read it, and on macOS
 Speak Selection, Look Up and Services work on it.

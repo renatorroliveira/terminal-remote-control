@@ -55,6 +55,9 @@ New session with options asks for the host, the shell, the working folder, a nam
 restart](restore.md#what-each-session-keeps) and whether its scrollback is saved to disk. They need a daemon of version
 0.4.0 or later on the host.
 
+From version 0.11, the working folder can start with `~`, for your home folder on the host, as in `~/src`. If the folder
+isn't there, the session starts in your home folder, and its first line says so.
+
 ## Session states
 
 A shape at the end of each session says its state: filled while it runs, half filled while it starts or its host
