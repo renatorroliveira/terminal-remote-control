@@ -334,5 +334,12 @@ macOS, Windows and Linux; the `overlay` job added it to the overlay. A Windows x
 when restarted: a test could not copy `trcd.exe` into its folder, as another process held a file. The cause is unproven, but
 a folder left by an earlier process with the same ID would explain it, so each test now makes a new one.
 
+0.10.2 shipped as v0.10.2 (`485591c`) on 2026-12-30, from `f28d380` after CI and the accessibility suites passed on it on
+macOS, Windows and Linux. On Linux the app now reports the caret and focus to tools that only listen (`cbce886`, D-82), and
+the release has E8's man pages and PDF (ST-114). Its run took seven attempts: once a browser test on Windows arm64 lost its
+frame ("Frame was detached"), which passed on the next attempt and whose cause is unproven; five times,
+that one included, no Apple silicon Mac was free; and once GitHub timed out on an upload while publishing, which the
+re-run resumed from the draft.
+
 A pass with JAWS by hand stays open: reports about web pages disagree on whether JAWS speaks `ariaNotify`, which the app
 announces with, and none is about Electron.
