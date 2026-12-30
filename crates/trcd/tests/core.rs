@@ -220,13 +220,53 @@ async fn runs_a_session_and_relays_input_and_output() {
 /// gone starts the shell in the home folder below one line that says so (US-1.10.5, SEC-06, review round 5).
 #[tokio::test]
 async fn starts_a_duplicate_whose_reported_folder_is_gone_in_the_home_folder() {
+    starts_in_the_home_folder_saying(Some(true), |gone| format!("The folder {gone} no longer exists")).await;
+}
+
+/// A folder the user mistyped starts the shell in the home folder too, which must not go unsaid (US-1.7.2).
+#[tokio::test]
+async fn says_so_when_the_folder_the_user_chose_is_not_there() {
+    starts_in_the_home_folder_saying(None, |gone| format!("There is no folder {gone}")).await;
+}
+
+/// A chosen folder may start with `~`, for the home folder (US-1.7.2).
+#[tokio::test]
+async fn starts_in_a_folder_below_the_home_folder_written_with_a_tilde() {
+    let installed = Installed::new();
+    std::fs::create_dir_all(installed.home.join("src/trc")).unwrap();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted(&installed.core_socket()).await;
+    let spec = CreateSessionSpec {
+        cwd: Some("~/src/trc".into()),
+        ..create_spec(None)
+    };
+    client.send(&ClientMessage::Create { request_id: 1, spec });
+    let ServerMessage::Created { session, .. } = client
+        .take(|m| matches!(m, ServerMessage::Created { request_id: 1, .. }))
+        .await
+    else {
+        unreachable!()
+    };
+    let stream = attach(&mut client, 2, &session.id).await;
+    client.until(|c| prompted(&c.text(stream))).await;
+    client.input(stream, "pwd\r");
+    let folder = installed.home.join("src/trc").to_string_lossy().into_owned();
+    client
+        .until(|c| c.text(stream).contains(&format!("{folder}\r\n")))
+        .await;
+    let text = client.text(stream);
+    assert!(!text.contains("There is no folder"), "{text}");
+    stop(core);
+}
+
+async fn starts_in_the_home_folder_saying(cwd_reported: Option<bool>, note: impl Fn(&str) -> String) {
     let installed = Installed::new();
     let core = installed.start_core();
     let mut client = AppClient::greeted(&installed.core_socket()).await;
     let gone = installed.home.join("trc-gone").to_string_lossy().into_owned();
     let spec = CreateSessionSpec {
         cwd: Some(gone.clone()),
-        cwd_reported: Some(true),
+        cwd_reported,
         ..create_spec(None)
     };
     client.send(&ClientMessage::Create { request_id: 1, spec });
@@ -241,7 +281,7 @@ async fn starts_a_duplicate_whose_reported_folder_is_gone_in_the_home_folder() {
     client.input(stream, "pwd\r");
     let home = installed.home.to_string_lossy().into_owned();
     client.until(|c| c.text(stream).contains(&format!("{home}\r\n"))).await;
-    let note = format!("The folder {gone} no longer exists");
+    let note = note(&gone);
     let text = client.text(stream);
     assert_eq!(text.matches(&note).count(), 1, "{text}");
     stop(core);
@@ -304,6 +344,32 @@ async fn renames_reorders_and_lists_sessions() {
             ..
         }
     ));
+    stop(core);
+}
+
+/// A restart goes back to the folder the shell was in; when that is gone, the shell must not move to the home folder
+/// unsaid (US-1.7.2, US-3.1.7).
+#[tokio::test]
+async fn says_so_when_a_restart_finds_the_folder_gone() {
+    let installed = Installed::new();
+    let folder = installed.home.join("trc-work");
+    std::fs::create_dir(&folder).unwrap();
+    let core = installed.start_core();
+    let mut client = AppClient::greeted(&installed.core_socket()).await;
+    let (id, stream) = running_session(&mut client, None).await;
+    client.input(stream, "cd trc-work && echo moved-$((6*7))\r");
+    client.until(|c| c.text(stream).contains("moved-42")).await;
+    client
+        .take(|m| matches!(m, ServerMessage::SessionEvent { change: SessionChange::Updated { session } } if session.cwd.as_deref().is_some_and(|cwd| cwd.ends_with("trc-work"))))
+        .await;
+    std::fs::remove_dir(&folder).unwrap();
+    client.send(&ClientMessage::Restart {
+        request_id: 4,
+        session: id.clone(),
+    });
+    done(&mut client, 4).await;
+    let note = "trc-work no longer exists, so the shell starts in your home folder";
+    client.until(|c| c.text(stream).contains(note)).await;
     stop(core);
 }
 

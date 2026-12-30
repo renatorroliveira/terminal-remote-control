@@ -15,7 +15,7 @@ use crate::core::profiles::detect_profiles;
 use crate::core::registry::SessionRecord;
 use crate::core::restore::restart_marker;
 use crate::holder::protocol::{CHECKING_HOLDER_PROTOCOL, HolderCommand, HolderRestore, HolderSpec};
-use crate::reported_folder::unchecked_restart_refusal;
+use crate::reported_folder::{from_home, unchecked_restart_refusal};
 use crate::session_id::new_session_id;
 use crate::time::now_millis;
 
@@ -244,10 +244,12 @@ impl Core {
         // A folder a session reported, which terminal output can forge, the holder checks before the shell starts there
         // (SEC-06); one the user chose is theirs.
         let cwd_reported = spec.cwd.is_some() && spec.cwd_reported == Some(true);
-        let cwd = spec
-            .cwd
-            .or_else(|| profile.cwd.clone())
-            .unwrap_or_else(|| self.context.account.home.clone());
+        let home = &self.context.account.home;
+        let cwd = match spec.cwd.or_else(|| profile.cwd.clone()) {
+            Some(cwd) if cwd_reported => cwd,
+            Some(cwd) => from_home(&cwd, home),
+            None => home.clone(),
+        };
         if !std::path::Path::new(&cwd).is_absolute() {
             return error(
                 Some(request_id),

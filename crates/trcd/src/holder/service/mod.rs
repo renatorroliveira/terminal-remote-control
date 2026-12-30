@@ -32,7 +32,7 @@ use super::stop_plan::{DEFAULT_GRACE, StopSignal, stop_plan};
 use crate::accept_backoff::AcceptBackoff;
 use crate::frame_io::{FrameReader, FrameSender};
 use crate::ipc::{Listener, ReadHalf, Stream, is_same_user};
-use crate::reported_folder::{folder_refusal, start_folder};
+use crate::reported_folder::{folder_refusal, no_folder_note};
 use crate::shell_integration::start::{Shell, ShellStart, integrated, probe_bash_major};
 use crate::time::{format_utc, now_millis};
 
@@ -498,7 +498,8 @@ impl Holder {
     /// off this computer's drives or cannot be checked, which terminal output may have named; a session whose shell
     /// reported none, as one kept as it ended, still has the folder the core reported unchecked, which is checked now.
     /// A folder refused gives way to the home folder, which the session then reports, with a line that says why
-    /// (SEC-06).
+    /// (SEC-06). A holder from before 0.11 starts there without that line when the folder is gone; no protocol tells it
+    /// apart, as only the line is missing.
     fn respawn_with_marker(&mut self) {
         self.forget_command();
         let mut marker = format!(
@@ -506,16 +507,11 @@ impl Holder {
             format_utc(now_millis())
         );
         if let Some(spec) = &mut self.spec {
-            let note = match &self.status.cwd {
-                Some(cwd) => {
-                    let (folder, note) = start_folder(cwd, &spec.home, cfg!(windows));
-                    spec.cwd = Some(folder);
-                    spec.cwd_reported = false;
-                    note
-                }
-                None => checked_folder(spec),
-            };
-            if let Some(note) = note {
+            if let Some(cwd) = &self.status.cwd {
+                spec.cwd = Some(cwd.clone());
+                spec.cwd_reported = true;
+            }
+            if let Some(note) = checked_folder(spec) {
                 marker.push_str(&format!("{}\r\n", strip_controls(&note)));
                 self.status.cwd.clone_from(&spec.cwd);
                 self.status_dirty = true;
@@ -674,14 +670,19 @@ impl Holder {
     }
 }
 
-/// Checks a folder a session reported, once, before the shell starts there: when it is gone or, on Windows, leads off
+/// Checks the folder a shell is to start in: when it is not there or, for one a session reported on Windows, leads off
 /// this computer's drive letters, the shell starts in the home folder, and this returns the line that says why. It
-/// runs in the session's own process, so a slow drive holds up only this session (SEC-06).
+/// runs in the session's own process, so a slow drive holds up only this session (SEC-06). A folder the user chose may
+/// be on a share.
 fn checked_folder(spec: &mut HolderSpec) -> Option<String> {
-    if !std::mem::take(&mut spec.cwd_reported) {
-        return None;
-    }
-    let note = folder_refusal(spec.cwd.as_deref()?, cfg!(windows), |folder| Path::new(folder).is_dir())?;
+    let reported = std::mem::take(&mut spec.cwd_reported);
+    let folder = spec.cwd.as_deref()?;
+    let exists = |folder: &str| Path::new(folder).is_dir();
+    let note = if reported {
+        folder_refusal(folder, cfg!(windows), exists)
+    } else {
+        (folder != spec.home && !exists(folder)).then(|| no_folder_note(folder))
+    }?;
     spec.cwd = Some(spec.home.clone());
     Some(note)
 }

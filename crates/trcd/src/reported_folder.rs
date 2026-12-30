@@ -34,12 +34,22 @@ pub fn unreached_note(folder: &str) -> Option<String> {
     note_for(folder, reach(folder))
 }
 
-/// The folder a shell starts in when asked for one a shell reported: that folder, or on Windows, when it leads off
-/// this computer's drive letters or cannot be checked, the home folder and the line that says why.
-pub fn start_folder(reported: &str, home: &str, windows: bool) -> (String, Option<String>) {
-    match windows.then(|| unreached_note(reported)).flatten() {
-        Some(note) => (home.to_owned(), Some(note)),
-        None => (reported.to_owned(), None),
+/// The line that says a shell starts in the home folder, as the folder the user asked for is not there: it may be
+/// mistyped, and commands meant for it would run in the wrong place (US-1.7.2).
+pub fn no_folder_note(folder: &str) -> String {
+    format!("There is no folder {folder}, so the shell starts in your home folder.")
+}
+
+/// A folder as the user typed it, with `~` for the home folder at its start (US-1.7.2). Another user's, as in `~root`,
+/// stays as it is.
+pub fn from_home(folder: &str, home: &str) -> String {
+    match folder.strip_prefix('~') {
+        Some("") => home.to_owned(),
+        Some(rest) if rest.starts_with(std::path::is_separator) => {
+            let below = rest.trim_start_matches(std::path::is_separator);
+            std::path::Path::new(home).join(below).to_string_lossy().into_owned()
+        }
+        _ => folder.to_owned(),
     }
 }
 
@@ -253,8 +263,7 @@ mod tests {
 
     #[test]
     fn starts_in_the_home_folder_off_the_drives_on_windows_and_says_why_sec_06() {
-        let (folder, note) = start_folder(r"\\files\team", r"C:\Accounts\me", true);
-        assert_eq!(folder, r"C:\Accounts\me");
+        let note = folder_refusal(r"\\files\team", true, |_| true);
         assert_eq!(note, note_for(r"\\files\team", Reach::Elsewhere));
         assert!(note.unwrap().contains("outside this computer's drive letters"));
         let unchecked = note_for(r"C:\x", Reach::Unchecked).unwrap();
@@ -263,10 +272,20 @@ mod tests {
             "{unchecked}"
         );
         assert_eq!(note_for(r"C:\x", Reach::Drives), None);
-        assert_eq!(
-            start_folder("/srv/app", "/home/me", false),
-            ("/srv/app".to_owned(), None)
-        );
+        assert_eq!(folder_refusal("/srv/app", false, |_| true), None);
+    }
+
+    #[test]
+    fn puts_the_home_folder_where_the_user_typed_a_tilde_us_1_7_2() {
+        let home = Path::new("/home/me");
+        let below = |folder: &str| home.join(folder).to_string_lossy().into_owned();
+        assert_eq!(from_home("~", "/home/me"), "/home/me");
+        assert_eq!(from_home("~/", "/home/me"), below(""));
+        assert_eq!(from_home("~/src", "/home/me"), below("src"));
+        assert_eq!(from_home("~//etc", "/home/me"), below("etc"));
+        for unchanged in ["~root/src", "/srv/~", "src", ""] {
+            assert_eq!(from_home(unchanged, "/home/me"), unchanged);
+        }
     }
 
     /// A link table for `reach_with`, keyed by the link's path.
