@@ -115,11 +115,13 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
     afterAll(() => launched?.close());
 
     it('is the focused, named entry holding the terminal text as lines (A11Y-01, A11Y-06.1)', async () => {
+        // Chromium hands its tree on up to 160 ms after the page changed.
+        const lines = async () => (await focused()).text?.value.split('\n').slice(0, 2);
+        await expect.poll(lines, { timeout: 5_000 }).toEqual(['hi', expect.stringMatching(PROMPT_END)]);
         const report = await focused();
         expect(report.role, JSON.stringify(report)).toBe('entry');
         expect([report.editable, report.readOnly]).toEqual([true, false]);
         expect(report.name?.endsWith(`, ${launched.host}`), report.name).toBe(true);
-        expect(report.text?.value.split('\n').slice(0, 2)).toEqual(['hi', expect.stringMatching(PROMPT_END)]);
         expect(report.text?.caretLine.trimEnd()).toMatch(PROMPT_END);
     });
 
