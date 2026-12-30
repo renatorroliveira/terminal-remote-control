@@ -33,12 +33,13 @@ tooling (`tools/*`).
   HTML, images or shortcodes, links between files. `pnpm docs:guide` after changing it or the keymap renders the
   in-app guide, `apps/desktop/resources/docs/index.html`, and the shortcut tables; `pnpm check` fails while either
   is stale, or while `settings.md` lacks a key of `config.json`. `pnpm docs:man <folder>` writes the man pages and
-  `pnpm docs:pdf <file>` the PDF. A feature that no release has yet says "From version X", as the site publishes
-  from `main`.
+  `pnpm docs:pdf <file>` the PDF. A feature that no release has yet says "From version X", as people
+  on older versions read the site too, and a run by hand publishes `main` between releases.
 - Website (`website`, US-8.1): `pnpm site` builds it into `website/public` with the pinned Hugo and checks its
   links, tags and structure; `pnpm site:check` then checks every page in Chromium (axe, every color scheme, 320 px);
   `pnpm site:serve` serves it while you edit; `pnpm site:images` makes its pictures of the app (needs the test
-  hosts). `.github/workflows/website.yml` publishes `main` to GitHub Pages, and the release workflow calls it.
+  hosts). `.github/workflows/website.yml` checks it on every push to `main` and every pull request;
+  only the release workflow publishes it, from the release's tag, or a run by hand, from `main` (P-157).
   It loads nothing from other sites and has no inline script or style, which its CSP refuses.
 - Unit and component tests: `pnpm test`; one test:
   `pnpm exec vitest run <file> -t <name>`.

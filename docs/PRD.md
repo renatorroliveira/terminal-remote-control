@@ -2,9 +2,9 @@
 
 | Field        | Value                           |
 | ------------ | ------------------------------- |
-| Status       | Draft v0.24                     |
+| Status       | Draft v0.25                     |
 | Owner        | Renato Oliveira                 |
-| Last updated | 2026-12-24                      |
+| Last updated | 2026-12-30                      |
 | Scope        | P0 in seven epics, then GA (E8) |
 | Name         | Terminal Remote Control (TRC)   |
 
@@ -1585,9 +1585,9 @@ Acceptance criteria:
 2. The site meets WCAG 2.2 AA and the A11Y-11 requirements for application
    surfaces that apply to web pages; it sets no cookies and loads nothing from
    third parties.
-3. The release workflow publishes the site's release entry right after the
-   GitHub Release, from `main`, where only the commit that starts the next
-   development version follows the release's.
+3. The release workflow publishes the site right after the GitHub Release, from
+   the release's tag, and nothing else does but a person who corrects it by hand
+   (owner, 2026-12-30).
 4. The home page says what the product is, why it exists and what it does,
    offers the download for the visitor's system as well as the browser can tell
    which, and never needs a script for it. Every page is static HTML with the

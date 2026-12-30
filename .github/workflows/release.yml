@@ -389,9 +389,11 @@ jobs:
 
     website:
         name: website
-        needs: publish
+        needs: [prepare, publish]
         permissions:
             contents: read
             pages: write
             id-token: write
         uses: ./.github/workflows/website.yml
+        with:
+            ref: refs/tags/v${{ needs.prepare.outputs.version }}

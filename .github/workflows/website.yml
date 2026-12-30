@@ -1,24 +1,31 @@
 name: website
 
-# Builds the website with the pinned Hugo and checks every page, for each pull request and each push to main, and publishes it
-# to GitHub Pages from main (US-8.1, P-151, P-152). The release workflow calls it after a release, as its push starts no
-# workflow, so the site always offers the latest version. The build job installs no dependency, so none can change what is
-# published; the check job, which runs their code, reads what the build made; and the deploy job, which may publish, runs
-# nothing of ours.
+# Builds the website with the pinned Hugo and checks every page, for each pull request and each push to main. It publishes
+# to GitHub Pages only when the release workflow calls it after a release, so the site describes what people can download
+# (US-8.1, P-151, P-152, P-157), or when someone runs it on main by hand, for a correction that cannot wait for the next
+# release. The build job installs no dependency, so none can change what is published; the check job, which runs their
+# code, reads what the build made; and the deploy job, which may publish, runs nothing of ours.
 on:
     push:
         branches: [main]
     pull_request:
     workflow_dispatch:
     workflow_call:
+        inputs:
+            ref:
+                description: The tag of the release to publish the website of
+                type: string
+                required: true
 
 permissions:
     contents: read
 
-# One publication at a time, and none is stopped halfway. Another branch's or a pull request's builds replace each other.
+# One publication at a time, and none is stopped halfway. A called workflow has its caller's event, and a release is
+# started by hand too. The builds that only check replace each other, in a group of their own for each branch, as a run
+# that waits in a group is dropped for a newer one: a push must not drop a release's publication.
 concurrency:
-    group: website-${{ github.ref == 'refs/heads/main' && 'pages' || github.ref }}
-    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+    group: website-${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'pages' || github.ref }}
+    cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
 
 jobs:
     build:
@@ -33,9 +40,9 @@ jobs:
             - id: source
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  # After a release, main has the release commit, which the calling run started before. The whole
-                  # history dates each page.
-                  ref: ${{ github.ref == 'refs/heads/main' && 'main' || github.sha }}
+                  # A release passes its tag, as the run started before the release commit, and main may have moved on
+                  # since. The whole history dates each page.
+                  ref: ${{ inputs.ref || github.sha }}
                   fetch-depth: 0
                   persist-credentials: false
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -79,7 +86,7 @@ jobs:
     deploy:
         name: publish to GitHub Pages
         needs: [build, check]
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         runs-on: ubuntu-24.04
         timeout-minutes: 15
         permissions:

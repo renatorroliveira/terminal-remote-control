@@ -216,8 +216,9 @@ download page then offers it.
 ### Continuous integration
 
 On every push to `main` and every pull request, GitHub Actions builds the project and runs the unit tests on Linux, macOS
-and Windows, checks the Linux packages, and runs the accessibility suites on all three systems. Every push to
-`main` also publishes the website. The integration suites, the whole end-to-end suite and the GNOME tests need the
+and Windows, checks the Linux packages, builds and checks the website, and runs the accessibility suites on all three
+systems. Only a release publishes the website; to correct it in between, run the `website` workflow on `main` by hand,
+which publishes `main` as it is. The integration suites, the whole end-to-end suite and the GNOME tests need the
 local test hosts, so they run locally.
 
 ## Contributing
