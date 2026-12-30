@@ -128,6 +128,17 @@ export async function checkBlankRowSelection(launched: AxApp, selected: () => Pr
     }
 }
 
+/** Whether the system tells the app what its keys type, by which shortcuts find their letter (D-84). */
+export function knowsKeyboardLayout({ window }: AxApp): Promise<boolean> {
+    return window.evaluate(async () => {
+        const { keyboard } = navigator as unknown as {
+            readonly keyboard: { getLayoutMap(): Promise<ReadonlyMap<string, string>> };
+        };
+        const keys = await keyboard.getLayoutMap();
+        return [...keys.values()].includes('a') && keys.has('KeyQ');
+    });
+}
+
 /** How long a probe listens for announcements: past everything {@link checkAnnouncements} does. */
 const LISTEN_MS = 7_000;
 

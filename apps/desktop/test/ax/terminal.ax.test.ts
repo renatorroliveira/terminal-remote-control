@@ -10,6 +10,7 @@ import {
     cellInPage,
     checkBlankRowSelection,
     hasFocus,
+    knowsKeyboardLayout,
     launchSayingHi,
     middle,
     type Rect,
@@ -108,6 +109,10 @@ describe.skipIf(skip !== undefined)('the terminal in the macOS accessibility tre
             JSON.stringify(names),
         ).toBe(true);
         expect(report.AXValuePrefix?.split('\n')[0]).toBe('hi');
+    });
+
+    it('knows what the keys type, for shortcuts on any keyboard layout (A11Y-05.2)', async () => {
+        expect(await knowsKeyboardLayout(launched)).toBe(true);
     });
 
     it('reports a collapsed caret whose bounds cover the terminal cursor cell, for Zoom (A11Y-06.3)', async () => {

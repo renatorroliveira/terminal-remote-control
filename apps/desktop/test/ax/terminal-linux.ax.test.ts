@@ -11,6 +11,7 @@ import {
     checkAnnouncements,
     checkBlankRowSelection,
     hasFocus,
+    knowsKeyboardLayout,
     launchSayingHi,
     middle,
     PROMPT_END,
@@ -123,6 +124,10 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
         expect([report.editable, report.readOnly]).toEqual([true, false]);
         expect(report.name?.endsWith(`, ${launched.host}`), report.name).toBe(true);
         expect(report.text?.caretLine.trimEnd()).toMatch(PROMPT_END);
+    });
+
+    it('knows what the keys type, for shortcuts on any keyboard layout (A11Y-05.2)', async () => {
+        expect(await knowsKeyboardLayout(launched)).toBe(true);
     });
 
     it('says a command’s output and what changed through the announcements Orca speaks (A11Y-02.1, A11Y-12.1)', async () => {
