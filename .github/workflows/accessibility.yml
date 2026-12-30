@@ -1,8 +1,8 @@
 name: accessibility
 
 # Reads the app through each desktop's accessibility interfaces with the calls its assistive technologies make, on
-# This computer's own shell, as GitHub's runners have no test hosts (A11Y-13, PRD §11.2, P-135). It runs apart from the
-# release, which a runner's desktop must not hold up; the suites also run on the test hosts before each release
+# This computer's own shell, as GitHub's runners have no test hosts (A11Y-13, PRD §11.2, P-135). The release
+# workflow publishes only what passed here (D-85); the suites also run on the test hosts before each release
 # (CLAUDE.md). What only a person with an assistive technology can tell stays in docs/verification.
 on:
     push:

@@ -107,7 +107,8 @@ tooling (`tools/*`).
   The Linux packages are called `terminal-remote-control` and their command `terminal-remote-control-desktop` (P-150).
 - Releases run entirely in GitHub Actions (`.github/workflows/release.yml`,
   P-21, D-42): `pnpm release <major|minor|patch> [--dry-run]` starts it with
-  `gh` and watches it; it commits the version as `github-actions[bot]`, builds,
+  `gh` and watches it; it commits the version as `github-actions[bot]`, waits for `accessibility.yml` to pass on the
+  commit it starts from (D-85), builds,
   runs `pnpm verify:artifact` on each architecture's runner, then tags, pushes
   and publishes with the guide's PDF and man pages, and updates the Gentoo overlay and the website. CI (`.github/workflows/ci.yml`) builds and unit-tests every
   push and PR, and the release commit.

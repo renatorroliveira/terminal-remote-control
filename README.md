@@ -203,7 +203,9 @@ version. Last, it adds the version to the
 [Gentoo overlay](https://github.com/renatorroliveira/terminal-remote-control-overlay) and publishes the website, whose
 download page then offers it.
 
-- The accessibility suites are not part of the workflow: check that their run on `main` passed before you start one.
+- Nothing is published unless the accessibility suites passed on the commit the release starts from. They run on every
+  push to `main` but the release's own, and the workflow waits for them. If they failed, re-run them, then the failed
+  job of the release; if they never ran, start them with `gh workflow run accessibility.yml --ref main` first.
 - A version below the one `main` carries is refused, so before a patch release, set `main` to it (such as `0.10.3-dev`).
 - If `main` moved during the run, the push is refused and nothing is published.
 - If the publish job fails part way, re-run it from the run's page: it skips each step that is already done. The

@@ -3,7 +3,7 @@ name: release
 # Cuts a release entirely in GitHub Actions (P-21, D-42), from the Run workflow button or `pnpm release <bump>`. The
 # prepare job commits the version; CI, the daemons, the macOS packages and a smoke test on each architecture's own
 # runner, and the Windows and Linux packages built and verified on each architecture's own runner (P-87, P-118), all check
-# that commit; only then does the publish job tag, push and publish it with the user guide's PDF and man pages (P-153,
+# that commit, and the accessibility suites passed on the commit before it (D-85); only then does the publish job tag, push and publish it with the user guide's PDF and man pages (P-153,
 # P-154), the overlay job offer it to Gentoo (P-149), and the website job put it on the website (P-151).
 # A dry run stops before publish, and pushes nothing. Installs skip dependency lifecycle scripts wherever a job commits or pushes. A failed
 # publish resumes when the job is re-run (tools/release/publish.ts).
@@ -68,6 +68,26 @@ jobs:
         uses: ./.github/workflows/ci.yml
         with:
             release-commit: true
+
+    accessibility:
+        # The accessibility suites run on every push to main, not here, so that a release needs no more of the scarce
+        # Macs than it must. This job waits for their run on the commit the release starts from.
+        name: accessibility suites passed
+        runs-on: ubuntu-24.04
+        timeout-minutes: 90
+        permissions:
+            actions: read
+            contents: read
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 24
+            - run: node tools/release/accessibility-gate.ts
+              env:
+                  GH_TOKEN: ${{ github.token }}
 
     daemon:
         name: daemons (Linux x86_64 and arm64, macOS universal)
@@ -291,7 +311,7 @@ jobs:
 
     publish:
         name: publish
-        needs: [prepare, checks, smoke, windows, linux, guide]
+        needs: [prepare, checks, accessibility, smoke, windows, linux, guide]
         if: ${{ format('{0}', inputs.dry-run) == 'false' }}
         runs-on: ubuntu-24.04
         timeout-minutes: 15
