@@ -110,21 +110,24 @@ export class AtsSurface {
     }
 
     #dragHandlers(autoScroll: SelectionAutoScroll, scheduler: UpdateScheduler): Handlers {
+        const end = (): void => {
+            autoScroll.stop();
+            if (this.#pointerSelecting) {
+                this.#takeDomSelection();
+                this.#pointerSelecting = false;
+                this.#userSelection = currentSelection();
+                scheduler.request();
+            }
+        };
         return {
             pointermove: (event) => {
                 if (this.#pointerSelecting) {
                     autoScroll.move(event.clientX, event.clientY);
                 }
             },
-            pointerup: () => {
-                autoScroll.stop();
-                if (this.#pointerSelecting) {
-                    this.#takeDomSelection();
-                    this.#pointerSelecting = false;
-                    this.#userSelection = currentSelection();
-                    scheduler.request();
-                }
-            },
+            pointerup: end,
+            // The system took the pointer, as for a touch that scrolls or a pen that leaves: no release follows.
+            pointercancel: end,
         };
     }
 
@@ -133,6 +136,9 @@ export class AtsSurface {
             pointerdown: (event) => {
                 if (event.button === 0) {
                     this.#pointerSelecting = true;
+                    if (startsSelection(event)) {
+                        this.#dropSelection();
+                    }
                 }
             },
             // A blank row has no word to select, only its line break, which Chromium would put in the PRIMARY selection.
@@ -145,6 +151,8 @@ export class AtsSurface {
                     event.preventDefault();
                 }
             },
+            // A drag selects, and never moves text: dropped on the terminal, that was typed into the program.
+            dragstart: (event) => event.preventDefault(),
             dblclick: () => {
                 const selection = document.getSelection();
                 if (selection !== null) {
@@ -176,6 +184,17 @@ export class AtsSurface {
                 }
             },
         };
+    }
+
+    /**
+     * Drops the selection before the browser handles a press, as a press outside it does: Chromium keeps one that is
+     * pressed, for a drag of its text, so no new selection could start in it.
+     */
+    #dropSelection(): void {
+        const selection = getSelection();
+        if (selection !== null && !selection.isCollapsed && this.#element.contains(selection.anchorNode)) {
+            selection.removeAllRanges();
+        }
     }
 
     /** Sets the cell size the rows are positioned with. */
@@ -514,6 +533,14 @@ export class AtsSurface {
         }
         this.#onSelected?.();
     }
+}
+
+/**
+ * Whether a press of the primary button starts a new selection when the pointer moves: not with Shift, which extends the
+ * one there is, with Control, which opens the context menu on macOS, or by touch, which may scroll.
+ */
+function startsSelection(event: PointerEvent): boolean {
+    return !event.shiftKey && !event.ctrlKey && event.pointerType !== 'touch';
 }
 
 type Handlers = {

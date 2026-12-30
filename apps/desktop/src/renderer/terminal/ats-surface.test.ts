@@ -129,6 +129,14 @@ describe('AtsSurface: a selection the browser has not reported yet (A11Y-04.3)',
         expect(getSelection()?.isCollapsed).toBe(true);
     });
 
+    it('ends a selection whose pointer the system takes away, as it ends one at the release', async () => {
+        const { terminal, element, row } = await shown('one', 'two', 'three');
+        element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+        getSelection()?.setBaseAndExtent(row(0).firstChild as Text, 0, row(0).firstChild as Text, 3);
+        window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, button: 0 }));
+        expect(terminal.getSelection()).toBe('one');
+    });
+
     it('keeps the last step of a drag whose button is released before the browser’s event', async () => {
         const { terminal, surface, row } = await shown('one', 'two', 'three');
         const text = row(0).firstChild as Text;

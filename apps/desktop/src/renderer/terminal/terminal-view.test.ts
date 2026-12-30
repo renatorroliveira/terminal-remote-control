@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { THEMES } from '../ui/themes';
 import { SELECTION_CAP } from './ats-surface';
 import { bufferText } from './buffer-text';
@@ -109,6 +109,26 @@ describe('TerminalView: the PRIMARY selection (US-7.1.2, A11Y-04.2, P-130)', () 
         view.toggleReview();
         view.selectLastCommandOutput();
         await expect.poll(() => primary).toEqual([`one${EOL}two`, 'one\ntwo']);
+    });
+});
+
+describe('TerminalView: a drag that starts in selected text', () => {
+    it('selects from there, and types nothing into the program', async () => {
+        const { view, inputs } = mount();
+        await written(view, 'echo one two three four five six');
+        view.surface.focus();
+        view.terminal.select(0, 0, 20);
+        await frames();
+        expect(getSelection()?.toString()).toBe('echo one two three f');
+        const row = view.surface.children[0] as HTMLElement;
+        const at = (column: number) => ({
+            x: (column + 0.5) * (row.getBoundingClientRect().width / view.terminal.cols),
+            y: row.getBoundingClientRect().height / 2,
+        });
+        await userEvent.dragAndDrop(row, row, { sourcePosition: at(5), targetPosition: at(28) });
+        await frames();
+        expect(inputs).toEqual([]);
+        expect(view.terminal.getSelection()).toMatch(/^o?ne two three four five/);
     });
 });
 

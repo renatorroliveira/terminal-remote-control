@@ -511,6 +511,16 @@ test.describe('a live terminal on a Linux host: selection and glyphs (M1)', () =
         await window.mouse.up();
         await window.waitForTimeout(600);
         expect(await domSelection(window)).toMatch(/^the quick br/);
+        // A drag that starts in the selection starts another, and never drops its text on the program.
+        const fox = await wordCenter(window, 'the quick brown fox', 'fox');
+        // Not on the middle of a letter, where Chromium selects nothing for a press between two pixels.
+        await window.mouse.move(quick.x - 3, quick.y);
+        await window.mouse.down();
+        await window.mouse.move(fox.x, fox.y, { steps: 8 });
+        await window.mouse.up();
+        await window.waitForTimeout(600);
+        expect(await domSelection(window)).toMatch(/^[quic]*k brown f/);
+        expect((await rowTexts(terminal)).filter((row) => row.includes('the quick'))).toHaveLength(2);
         await app.close();
     });
 
