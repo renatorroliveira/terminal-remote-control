@@ -90,6 +90,104 @@ describe('OutputReader: new output as logical lines (A11Y-02.2)', () => {
         expect(reader.read(OUTPUT).lines).toEqual(['$']);
     });
 
+    const CLEAR = '\u001b[H\u001b[2J\u001b[3J';
+
+    it.each([
+        { how: 'as xterm’s clear does', clear: CLEAR },
+        { how: 'from the top down, as the clear of simpler terminals does', clear: '\u001b[H\u001b[J' },
+        { how: 'with a reset', clear: '\u001bc' },
+    ])('reads what a command prints right after the screen is cleared, $how', async ({ clear }) => {
+        const { reader, write } = setUp();
+        await write('one\r\ntwo\r\nthree\r\n$ ');
+        reader.skip();
+        await write(`clear; ls\r\n${clear}a.txt\r\nb.txt\r\n$ `);
+        expect(reader.read(OUTPUT)).toEqual({ continued: '', lines: ['a.txt', 'b.txt', '$'], count: 3 });
+        await write('ls\r\nc.txt\r\n');
+        expect(reader.read(OUTPUT)).toEqual({ continued: 'ls', lines: ['c.txt'], count: 2 });
+    });
+
+    it('reads output that scrolls the cleared screen from its first line', async () => {
+        const { reader, write } = setUp();
+        await write('one\r\ntwo\r\n$ ');
+        reader.skip();
+        const rows = Array.from({ length: 10 }, (_, index) => `row ${index}`);
+        await write(`${CLEAR}${rows.join('\r\n')}\r\n$ `);
+        expect(reader.read(OUTPUT).lines).toEqual([...rows, '$']);
+    });
+
+    it('reads only what follows the last of two clearings, and nothing of a skipped one', async () => {
+        const { reader, write } = setUp();
+        await write('$ ');
+        reader.skip();
+        await write(`${CLEAR}old\r\nolder\r\n${CLEAR}new\r\n$ `);
+        expect(reader.read(OUTPUT).lines).toEqual(['new', '$']);
+        await write(`${CLEAR}unread\r\n$ `);
+        expect(reader.skip()).toBe('');
+        await write('ls\r\n');
+        expect(reader.read(OUTPUT)).toEqual({ continued: 'ls', lines: [], count: 1 });
+    });
+
+    it('takes no prompt a shell draws again on the top row for a cleared screen', async () => {
+        const { reader, write } = setUp();
+        await write('one\r\n$ clear\r\n');
+        reader.skip();
+        await write(`${CLEAR}~/src $ `);
+        reader.read(OUTPUT);
+        await write('g');
+        reader.read(EDITING);
+        await write('\r\u001b[J~/src $ git');
+        expect(reader.read(EDITING)).toEqual({ continued: 'it', lines: [], count: 1 });
+    });
+
+    it.each([
+        { how: 'after a cleared screen', before: '\u001b[H\u001b[2J\u001b[3J' },
+        { how: 'on the same screen', before: '' },
+    ])('never reads what was skipped before a full-screen program once that ends, $how', async ({ before }) => {
+        const { reader, write } = setUp();
+        await write('$ ');
+        reader.skip();
+        await write(`${before}secret one\r\nsecret two\r\n$ vim\r\n\u001b[?1049h\u001b[Htext`);
+        expect(reader.skip()).toBe('');
+        await write('\u001b[?1049lsaved\r\n$ ');
+        expect(reader.read(OUTPUT)).toEqual({ continued: 'saved', lines: ['$'], count: 2 });
+    });
+
+    it('takes no prompt of two lines a shell draws again at the top for a cleared screen', async () => {
+        const { reader, write } = setUp();
+        await write('one\r\n$ clear\r\n');
+        reader.skip();
+        await write(`${CLEAR}~/src\r\n$ g`);
+        reader.read(OUTPUT);
+        await write('\r\u001b[A\u001b[J~/src\r\n$ gi');
+        expect(reader.read(EDITING).lines).toEqual(['$ gi']);
+    });
+
+    it('keeps its place when a resize wraps the lines a full-screen program covers', async () => {
+        const { terminal, reader, write } = setUp({ cols: 40 });
+        await write('secret one two three four five six\r\nlast old line\r\n$ vim\r\n\u001b[?1049h\u001b[Htext');
+        reader.skip();
+        terminal.resize(20, 6);
+        await write('\u001b[?1049lsaved\r\n$ ');
+        expect(reader.read(OUTPUT)).toEqual({ continued: 'saved', lines: ['$'], count: 2 });
+    });
+
+    it('keeps its place in a full scrollback that a full-screen program covered', async () => {
+        const { reader, write } = setUp({ scrollback: 3 });
+        await write(Array.from({ length: 30 }, (_, index) => `row ${index}`).join('\r\n'));
+        await write('\r\n$ vim\r\n\u001b[?1049h\u001b[Htext');
+        reader.skip();
+        await write('\u001b[?1049lone\r\ntwo\r\n$ ');
+        expect(reader.read(OUTPUT)).toEqual({ continued: 'one', lines: ['two', '$'], count: 3 });
+    });
+
+    it('takes no clearing in a full-screen program for one of the shell’s screen', async () => {
+        const { reader, write } = setUp();
+        await write('one\r\n$ ');
+        reader.skip();
+        await write('\u001b[?1049h\u001b[H\u001b[2Jtext\r\n\u001b[?1049lvim done\r\n');
+        expect(reader.read(OUTPUT)).toEqual({ continued: 'vim done', lines: [], count: 1 });
+    });
+
     it('starts again at the cursor when its mark scrolled out of the scrollback', async () => {
         const { reader, write } = setUp({ scrollback: 2 });
         reader.skip();

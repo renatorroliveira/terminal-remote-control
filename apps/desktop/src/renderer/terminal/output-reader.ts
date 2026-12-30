@@ -24,6 +24,12 @@ interface NormalMark {
     readonly text: string;
 }
 
+/** A line of the shell's screen while a full-screen program covers it, where nothing can be marked. */
+interface CoveredLine {
+    readonly line: number;
+    readonly text: string;
+}
+
 interface CursorLine {
     readonly row: number;
     readonly text: string;
@@ -31,6 +37,8 @@ interface CursorLine {
 
 const NOTHING: OutputDelta = { continued: '', lines: [], count: 0 };
 const CURSOR_VISIBILITY = 25;
+const ERASE_BELOW = 0;
+const ERASE_SCREEN = 2;
 
 /**
  * Reads a terminal's new output as logical lines: soft-wrapped rows joined, with the final text of lines that were
@@ -41,6 +49,15 @@ export class OutputReader {
     readonly #terminal: Terminal;
     readonly #disposables: readonly IDisposable[];
     #mark: NormalMark | undefined;
+    /**
+     * Set once a program cleared the screen, which loses the mark: the top row of the screen, where what it prints next
+     * starts. The erasing drops every marker on the rows, so the row is marked at the first line break after it.
+     */
+    #cleared: IMarker | 'unmarked' | undefined;
+    /** Where the shell's output was skipped to while a full-screen program had the terminal; marked when that ends. */
+    #covered: CoveredLine | undefined;
+    /** Whether a program put the cursor in the top left corner by its position, and has not moved it by lines since. */
+    #homed = false;
     #cursorLine: CursorLine | undefined;
     #cursorVisible = true;
 
@@ -52,6 +69,23 @@ export class OutputReader {
             terminal.parser.registerCsiHandler({ prefix: '?', final: 'l' }, (params) =>
                 this.#cursorMode(params, false),
             ),
+            terminal.parser.registerCsiHandler({ final: 'J' }, (params) => this.#erase(params[0])),
+            terminal.parser.registerEscHandler({ final: 'c' }, () => this.#clear()),
+            terminal.parser.registerCsiHandler({ final: 'H' }, (params) =>
+                this.#moved(params.every((at) => at === 0 || at === 1)),
+            ),
+            terminal.parser.registerCsiHandler({ final: 'A' }, () => this.#moved(false)),
+            terminal.onLineFeed(() => {
+                this.#moved(false);
+                this.#markCleared();
+            }),
+            // The lines may wrap anew, which moves the one the shell's output was skipped to.
+            terminal.onResize(() => {
+                if (this.#covered !== undefined) {
+                    this.#skipCovered();
+                }
+            }),
+            terminal.buffer.onBufferChange((buffer) => this.#uncover(buffer)),
         ];
     }
 
@@ -75,10 +109,11 @@ export class OutputReader {
             const before = this.#cursorLine;
             const now = { row: buffer.cursorY, text: rowText(buffer, buffer.cursorY) };
             this.#cursorLine = now;
+            this.#skipCovered();
             return before?.row === now.row ? lineChange(before.text, now.text, true) : '';
         }
         const start = logicalStart(buffer, buffer.baseY + buffer.cursorY);
-        const marked = this.#markLine(buffer, start);
+        const marked = this.#cleared === undefined ? this.#markLine(buffer, start) : -1;
         const change = marked < 0 ? '' : lineChange(this.#mark?.text ?? '', logicalLine(buffer, marked).text, true);
         this.#remark(buffer, start, logicalLine(buffer, start).text);
         return change;
@@ -87,6 +122,7 @@ export class OutputReader {
     /** Stops tracking the terminal. */
     dispose(): void {
         this.#mark?.marker.dispose();
+        this.#forgetCleared();
         for (const disposable of this.#disposables) {
             disposable.dispose();
         }
@@ -94,9 +130,10 @@ export class OutputReader {
 
     #readNormal(buffer: IBuffer, options: ReadOptions): OutputDelta {
         const cursor = logicalStart(buffer, buffer.baseY + buffer.cursorY);
-        const markLine = this.#markLine(buffer, cursor);
+        const cleared = this.#clearedLine(buffer, cursor);
+        const markLine = cleared === undefined ? this.#markLine(buffer, cursor) : -1;
         const collector = new LineCollector(options.limit);
-        let row = markLine < 0 ? cursor : markLine;
+        let row = cleared ?? (markLine < 0 ? cursor : markLine);
         if (markLine >= 0) {
             const line = logicalLine(buffer, row);
             collector.continue(lineChange(this.#mark?.text ?? '', line.text, options.editing));
@@ -122,6 +159,75 @@ export class OutputReader {
         return line > cursor ? -1 : line;
     }
 
+    /** Skips what the shell printed before the full-screen program that has the terminal, which would be read after it. */
+    #skipCovered(): void {
+        const shell = this.#terminal.buffer.normal;
+        const line = logicalStart(shell, shell.baseY + shell.cursorY);
+        this.#covered = { line, text: logicalLine(shell, line).text };
+        this.#forgetCleared();
+    }
+
+    #uncover(buffer: IBuffer): void {
+        if (buffer.type === 'normal' && this.#covered !== undefined) {
+            this.#remark(buffer, this.#covered.line, this.#covered.text);
+        }
+        this.#covered = undefined;
+    }
+
+    /** The row output starts at since the screen was cleared; the cursor's when that one left the scrollback. */
+    #clearedLine(buffer: IBuffer, cursor: number): number | undefined {
+        if (this.#cleared === undefined) {
+            return undefined;
+        }
+        if (this.#cleared === 'unmarked') {
+            return Math.min(buffer.baseY, cursor);
+        }
+        return this.#cleared.isDisposed ? cursor : Math.min(this.#cleared.line, cursor);
+    }
+
+    /** Notes a program that clears the screen: all of it, or from its top down, as `clear` does on some hosts. */
+    #erase(part: number | number[] | undefined): boolean {
+        return part === ERASE_SCREEN || (part === ERASE_BELOW && this.#isHome()) ? this.#clear() : false;
+    }
+
+    /**
+     * Whether a program went to the top left corner to clear from there. A shell that draws its prompt again gets there by
+     * going up lines, or is there with the mark still on that row.
+     */
+    #isHome(): boolean {
+        const { cursorX, cursorY, baseY } = this.#terminal.buffer.active;
+        const marker = this.#mark?.marker;
+        const onTop = marker !== undefined && !marker.isDisposed && marker.line === baseY;
+        return this.#homed && cursorX === 0 && cursorY === 0 && !onTop;
+    }
+
+    #moved(home: boolean): boolean {
+        this.#homed = home;
+        return false;
+    }
+
+    #clear(): boolean {
+        if (this.#terminal.buffer.active.type === 'normal') {
+            this.#forgetCleared();
+            this.#cleared = 'unmarked';
+        }
+        return false;
+    }
+
+    #markCleared(): void {
+        const buffer = this.#terminal.buffer.active;
+        if (this.#cleared === 'unmarked' && buffer.type === 'normal') {
+            this.#cleared = this.#terminal.registerMarker(-buffer.cursorY);
+        }
+    }
+
+    #forgetCleared(): void {
+        if (this.#cleared !== 'unmarked') {
+            this.#cleared?.dispose();
+        }
+        this.#cleared = undefined;
+    }
+
     #readCursorLine(buffer: IBuffer, editing: boolean): OutputDelta {
         if (!this.#cursorVisible) {
             this.#cursorLine = undefined;
@@ -141,6 +247,7 @@ export class OutputReader {
 
     #remark(buffer: IBuffer, line: number, text: string): void {
         this.#mark?.marker.dispose();
+        this.#forgetCleared();
         const marker = this.#terminal.registerMarker(line - (buffer.baseY + buffer.cursorY));
         this.#mark = { marker, text };
     }
