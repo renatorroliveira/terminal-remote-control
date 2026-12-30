@@ -112,6 +112,32 @@ describe('TerminalView: the PRIMARY selection (US-7.1.2, A11Y-04.2, P-130)', () 
     });
 });
 
+describe('TerminalView: keys after a replay (US-2.2.2, D-30)', () => {
+    it('forgets the keyboard flags of a program that ended while the app was away', async () => {
+        const { view, inputs } = mount();
+        await written(view, '\u001b[>1u');
+        key(view.surface, { key: 'c', code: 'KeyC', ctrlKey: true });
+        expect(inputs.splice(0)).toEqual(['\u001b[99;5u']);
+        view.beginReplay('replace');
+        await written(view, '$ sleep 100');
+        view.endReplay();
+        await view.parsed();
+        key(view.surface, { key: 'c', code: 'KeyC', ctrlKey: true });
+        key(view.surface, { key: 'Escape', code: 'Escape' });
+        expect(inputs).toEqual(['\u0003', '\u001b']);
+    });
+
+    it('keeps those a snapshot asks for again', async () => {
+        const { view, inputs } = mount();
+        view.beginReplay('replace');
+        await written(view, '\u001b[=1;1u$ ');
+        view.endReplay();
+        await view.parsed();
+        key(view.surface, { key: 'c', code: 'KeyC', ctrlKey: true });
+        expect(inputs).toEqual(['\u001b[99;5u']);
+    });
+});
+
 describe('TerminalView: a double-click on a blank row', () => {
     it.each([
         {

@@ -28,13 +28,22 @@ export class KittyKeyboard implements IDisposable {
             parser.registerCsiHandler({ prefix: '>', final: 'u' }, (params) => this.#apply(params, 'push')),
             parser.registerCsiHandler({ prefix: '<', final: 'u' }, (params) => this.#apply(params, 'pop')),
             parser.registerCsiHandler({ prefix: '=', final: 'u' }, (params) => this.#apply(params, 'set')),
-            parser.registerEscHandler({ final: 'c' }, () => this.#reset()),
+            parser.registerEscHandler({ final: 'c' }, () => {
+                this.reset();
+                return false;
+            }),
         ];
     }
 
     /** The current flags of the screen in use. */
     get flags(): number {
         return this.#stack().current;
+    }
+
+    /** Forgets every flag, as when the terminal starts over: what a program asked for before may have ended. */
+    reset(): void {
+        this.#main.clear();
+        this.#alternate.clear();
     }
 
     /** Stops following the output. */
@@ -54,12 +63,6 @@ export class KittyKeyboard implements IDisposable {
             stack.set(param(params, 0, 0) & FLAG_MASK, param(params, 1, 1));
         }
         return true;
-    }
-
-    #reset(): boolean {
-        this.#main.clear();
-        this.#alternate.clear();
-        return false;
     }
 
     #stack(): FlagStack {

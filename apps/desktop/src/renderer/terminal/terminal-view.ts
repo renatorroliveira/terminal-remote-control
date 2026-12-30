@@ -162,6 +162,7 @@ export class TerminalView {
     readonly #commands: CommandNavigator;
     #host: HTMLElement | undefined;
     readonly #reader: BufferReader;
+    readonly #keyboard: KittyKeyboard;
     #review: ReviewField | undefined;
     /** Whether output arrived below a scrolled-back view while review mode covered it. */
     #belowReview = false;
@@ -212,6 +213,7 @@ export class TerminalView {
             onFinished: (exitCode) => options.onNotice?.({ kind: 'command-finished', exitCode }),
         });
         this.#reader = new BufferReader(this.terminal);
+        this.#keyboard = new KittyKeyboard(this.terminal);
         this.#commands = new CommandNavigator(this.terminal, this.#marks, () => this.#review);
         this.#links = new TerminalLinks(
             this.terminal,
@@ -629,11 +631,10 @@ export class TerminalView {
 
     #listen(): void {
         const request = (): void => this.#scheduler.request();
-        const keyboard = new KittyKeyboard(this.terminal);
         const disposables: IDisposable[] = [
             ...registerQueryFilters(this.terminal),
             this.terminal.parser.registerOscHandler(52, (data) => this.#clipboardRequest(data)),
-            keyboard,
+            this.#keyboard,
             this.terminal.onWriteParsed(() => {
                 this.#syncPointerMode();
                 this.#noticeOutputBelow();
@@ -673,7 +674,7 @@ export class TerminalView {
                     modes: this.#modes,
                     isMac: this.#options.isMac,
                     edits: this.#ats.edits,
-                    keyboardFlags: () => keyboard.flags,
+                    keyboardFlags: () => this.#keyboard.flags,
                 },
                 this.#inputSink(),
             ),
@@ -929,6 +930,7 @@ export class TerminalView {
     /** Empties the terminal, with what programs set in it and the commands marked in it. */
     #clear(): void {
         this.terminal.reset();
+        this.#keyboard.reset();
         this.#cursor.reset();
         this.#marks.reset();
         this.#commands.reset();
