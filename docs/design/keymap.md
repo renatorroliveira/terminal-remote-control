@@ -31,6 +31,21 @@ defaults live in `apps/desktop/src/shared/keymap.ts`; these tables must match it
    any of them to the process. The macOS menus show the Command shortcuts, which never reach the process anyway;
    commands bound to function keys or to Control or Option chords show no menu shortcut, so the menu never takes
    a key the terminal may need.
+8. **Letters, not places** (D-84). A letter in a chord is the one the key types on the user's layout, wherever that key
+   is, as the menus read it too; a digit or mark is the key that types it without Shift, and `+` counts as `=`.
+    - What the key types counts first. A key that types no letter, digit or mark of a chord counts as the US key in its
+      place, unless that is a letter: `)` on AZERTY as `-`, though another key types `-` there, and ü on German as `[`.
+    - Where no key of the layout types a letter, or a mark of the default shortcuts, by itself, the US key in its place
+      counts for it, unless, without Shift, that key types another of those marks: on scripts without Latin letters, and
+      for `=` on Norwegian keyboards. A letter that another key types never falls back to its place: on Dvorak that
+      would clear the scrollback for Command+T.
+    - Control with the digit row, without Command, is always the digit, whose control codes are the shell's (rule 3):
+      Control with the 6 and minus key of AZERTY is vim's Control+^.
+    - The Keyboard Map API tells what the layout's keys type. Under Option, which types other characters on macOS, it
+      tells the letter too. While another script is in use, it tells of the user's Latin layout.
+    - `keymap-layouts.fixture.ts` has 23 layouts, on which every default must have a key. Turkish has none for
+      `=`, as it types `=` and `+` only with Shift and the minus sign in that place. Bépo and Turkish F, not among them,
+      have none for some of the marks.
 
 ## Defaults
 

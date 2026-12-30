@@ -1,5 +1,6 @@
-import { chordFromKey, type Keymap } from '../../shared/keymap';
+import type { Keymap } from '../../shared/keymap';
 import type { CommandRegistry } from './command-registry';
+import { pressedChord, watchKeyboardLayout } from './keyboard-layout';
 
 /** What the shortcut dispatcher needs. */
 export interface ShortcutOptions {
@@ -22,13 +23,17 @@ export function installShortcuts(target: Window, options: ShortcutOptions): () =
         if (event.isComposing || options.passNextKey() || options.blocked()) {
             return;
         }
-        const chord = chordFromKey(event);
+        const chord = pressedChord(event);
         const command = chord === undefined ? undefined : options.keymap().commandFor(chord);
         if (command !== undefined && options.commands.run(command)) {
             event.preventDefault();
             event.stopImmediatePropagation();
         }
     };
+    const stopLayout = watchKeyboardLayout(target);
     target.addEventListener('keydown', onKeyDown, { capture: true });
-    return () => target.removeEventListener('keydown', onKeyDown, { capture: true });
+    return () => {
+        stopLayout();
+        target.removeEventListener('keydown', onKeyDown, { capture: true });
+    };
 }

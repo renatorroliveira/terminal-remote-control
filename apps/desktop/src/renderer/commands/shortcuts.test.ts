@@ -41,6 +41,16 @@ describe('installShortcuts: rebinding (A11Y-05.7)', () => {
     });
 });
 
+describe('installShortcuts: the user’s keyboard layout (A11Y-05.2)', () => {
+    it('runs the command of the letter a key types, and none for the letter a US key has there', () => {
+        const { ran, input } = setup();
+        press(input, 'KeyR', { key: 'p', metaKey: true, shiftKey: true });
+        expect(ran).toEqual(['palette.show']);
+        press(input, 'KeyP', { key: 'l', metaKey: true, shiftKey: true });
+        expect(ran).toEqual(['palette.show']);
+    });
+});
+
 describe('installShortcuts: one dispatcher for every app shortcut (A11Y-05.2, A11Y-05.3)', () => {
     it('runs the bound command before the focused element sees the key', () => {
         const { ran, input } = setup();

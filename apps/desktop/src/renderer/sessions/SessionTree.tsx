@@ -1,10 +1,11 @@
 import { type DragEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { type IntlShape, useIntl } from 'react-intl';
 import { useStore } from 'zustand';
-import { chordFromKey, formatChord, parseChord } from '../../shared/keymap';
+import { formatChord, parseChord } from '../../shared/keymap';
 import { useShell } from '../app/shell-context';
 import { contextMenuMessages } from '../app/shell-messages';
 import { hostActions, newSessionActions, sessionActions } from '../app/workspace-actions';
+import { pressedChord } from '../commands/keyboard-layout';
 import { useContextMenu } from '../ui/context-menu';
 import { CommandFinishedIcon, EndedIcon, NotificationsIcon, PlusIcon } from '../ui/icons';
 import { hostStateText } from './host-state-text';
@@ -117,7 +118,7 @@ export function SessionTree({ workspace, onOpened }: SessionTreeProps) {
 
 /** Whether a key press is the shortcut of Rename, which only the tree reads (US-7.3.1). */
 function isRename(event: KeyboardEvent, shell: ReturnType<typeof useShell>): boolean {
-    const pressed = chordFromKey(event);
+    const pressed = pressedChord(event);
     const bound = shell === undefined ? parseChord('F2') : shell.keymap.chordFor('session.rename');
     return pressed !== undefined && bound !== undefined && formatChord(pressed) === formatChord(bound);
 }

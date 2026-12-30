@@ -46,18 +46,24 @@ export interface Chord {
     readonly option: boolean;
     readonly shift: boolean;
     readonly cmd: boolean;
-    /** The physical key: a letter, digit, punctuation mark, `F1`…`F24` or a named key such as `Left`. */
+    /** The key: a letter, digit, punctuation mark, `F1`…`F24` or a named key such as `Left`. */
     readonly key: string;
 }
 
 /** The parts of a key press a chord needs, as a `KeyboardEvent` has them. */
 export interface KeyInput {
+    /** What the key types, or its name. */
+    readonly key: string;
+    /** Where the key is, as the US key in that place. */
     readonly code: string;
     readonly ctrlKey: boolean;
     readonly altKey: boolean;
     readonly shiftKey: boolean;
     readonly metaKey: boolean;
 }
+
+/** What each key types by itself on the user's layout, by its place; empty where the system does not tell. */
+export type LayoutMap = ReadonlyMap<string, string>;
 
 /**
  * Why a binding cannot be used (A11Y-05.5, A11Y-05.6). `control-alt` is Windows': Control with Alt types characters
@@ -220,9 +226,13 @@ export function displayChord(chord: Chord, platform: KeymapPlatform): string {
     return [...modifiers, chord.key].join('+');
 }
 
-/** The chord a key press makes, by physical key; a modifier key alone makes none. */
-export function chordFromKey(input: KeyInput): Chord | undefined {
-    const key = keyFromCode(input.code);
+/**
+ * The chord a key press makes; a modifier key alone makes none. A letter is the one the key types on the user's layout
+ * (docs/design/keymap.md, rule 8), as on AZERTY and Dvorak a key's place would name another command's. `layout` tells
+ * it where the press itself does not, as with Option, which types other characters.
+ */
+export function chordFromKey(input: KeyInput, layout: LayoutMap = new Map()): Chord | undefined {
+    const key = namedKey(input.code) ?? printableKey(input, layout);
     if (key === undefined) {
         return undefined;
     }
@@ -401,6 +411,10 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
     ArrowRight: 'Right',
     ContextMenu: 'Menu',
 };
+const LATIN_LETTER = /^[A-Z]$/i;
+const DIGIT = /^[0-9]$/;
+/** The marks of the default shortcuts, which every layout must have a key for. */
+const SHORTCUT_MARK = /^[-=,[\]]$/;
 const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;
 const CONTROL_CODE_KEYS = /^([A-Z0-9[\]\\/]|Space)$/;
 /** Control+Shift with these is `@`, `^` or `_` with Control: NUL, RS and US, readline's undo among them. */
@@ -481,16 +495,89 @@ function normalizedKey(text: string): string | undefined {
     return Object.values(CODE_KEYS).includes(text) && text.length === 1 ? text : undefined;
 }
 
-function keyFromCode(code: string): string | undefined {
-    const letter = /^Key([A-Z])$/.exec(code)?.[1];
-    const digit = /^Digit([0-9])$/.exec(code)?.[1];
-    if (letter !== undefined || digit !== undefined) {
-        return letter ?? digit;
-    }
+/** A function key or one with a name, which sit in the same place on every layout. */
+function namedKey(code: string): string | undefined {
     if (FUNCTION_KEY.test(code)) {
         return code;
     }
-    return CODE_KEYS[code] ?? NAMED_KEYS.find((name) => name === code);
+    const name = CODE_KEYS[code] ?? code;
+    return NAMED_KEYS.find((named) => named === name);
+}
+
+/**
+ * The key that types a character. The letter it types counts first, wherever the key is, then the digit or mark. The US
+ * key in its place counts where the layout has no key of its own for that one, and for marks and digits also where the
+ * key types nothing a shortcut is named for.
+ */
+function printableKey(input: KeyInput, layout: LayoutMap): string | undefined {
+    const typed = input.altKey ? undefined : character(input.key);
+    if (isLetter(typed) || (typed !== undefined && DIGIT.test(typed))) {
+        return typed.toUpperCase();
+    }
+    const place = keyAt(input.code);
+    return place === undefined || isControlDigit(input, place) ? place : keyInPlace(input, typed, place, layout);
+}
+
+/** The key at a `place` that `typed` no letter and no digit, or did not tell what. */
+function keyInPlace(input: KeyInput, typed: string | undefined, place: string, layout: LayoutMap): string | undefined {
+    const mark = input.shiftKey ? undefined : markOf(typed);
+    if (isShortcutMark(mark)) {
+        return mark;
+    }
+    const alone = character(layout.get(input.code) ?? '');
+    if (isLetter(alone)) {
+        return alone.toUpperCase();
+    }
+    if (isMissingElsewhere(place, typed, layout)) {
+        return place;
+    }
+    const told = markOf(alone);
+    return (isShortcutMark(told) ? told : (mark ?? told)) ?? (isLetter(place) ? undefined : place);
+}
+
+function isShortcutMark(text: string | undefined): text is string {
+    return text !== undefined && SHORTCUT_MARK.test(text);
+}
+
+function isLetter(text: string | undefined): text is string {
+    return text !== undefined && LATIN_LETTER.test(text);
+}
+
+/** Whether Control is held with the digit row, whose control codes are the shell's whatever marks the layout has there. */
+function isControlDigit(input: KeyInput, place: string): boolean {
+    return DIGIT.test(place) && input.ctrlKey && !input.metaKey;
+}
+
+/**
+ * Whether the letter or shortcut mark of the US key at a place has no other key: no key types it by itself, as on
+ * layouts of another script, or as `=` on the Norwegian one. Without a layout map, what the key types tells the script.
+ */
+function isMissingElsewhere(place: string, typed: string | undefined, layout: LayoutMap): boolean {
+    if (layout.size === 0) {
+        return LATIN_LETTER.test(place) && (typed === undefined || isOtherScript(typed));
+    }
+    const named = LATIN_LETTER.test(place) || SHORTCUT_MARK.test(place);
+    return named && ![...layout.values()].some((key) => key.toUpperCase() === place);
+}
+
+/** The character a key types, none for a key with a name and for control characters. */
+function character(key: string): string | undefined {
+    return [...key].length === 1 && !/\p{Cc}/u.test(key) ? key : undefined;
+}
+
+/** The digit or mark a key is named for by what it types; `+` by itself is the key of `=`, as in the menus. */
+function markOf(typed: string | undefined): string | undefined {
+    const mark = typed === '+' ? '=' : typed;
+    return mark !== undefined && (DIGIT.test(mark) || Object.values(CODE_KEYS).includes(mark)) ? mark : undefined;
+}
+
+function isOtherScript(text: string): boolean {
+    return /^[^\0-\x7F\p{Script=Latin}]$/u.test(text);
+}
+
+/** The character of the US key at a place. */
+function keyAt(code: string): string | undefined {
+    return /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code)?.slice(1).find(Boolean) ?? CODE_KEYS[code];
 }
 
 function defaultChord(command: CommandId, platform: KeymapPlatform): Chord | undefined {

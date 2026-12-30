@@ -6,7 +6,6 @@ import {
     type Chord,
     COMMAND_IDS,
     type CommandId,
-    chordFromKey,
     defaultKeymap,
     displayChord,
     formatChord,
@@ -14,6 +13,7 @@ import {
     parseChord,
 } from '../../../shared/keymap';
 import { keymapFor, type Settings } from '../../../shared/settings';
+import { pressedChord } from '../../commands/keyboard-layout';
 import { BUTTON } from '../../ui/buttons';
 import type { Shell } from '../shell';
 import { commandMessages } from '../shell-messages';
@@ -178,7 +178,7 @@ function Recorder(props: {
         event.preventDefault();
         event.stopPropagation();
         const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
-        const chord = chordFromKey(event.nativeEvent);
+        const chord = pressedChord(event.nativeEvent);
         if (event.key === 'Escape' && plain) {
             props.onCancel();
         } else if (chord !== undefined) {

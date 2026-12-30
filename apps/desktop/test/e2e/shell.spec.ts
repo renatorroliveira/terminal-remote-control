@@ -59,6 +59,42 @@ test('moves between the sidebar, terminal and status bar regions with Next regio
     await app.close();
 });
 
+test('runs the command of the letter a key types, whatever the US key in its place (A11Y-05.2)', async () => {
+    const app = await launchApp();
+    const window = await app.firstWindow();
+    await window.getByRole('main').waitFor();
+    // What tells the letter under macOS' Option, which types other characters.
+    const layout = await window.evaluate(async () => {
+        const { keyboard } = navigator as unknown as {
+            keyboard: { getLayoutMap(): Promise<ReadonlyMap<string, string>> };
+        };
+        return [...(await keyboard.getLayoutMap())];
+    });
+    expect(Object.fromEntries(layout)).toMatchObject({ KeyA: expect.any(String), KeyP: expect.any(String) });
+    const palette = window.getByRole('dialog', { name: 'Command palette' });
+    const press = (key: string, code: string): Promise<boolean> =>
+        window.evaluate(
+            ({ mac, ...pressed }) =>
+                document.body.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        ...pressed,
+                        shiftKey: true,
+                        ctrlKey: !mac,
+                        metaKey: mac,
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                ),
+            { key, code, mac: process.platform === 'darwin' },
+        );
+    // Dvorak has L where US keyboards have P, and P where they have R.
+    await press('L', 'KeyP');
+    await expect(palette).toBeHidden();
+    await press('P', 'KeyR');
+    await expect(palette).toBeVisible();
+    await app.close();
+});
+
 /** The macOS Terminal menu: every Command chord shows (docs/design/keymap.md). */
 const MAC_TERMINAL_MENU = [
     'Terminal',

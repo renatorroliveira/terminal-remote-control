@@ -207,6 +207,8 @@ The default scripts also run on Windows (D-59 to D-64); keep it that way:
   (`docs/known-issues/electron-vite/development-electron-not-found.md`); the
   postinstall does that on every OS, or `electron-vite dev` fails with
   "Electron uninstall".
+- A shortcut's letter is the one the key types, not its place (D-84): read key presses with `pressedChord`, never
+  `event.code`.
 - The keymap functions default to macOS's keymap (D-67): pass the platform
   wherever the app runs, and have e2e specs press `shortcutKeys(command)` from
   `test/test-platform.ts`, never a literal chord.

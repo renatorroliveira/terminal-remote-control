@@ -3,12 +3,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     bindingProblem,
+    type Chord,
     chordFromKey,
     DEFAULT_KEYMAP,
     defaultKeymap,
     displayChord,
     formatChord,
     type KeyInput,
+    type KeymapPlatform,
     keymapPlatformOf,
     LINUX_KEYMAP,
     menuAccelerator,
@@ -16,9 +18,10 @@ import {
     resolveKeymap,
     WINDOWS_KEYMAP,
 } from './keymap';
+import { LAYOUT_CODES, LAYOUTS } from './keymap-layouts.fixture';
 
 function key(code: string, modifiers: Partial<KeyInput> = {}): KeyInput {
-    return { code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...modifiers };
+    return { key: '', code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...modifiers };
 }
 
 function chord(text: string) {
@@ -39,7 +42,7 @@ describe('keymap chords', () => {
         expect(parseChord('Cmd+Shift+Banana')).toBeUndefined();
     });
 
-    it('reads a key press by its physical key, so Option and Shift never change the letter', () => {
+    it('reads a key press that tells no character by where the key is', () => {
         expect(formatChord(chordFromKey(key('KeyP', { metaKey: true, shiftKey: true })) ?? chord('F1'))).toBe(
             'Shift+Cmd+P',
         );
@@ -48,11 +51,159 @@ describe('keymap chords', () => {
         expect(chordFromKey(key('ShiftLeft', { shiftKey: true }))).toBeUndefined();
     });
 
+    it('reads no chord from a key it has no name for', () => {
+        expect(chordFromKey(key('IntlBackslash', { key: '<', ctrlKey: true }))).toBeUndefined();
+        expect(chordFromKey(key('NumpadSubtract', { key: '-', ctrlKey: true }))).toBeUndefined();
+        expect(chordFromKey(key('ControlLeft', { key: 'Control', ctrlKey: true }))).toBeUndefined();
+    });
+
     it('shows a menu shortcut only for Command chords, which never reach the terminal', () => {
         expect(menuAccelerator(chord('Shift+Cmd+P'))).toBe('Shift+Command+P');
         expect(menuAccelerator(chord('Ctrl+Cmd+S'))).toBe('Control+Command+S');
         expect(menuAccelerator(chord('Option+F1'))).toBeUndefined();
         expect(menuAccelerator(chord('F6'))).toBeUndefined();
+    });
+});
+
+/** The layout's keys, by place: what each types by itself and with Shift, or `Dead`. */
+function layoutKeys(name: string): ReadonlyMap<string, readonly [string, string]> {
+    const [alone, shifted] = (LAYOUTS[name] ?? ['', '']).map((row) =>
+        row.split(' ').map((key) => (key === '␀' ? 'Dead' : key)),
+    );
+    return new Map(LAYOUT_CODES.map((code, index) => [code, [alone?.[index] ?? '', shifted?.[index] ?? '']] as const));
+}
+
+/** The layout as the system tells it to a page, without its dead keys. */
+function layoutMap(name: string): ReadonlyMap<string, string> {
+    return new Map(
+        [...layoutKeys(name)].flatMap(([code, [alone]]) => (alone === 'Dead' ? [] : [[code, alone] as const])),
+    );
+}
+
+type Modifiers = Partial<Omit<KeyInput, 'key' | 'code'>>;
+
+/** The chord of a key pressed on a layout, while the system tells of `told`, or of the layout itself. */
+function press(layout: string, code: string, modifiers: Modifiers, told = layoutMap(layout)): string {
+    const [alone = '', shifted = ''] = layoutKeys(layout).get(code) ?? [];
+    // macOS' Option types other characters, which tell nothing.
+    const types = modifiers.altKey === true ? '√' : modifiers.shiftKey === true ? shifted : alone;
+    const pressed = chordFromKey(key(code, { key: types, ...modifiers }), told);
+    return pressed === undefined ? 'none' : formatChord(pressed);
+}
+
+/** The default shortcuts with a character that no key of the layout gives. */
+function defaultsWithoutKey(platform: KeymapPlatform, layout: string, told: ReadonlyMap<string, string>): string[] {
+    return Object.values(defaultKeymap(platform)).filter((text) => {
+        const { ctrl, option, shift, cmd, key: wanted } = chord(text);
+        const modifiers = { ctrlKey: ctrl, altKey: option, shiftKey: shift, metaKey: cmd };
+        const pressed = LAYOUT_CODES.map((code) => press(layout, code, modifiers, told));
+        return wanted.length === 1 && !pressed.includes(formatChord(chord(text)));
+    });
+}
+
+const LAYOUT_NAMES = Object.keys(LAYOUTS);
+const OTHER_SCRIPTS = ['Russian', 'Bulgarian', 'Greek', 'Hebrew', 'Arabic', 'Persian', 'Hindi', 'Thai', 'Korean'];
+
+describe('shortcuts on the user’s keyboard layout (docs/design/keymap.md, rule 8)', () => {
+    const cases = (['mac', 'windows', 'linux'] as const).flatMap((platform) => [
+        ...LAYOUT_NAMES.map((layout) => ({ platform, layout, told: layout })),
+        // The system tells of the user's Latin layout while another script is in use.
+        ...OTHER_SCRIPTS.map((layout) => ({ platform, layout, told: 'US' })),
+    ]);
+
+    it.each(cases)(
+        'has a key for each default on $platform with $layout, told of $told',
+        ({ platform, layout, told }) => {
+            // Turkish has = and + only with Shift, and types the minus sign in the place of =.
+            const missing = layout === 'Turkish' ? [platform === 'mac' ? 'Cmd+=' : 'Ctrl+='] : [];
+            expect(defaultsWithoutKey(platform, layout, layoutMap(told))).toEqual(missing);
+        },
+    );
+
+    it.each(LAYOUT_NAMES)('never takes a key for a letter that another key of the layout types: %s', (layout) => {
+        for (const [code, [alone]] of layoutKeys(layout)) {
+            for (const modifiers of [
+                { metaKey: true },
+                { metaKey: true, shiftKey: true },
+                { metaKey: true, altKey: true },
+            ]) {
+                const letter = /[A-Z]$/.exec(press(layout, code, modifiers))?.[0];
+                const elsewhere = [...layoutMap(layout).values()].some((types) => types.toUpperCase() === letter);
+                expect(letter === undefined || alone.toUpperCase() === letter || !elsewhere, `${code} ${letter}`).toBe(
+                    true,
+                );
+            }
+        }
+    });
+
+    it.each(LAYOUT_NAMES)('leaves Control with the digit row to the shell, whatever marks are there: %s', (layout) => {
+        for (const digit of '0123456789') {
+            expect(press(layout, `Digit${digit}`, { ctrlKey: true })).toBe(`Ctrl+${digit}`);
+        }
+    });
+
+    it('is by place on a US keyboard, with any modifiers', () => {
+        for (const code of LAYOUT_CODES) {
+            const place = chordFromKey(key(code, { metaKey: true }));
+            for (const shiftKey of [false, true]) {
+                for (const altKey of [false, true]) {
+                    const expected = { ...place, shift: shiftKey, option: altKey } as Chord;
+                    expect(press('US', code, { metaKey: true, shiftKey, altKey })).toBe(formatChord(expected));
+                }
+            }
+        }
+    });
+
+    it.each([
+        { layout: 'French AZERTY', types: 'a', code: 'KeyQ', chord: 'Cmd+A' },
+        { layout: 'French AZERTY', types: 'm', code: 'Semicolon', chord: 'Cmd+M' },
+        { layout: 'French AZERTY', types: 'the comma', code: 'KeyM', chord: 'Cmd+,' },
+        { layout: 'French AZERTY', types: 'à and 0', code: 'Digit0', chord: 'Cmd+0' },
+        // The letter K, which clears the scrollback, is where V was, and T, a new session, where K was.
+        { layout: 'Dvorak', types: 't', code: 'KeyK', chord: 'Cmd+T' },
+        { layout: 'Dvorak', types: 'k', code: 'KeyV', chord: 'Cmd+K' },
+        { layout: 'German', types: 'z', code: 'KeyY', chord: 'Cmd+Z' },
+        { layout: 'German', types: 'the minus sign', code: 'Slash', chord: 'Cmd+-' },
+        // No key types = by itself there; the key in its place types a backslash, or the minus sign.
+        { layout: 'Norwegian', types: 'a backslash', code: 'Equal', chord: 'Cmd+=' },
+        { layout: 'Norwegian', types: 'the plus sign', code: 'Minus', chord: 'Cmd+=' },
+        // A mark the key types counts before the US key in its place, also for a shortcut that then has no key.
+        { layout: 'Icelandic', types: 'the minus sign', code: 'Equal', chord: 'Cmd+-' },
+        { layout: 'Icelandic', types: 'the plus sign', code: 'Backslash', chord: 'Cmd+=' },
+        { layout: 'Turkish', types: 'the minus sign', code: 'Equal', chord: 'Cmd+-' },
+        { layout: 'German', types: 'the plus sign', code: 'BracketRight', chord: 'Cmd+=' },
+        { layout: 'German', types: 'ü', code: 'BracketLeft', chord: 'Cmd+[' },
+        { layout: 'Turkish', types: 'an i with a dot', code: 'Quote', chord: 'Cmd+I' },
+        { layout: 'Russian', types: 'з', code: 'KeyP', chord: 'Cmd+P' },
+        { layout: 'Hebrew', types: 'an apostrophe', code: 'KeyW', chord: 'Cmd+W' },
+    ])('goes by what the key types: $types on $layout is $chord', ({ layout, code, chord: expected }) => {
+        expect(press(layout, code, { metaKey: true })).toBe(expected);
+    });
+
+    it('takes the letter of the user’s Latin layout where another script is in use', () => {
+        expect(press('Arabic', 'KeyQ', { ctrlKey: true, shiftKey: true }, layoutMap('French AZERTY'))).toBe(
+            'Ctrl+Shift+A',
+        );
+        expect(press('Arabic', 'KeyP', { ctrlKey: true, shiftKey: true }, layoutMap('US'))).toBe('Ctrl+Shift+P');
+    });
+
+    it('takes a mark the key types before the letter that another Latin layout has there', () => {
+        // Linux tells of the first Latin layout the user has, not of the one in use.
+        expect(press('French AZERTY', 'KeyM', { ctrlKey: true }, layoutMap('US'))).toBe('Ctrl+,');
+        expect(press('Dvorak', 'KeyW', { ctrlKey: true }, layoutMap('US'))).toBe('Ctrl+,');
+        expect(press('Dvorak', 'KeyW', { ctrlKey: true, shiftKey: true }, layoutMap('Dvorak'))).toBe('Ctrl+Shift+,');
+    });
+
+    it('keeps Shift with the plus key of German for the bracket in its place', () => {
+        expect(press('German', 'BracketRight', { metaKey: true, shiftKey: true })).toBe('Shift+Cmd+]');
+    });
+
+    it('goes by what the press tells while the system tells of no layout', () => {
+        const none = new Map<string, string>();
+        expect(press('French AZERTY', 'KeyQ', { metaKey: true }, none)).toBe('Cmd+A');
+        expect(press('French AZERTY', 'KeyM', { metaKey: true, shiftKey: true }, none)).toBe('none');
+        expect(press('Russian', 'KeyP', { metaKey: true, shiftKey: true }, none)).toBe('Shift+Cmd+P');
+        expect(press('US', 'KeyR', { metaKey: true, altKey: true }, none)).toBe('Option+Cmd+R');
     });
 });
 
