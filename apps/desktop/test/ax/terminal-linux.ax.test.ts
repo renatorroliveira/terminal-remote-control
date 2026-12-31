@@ -116,14 +116,15 @@ describe.skipIf(skip !== undefined)('the terminal in AT-SPI2 (A11Y-01, A11Y-04, 
     afterAll(() => launched?.close());
 
     it('is the focused, named entry holding the terminal text as lines (A11Y-01, A11Y-06.1)', async () => {
-        // Chromium hands its tree on up to 160 ms after the page changed.
+        // Chromium hands its tree on up to 160 ms after the page changed, and the caret after the text.
         const lines = async () => (await focused()).text?.value.split('\n').slice(0, 2);
         await expect.poll(lines, { timeout: 5_000 }).toEqual(['hi', expect.stringMatching(PROMPT_END)]);
+        const caretLine = async () => (await focused()).text?.caretLine.trimEnd();
+        await expect.poll(caretLine, { timeout: 5_000 }).toMatch(PROMPT_END);
         const report = await focused();
         expect(report.role, JSON.stringify(report)).toBe('entry');
         expect([report.editable, report.readOnly]).toEqual([true, false]);
         expect(report.name?.endsWith(`, ${launched.host}`), report.name).toBe(true);
-        expect(report.text?.caretLine.trimEnd()).toMatch(PROMPT_END);
     });
 
     it('knows what the keys type, for shortcuts on any keyboard layout (A11Y-05.2)', async () => {
