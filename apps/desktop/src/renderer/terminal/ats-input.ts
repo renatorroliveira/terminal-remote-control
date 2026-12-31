@@ -1,7 +1,9 @@
 import type { Terminal } from '@xterm/xterm';
-import { encodeKey, type KeyAction, type KeyInput, letterOf } from './key-encoder';
+import { scriptInUse, unshiftedMark } from '../commands/keyboard-layout';
+import { encodeKey, type KeyAction, type KeyInput } from './key-encoder';
 import type { LineEdits, SurfaceEdit } from './line-edits';
 import { editBytes } from './line-edits';
+import { letterOf } from './typed-key';
 
 /** What the input layer reports. */
 export interface InputSink {
@@ -83,6 +85,8 @@ export function attachInput(target: InputTarget, sink: InputSink): () => void {
             macOptionIsMeta: false,
             isMac,
             kittyFlags: keyboardFlags(),
+            typing: scriptInUse(event),
+            unshifted: unshiftedMark(event),
         });
         perform(action, event, passThrough, sink);
     };

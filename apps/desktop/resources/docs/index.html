@@ -750,11 +750,12 @@ sudo emerge --ask gui-terms/terminal-remote-control</code></pre>
 <h4 id="keyboard-on-other-keyboard-layouts">On other keyboard layouts</h4>
 <p>From version 0.11, a shortcut's letter is the one your key types, so on AZERTY, QWERTZ or Dvorak you press the key with that letter on it. The rest works like this:</p>
 <ul>
+<li>On Linux, if you use two layouts with Latin letters, TRC learns which one is in use as you type. Until you type a letter that the other layout has on another key, or not at all, a shortcut with a punctuation key can count as the letter the other layout has there.</li>
 <li>A digit or a mark, such as a bracket, is the key that types it by itself. A key that types a plus sign by itself counts as <code>=</code>, which makes the terminal's text bigger, unless it is one of the keys 1 to 0 and you press it with Ctrl.</li>
 <li>If no key types a digit or mark by itself, it is the key in its place on a US keyboard. On AZERTY, for example, 0 is the key with à and 0 on it. On German, Spanish and Italian keyboards, Shift+Command+] is Shift+Command with the plus key.</li>
 <li>On a layout without Latin letters, such as Cyrillic, Greek or Arabic, a letter is the key in its place on your Latin layout, or else on a US keyboard.</li>
 <li>Ctrl with one of the keys 1 to 0 always counts as the digit, so on AZERTY Ctrl with the 6 and minus key doesn't make the text smaller. Ctrl with the key to the right of 0 does.</li>
-<li>Some layouts have no key for a mark: Turkish has none for <code>=</code> without Shift, Bépo none for brackets nor for Ctrl with the minus sign, and German none for <code>/</code>. The <code>\</code> key of a Norwegian keyboard counts as <code>=</code>. Choose another shortcut with Change, or use the command palette.</li>
+<li>Some layouts have no key for a mark: Turkish has none for <code>=</code> without Shift, Bépo none for brackets nor for Ctrl with the minus sign, and German none for <code>/</code>. The <code>\</code> key of a Norwegian keyboard counts as <code>=</code>, but not with Ctrl alone, which goes to the program. Choose another shortcut with Change, or use the command palette.</li>
 </ul>
 <p>Earlier versions go by where a key is on a US keyboard throughout. If you changed a shortcut there on another layout, the table shows the letter it now needs; record it again with Change if you prefer the old key.</p>
 <h4 id="keyboard-what-trc-refuses">What TRC refuses</h4>

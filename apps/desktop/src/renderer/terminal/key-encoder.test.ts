@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { encodeKey, type KeyInput } from './key-encoder';
+import { LAYOUT_CODES, LAYOUTS } from '../../shared/keymap-layouts.fixture';
+import { type EncoderModes, encodeKey, type KeyInput } from './key-encoder';
 
 const ESC = '\u001b';
 
@@ -10,7 +11,7 @@ function key(name: string, code = '', modifiers: Partial<KeyInput> = {}): KeyInp
 const normal = { applicationCursorKeys: false, macOptionIsMeta: false, isMac: true, kittyFlags: 0 };
 const app = { ...normal, applicationCursorKeys: true };
 
-function bytes(input: KeyInput, modes = normal): string | undefined {
+function bytes(input: KeyInput, modes: EncoderModes = normal): string | undefined {
     const action = encodeKey(input, modes);
     return action.kind === 'send' ? action.bytes : undefined;
 }
@@ -48,6 +49,192 @@ describe('encodeKey: AltGr and Alt off macOS (D-67)', () => {
         }
         const macKitty = { ...normal, kittyFlags: 1 };
         expect(bytes(key('C', 'KeyC', { ctrlKey: true, shiftKey: true }), macKitty)).toBe(`${ESC}[99;6u`);
+    });
+});
+
+describe('encodeKey on other keyboard layouts (docs/design/keymap.md, rule 8)', () => {
+    const linux = { ...normal, isMac: false };
+    const kitty = { ...linux, kittyFlags: 1 };
+    const ctrl = { ctrlKey: true };
+
+    it.each([
+        { layout: 'Norwegian', name: '\\', code: 'Equal', legacy: '\u001c', csi: 92 },
+        { layout: 'Norwegian, in its US place', name: "'", code: 'Backslash', legacy: '\u001c', csi: 39 },
+        { layout: 'Dvorak', name: '[', code: 'Minus', legacy: ESC, csi: 91 },
+        { layout: 'Dvorak', name: ']', code: 'Equal', legacy: '\u001d', csi: 93 },
+        { layout: 'German, in its US place', name: 'ü', code: 'BracketLeft', legacy: ESC, csi: 91 },
+        { layout: 'AZERTY', name: 'a', code: 'KeyQ', legacy: '\u0001', csi: 97 },
+        { layout: 'Dvorak', name: 'c', code: 'KeyI', legacy: '\u0003', csi: 99 },
+        { layout: 'Russian', name: 'с', code: 'KeyC', legacy: '\u0003', csi: 99 },
+        // The digit row is the digit, whatever mark is there.
+        { layout: 'AZERTY', name: '-', code: 'Digit6', legacy: '\u001e', csi: 54 },
+        { layout: 'AZERTY', name: '_', code: 'Digit8', legacy: '\u007f', csi: 56 },
+    ])('sends Control with the key that types $name on $layout', ({ layout, name, code, legacy, csi }) => {
+        const typing = layout === 'Russian' ? ('other' as const) : ('latin' as const);
+        expect(bytes(key(name, code, ctrl), { ...linux, typing })).toBe(legacy);
+        expect(bytes(key(name, code, ctrl), { ...kitty, typing })).toBe(`${ESC}[${csi};5u`);
+    });
+
+    it('takes a mark at the place of a letter for that letter only while no Latin layout is in use', () => {
+        // Hebrew has / where Q is, and Dvorak ; where Z is.
+        expect(bytes(key('/', 'KeyQ', ctrl), { ...linux, typing: 'other' })).toBe('\u0011');
+        expect(bytes(key('/', 'KeyQ', ctrl), linux)).toBe('\u0011');
+        expect(encodeKey(key(';', 'KeyZ', ctrl), { ...linux, typing: 'latin' })).toEqual({ kind: 'none' });
+        expect(bytes(key(';', 'KeyZ', ctrl), { ...kitty, typing: 'latin' })).toBe(`${ESC}[59;5u`);
+        expect(bytes(key('ı', 'KeyI', ctrl), { ...linux, typing: 'latin' })).toBe('\t');
+    });
+
+    it('goes by the US place with Shift in the kitty protocol, as Linux may tell of another layout', () => {
+        const shift = { shiftKey: true };
+        // French is first and tells ; and ), while a US or a German keyboard is in use.
+        const told = (unshifted: string): EncoderModes => ({ ...kitty, typing: 'latin', unshifted });
+        expect(bytes(key('<', 'Comma', { altKey: true, ...shift }), told(';'))).toBe(`${ESC}[44;4u`);
+        expect(bytes(key('_', 'Minus', { ctrlKey: true, ...shift }), told(')'))).toBe(`${ESC}[45;6u`);
+        expect(bytes(key(';', 'Comma', { ctrlKey: true, ...shift }), told(';'))).toBe(`${ESC}[44;6u`);
+    });
+
+    it('takes a dead key for the US letter in its place in the kitty protocol, as Ethiopic has some', () => {
+        expect(bytes(key('Dead', 'KeyA', ctrl), kitty)).toBe(`${ESC}[97;5u`);
+        expect(bytes(key('Dead', 'KeyA', ctrl), { ...kitty, typing: 'latin' })).toBe(`${ESC}[97;5u`);
+    });
+
+    it('leaves the numeric keypad as it was', () => {
+        const typing = 'latin' as const;
+        expect(encodeKey(key('/', 'NumpadDivide', ctrl), { ...kitty, typing })).toEqual({ kind: 'none' });
+        expect(encodeKey(key('+', 'NumpadAdd', { altKey: true }), { ...linux, typing })).toEqual({ kind: 'none' });
+    });
+
+    it('sends Alt with the mark the key types, but on macOS, where Option types others', () => {
+        const alt = { altKey: true };
+        const typing = 'latin' as const;
+        expect(bytes(key('.', 'KeyE', alt), { ...linux, typing })).toBe(`${ESC}.`);
+        expect(bytes(key('.', 'Comma', { altKey: true, shiftKey: true }), { ...linux, typing })).toBe(`${ESC}.`);
+        expect(bytes(key('&', 'Digit1', alt), { ...linux, typing })).toBe(`${ESC}1`);
+        expect(bytes(key('@', 'KeyL', alt), { ...normal, macOptionIsMeta: true, typing })).toBe(`${ESC}l`);
+    });
+});
+
+/** A key of a layout, pressed with or without Shift, and what it types. */
+interface LayoutKey {
+    readonly code: string;
+    readonly types: string;
+    readonly shiftKey: boolean;
+}
+
+const LETTER = /^[a-zA-Z]$/;
+const MARK = /^[!-/:-@[-`{-~]$/;
+/** The marks with a control code of their own. */
+const BRACKETS: Readonly<Record<string, string>> = { '[': ESC, '\\': '\u001c', ']': '\u001d' };
+
+function layoutKeys(layout: string): readonly LayoutKey[] {
+    return (LAYOUTS[layout] ?? []).flatMap((row, shifted) =>
+        row.split(' ').map((types, at) => ({ code: LAYOUT_CODES[at] ?? '', types, shiftKey: shifted === 1 })),
+    );
+}
+
+function csiOf(character: string, modifiers: number): string {
+    return `${ESC}[${character.charCodeAt(0)};${modifiers}u`;
+}
+
+function controlOf(letter: string): string {
+    return String.fromCharCode(letter.toUpperCase().charCodeAt(0) - 64);
+}
+
+/** The keys that send other bytes than the `wanted` ones with the modifiers `held`, each with what it types. */
+function wrongKeys(
+    keys: readonly LayoutKey[],
+    held: Partial<KeyInput>,
+    modes: EncoderModes,
+    wanted: (pressed: LayoutKey) => string | undefined,
+): string[] {
+    return keys
+        .filter((pressed) => {
+            const { types, code, shiftKey } = pressed;
+            return bytes(key(types, code, { ...held, shiftKey }), modes) !== wanted(pressed);
+        })
+        .map(({ types, code }) => `${types} at ${code}`);
+}
+
+/** The keys at the place of a US letter that send another mark in the kitty protocol than the one without Shift. */
+function wrongWithShift(keys: readonly LayoutKey[], modes: EncoderModes): string[] {
+    const alone = keys.filter(({ types, code, shiftKey }) => !shiftKey && MARK.test(types) && code.startsWith('Key'));
+    return alone.flatMap(({ code, types: unshifted }) => {
+        const pressed = keys.filter((other) => other.code === code && other.shiftKey && MARK.test(other.types));
+        return wrongKeys(pressed, { ctrlKey: true }, { ...modes, unshifted }, () => csiOf(unshifted, 6));
+    });
+}
+
+/** What the key in the same place of a US keyboard sends. */
+function onUs(held: Partial<KeyInput>, modes: EncoderModes): (pressed: LayoutKey) => string | undefined {
+    const us = layoutKeys('US');
+    return ({ code, shiftKey }) => {
+        const there = us.find((other) => other.code === code && other.shiftKey === shiftKey);
+        return bytes(key(there?.types ?? '', code, { ...held, shiftKey }), { ...modes, typing: 'latin' });
+    };
+}
+
+describe.each(Object.keys(LAYOUTS))('encodeKey on every key of the %s layout', (layout) => {
+    const keys = layoutKeys(layout);
+    const letters = keys.filter(({ types }) => LETTER.test(types));
+    const latin = letters.some(({ shiftKey }) => !shiftKey);
+    const linux = { ...normal, isMac: false };
+
+    it.runIf(letters.length > 0).each([undefined, latin ? ('latin' as const) : ('other' as const)])(
+        'sends the letter it types with Control, Alt and both (script known: %s)',
+        (typing) => {
+            const modes = { ...linux, typing };
+            const alone = letters.filter(({ shiftKey }) => !shiftKey);
+            const alt = { altKey: true };
+            expect(wrongKeys(alone, { ctrlKey: true }, modes, ({ types }) => controlOf(types))).toEqual([]);
+            expect(wrongKeys(letters, alt, modes, ({ types }) => `${ESC}${types}`)).toEqual([]);
+            expect(
+                wrongKeys(letters, { ...alt, ctrlKey: true }, modes, ({ types }) => `${ESC}${controlOf(types)}`),
+            ).toEqual([]);
+            const csi = ({ types, shiftKey }: LayoutKey): string => csiOf(types.toLowerCase(), shiftKey ? 4 : 3);
+            expect(wrongKeys(letters, alt, { ...modes, kittyFlags: 1 }, csi)).toEqual([]);
+        },
+    );
+
+    const marks = keys.filter(({ types, code }) => MARK.test(types) && !code.startsWith('Digit'));
+
+    it.runIf(latin)('sends the mark it types with Alt, and with Control what that mark has', () => {
+        const modes = { ...linux, typing: 'latin' as const };
+        const alone = marks.filter(({ shiftKey }) => !shiftKey);
+        const brackets = alone.filter(({ types }) => types in BRACKETS);
+        expect(marks.length).toBeGreaterThan(0);
+        expect(wrongKeys(marks, { altKey: true }, modes, ({ types }) => `${ESC}${types}`)).toEqual([]);
+        expect(wrongKeys(brackets, { ctrlKey: true }, modes, ({ types }) => BRACKETS[types] ?? '')).toEqual([]);
+        expect(
+            wrongKeys(alone, { ctrlKey: true }, { ...modes, kittyFlags: 1 }, ({ types }) => csiOf(types, 5)),
+        ).toEqual([]);
+    });
+
+    it.runIf(latin)('tells the kitty protocol the mark that the key types without Shift', () => {
+        expect(wrongWithShift(keys, { ...linux, kittyFlags: 1, typing: 'latin' })).toEqual([]);
+    });
+
+    it.runIf(!latin)('sends the US letter in its place for a letter of its script', () => {
+        const own = keys.filter(({ types, code, shiftKey }) => !shiftKey && code.startsWith('Key') && types !== '␀');
+        const modes = { ...linux, typing: 'other' as const };
+        const usLetter = ({ code }: LayoutKey): string => code.slice(3);
+        expect(own).toHaveLength(26);
+        expect(wrongKeys(own, { ctrlKey: true }, modes, (pressed) => controlOf(usLetter(pressed)))).toEqual([]);
+        const meta = (pressed: LayoutKey): string => `${ESC}${usLetter(pressed).toLowerCase()}`;
+        expect(wrongKeys(own, { altKey: true }, modes, meta)).toEqual([]);
+    });
+
+    it.runIf(!latin).each([
+        { typing: 'other' as const, kittyFlags: 0 },
+        { typing: 'other' as const, kittyFlags: 1 },
+        { typing: undefined, kittyFlags: 0 },
+        { typing: undefined, kittyFlags: 1 },
+    ])('sends for a mark what a US keyboard has there (script known: $typing, protocol: $kittyFlags)', (given) => {
+        const modes = { ...linux, ...given };
+        const alone = marks.filter(({ shiftKey }) => !shiftKey);
+        const control = { ctrlKey: true };
+        const alt = { altKey: true };
+        expect(wrongKeys(alone, control, modes, onUs(control, modes))).toEqual([]);
+        expect(wrongKeys(marks, alt, modes, onUs(alt, modes))).toEqual([]);
     });
 });
 

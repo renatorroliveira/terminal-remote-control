@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { watchKeyboardLayout } from '../commands/keyboard-layout';
 import { THEMES } from '../ui/themes';
 import { SELECTION_CAP } from './ats-surface';
 import { bufferText } from './buffer-text';
@@ -129,6 +130,29 @@ describe('TerminalView: a drag that starts in selected text', () => {
         await frames();
         expect(inputs).toEqual([]);
         expect(view.terminal.getSelection()).toMatch(/^o?ne two three four five/);
+    });
+});
+
+describe('TerminalView: keys on another keyboard layout (docs/design/keymap.md, rule 8)', () => {
+    it('sends what the key types, as the system tells and typing shows', async () => {
+        const dvorak = new Map([
+            ['KeyZ', ';'],
+            ['KeyW', ','],
+        ]);
+        const looked = vi.fn(() => Promise.resolve(dvorak));
+        const stop = watchKeyboardLayout(window, { getLayoutMap: looked });
+        try {
+            await looked.mock.results[0]?.value;
+            const { view, inputs } = mount();
+            // Where a US keyboard has Z and W.
+            key(view.surface, { key: ';', code: 'KeyZ', ctrlKey: true });
+            expect(inputs).toEqual([]);
+            await written(view, '\u001b[>1u');
+            key(view.surface, { key: '<', code: 'KeyW', ctrlKey: true, shiftKey: true });
+            expect(inputs).toEqual(['\u001b[44;6u']);
+        } finally {
+            stop();
+        }
     });
 });
 

@@ -226,20 +226,24 @@ A few commands, such as User guide and Quit and Stop All Sessions, start without
 From version 0.11, a shortcut's letter is the one your key types, so on AZERTY, QWERTZ or Dvorak you press the key with
 that letter on it. The rest works like this:
 
-- A digit or a mark, such as a bracket, is the key that types it by itself. A key that types a plus sign by itself counts
-  as `=`, which makes the terminal's text bigger, unless it is one of the keys 1 to 0 and you press it with Ctrl.
-- If no key types a digit or mark by itself, it is the key in its place on a US keyboard. On AZERTY, for example, 0 is the
-  key with à and 0 on it. On German, Spanish and Italian keyboards, Shift+Command+] is Shift+Command with the plus key.
+- On Linux, if you use two layouts with Latin letters, TRC learns which one is in use as you type. Until you type a
+  letter that the other layout has on another key, or not at all, a shortcut with a punctuation key can count as the
+  letter the other layout has there.
+- A digit or a mark, such as a bracket, is the key that types it by itself. A key that types a plus sign by itself
+  counts as `=`, which makes the terminal's text bigger, unless it is one of the keys 1 to 0 and you press it with Ctrl.
+- If no key types a digit or mark by itself, it is the key in its place on a US keyboard. On AZERTY, for example, 0 is
+  the key with à and 0 on it. On German, Spanish and Italian keyboards, Shift+Command+] is Shift+Command with the plus
+  key.
 - On a layout without Latin letters, such as Cyrillic, Greek or Arabic, a letter is the key in its place on your Latin
   layout, or else on a US keyboard.
-- Ctrl with one of the keys 1 to 0 always counts as the digit, so on AZERTY Ctrl with the 6 and minus key doesn't make the
-  text smaller. Ctrl with the key to the right of 0 does.
-- Some layouts have no key for a mark: Turkish has none for `=` without Shift, Bépo none for brackets nor for Ctrl with the
-  minus sign, and German none for `/`. The `\` key of a Norwegian keyboard counts as `=`. Choose another shortcut with
-  Change, or use the command palette.
+- Ctrl with one of the keys 1 to 0 always counts as the digit, so on AZERTY Ctrl with the 6 and minus key doesn't make
+  the text smaller. Ctrl with the key to the right of 0 does.
+- Some layouts have no key for a mark: Turkish has none for `=` without Shift, Bépo none for brackets nor for Ctrl with
+  the minus sign, and German none for `/`. The `\` key of a Norwegian keyboard counts as `=`, but not with Ctrl alone,
+  which goes to the program. Choose another shortcut with Change, or use the command palette.
 
-Earlier versions go by where a key is on a US keyboard throughout. If you changed a shortcut there on another layout, the
-table shows the letter it now needs; record it again with Change if you prefer the old key.
+Earlier versions go by where a key is on a US keyboard throughout. If you changed a shortcut there on another layout,
+the table shows the letter it now needs; record it again with Change if you prefer the old key.
 
 ### What TRC refuses
 

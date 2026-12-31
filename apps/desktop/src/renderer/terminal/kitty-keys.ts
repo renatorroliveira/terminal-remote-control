@@ -1,4 +1,5 @@
 import type { EncoderModes, KeyInput } from './key-encoder';
+import { letterOf, markOf } from './typed-key';
 
 /** The kitty keyboard protocol's "disambiguate escape codes" flag (D-30). */
 export const KITTY_DISAMBIGUATE = 0b1;
@@ -23,8 +24,9 @@ const BASE_BY_CODE: Readonly<Record<string, string>> = {
 
 /**
  * Encodes a key at the protocol's disambiguate level: Escape, and modified Enter, Tab and Backspace, as `CSI code;
- * modifiers u`, and Ctrl or Alt with a text key as `CSI unshifted-key; modifiers u`. Returns `undefined` when the
- * legacy encoding stands: plain text, functional keys and anything else the level leaves alone.
+ * modifiers u`, and Ctrl or Alt with a text key as `CSI unshifted-key; modifiers u`, by what the key types on the
+ * user's layout. Returns `undefined` when the legacy encoding stands: plain text, functional keys and anything else the
+ * level leaves alone.
  */
 export function disambiguatedKey(input: KeyInput, modes: EncoderModes): string | undefined {
     const modifiers = modifierBits(input.shiftKey, input.altKey, input.ctrlKey);
@@ -42,7 +44,7 @@ export function disambiguatedKey(input: KeyInput, modes: EncoderModes): string |
 }
 
 function textKey(input: KeyInput, modes: EncoderModes): string | undefined {
-    const base = baseKey(input.code);
+    const base = baseKey(input, modes);
     const alt = input.altKey && (!modes.isMac || modes.macOptionIsMeta);
     if (base === undefined || (!input.ctrlKey && !alt)) {
         return undefined;
@@ -50,14 +52,31 @@ function textKey(input: KeyInput, modes: EncoderModes): string | undefined {
     return csiU(base.codePointAt(0) ?? 0, modifierBits(input.shiftKey, alt, input.ctrlKey));
 }
 
-function baseKey(code: string): string | undefined {
-    if (/^Key[A-Z]$/.test(code)) {
-        return code.slice(3).toLowerCase();
+/**
+ * The character a key types without Shift: a letter as {@link letterOf} finds it, a digit of the digit row, a mark of a
+ * layout with Latin letters, or the US key in its place. Option on macOS hides the mark. With Shift the US key goes
+ * first, as Linux may tell of another layout than the one in use; where it is a letter, only what the system tells is
+ * left.
+ */
+function baseKey(input: KeyInput, modes: EncoderModes): string | undefined {
+    const typing = modes.isMac && input.altKey ? undefined : modes.typing;
+    const letter = letterOf(input, typing) ?? letterInPlace(input);
+    if (letter !== undefined) {
+        return letter.toLowerCase();
     }
-    if (/^Digit[0-9]$/.test(code)) {
-        return code.slice(5);
+    if (/^Digit[0-9]$/.test(input.code)) {
+        return input.code.slice(5);
     }
-    return BASE_BY_CODE[code];
+    const inPlace = BASE_BY_CODE[input.code];
+    if (typing !== 'latin') {
+        return inPlace;
+    }
+    return input.shiftKey ? (inPlace ?? modes.unshifted) : (markOf(input) ?? inPlace);
+}
+
+/** The US letter in the place of a key that types no mark and no single character, such as a dead key. */
+function letterInPlace(input: KeyInput): string | undefined {
+    return markOf(input) === undefined ? /^Key([A-Z])$/.exec(input.code)?.[1] : undefined;
 }
 
 function modifierBits(shift: boolean, alt: boolean, ctrl: boolean): number {

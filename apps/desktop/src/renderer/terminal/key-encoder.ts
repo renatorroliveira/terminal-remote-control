@@ -5,7 +5,9 @@
  * `event.code` rather than the deprecated `keyCode`, with the same output. Programs that turn on the kitty keyboard
  * protocol's disambiguation get its encodings first (D-30).
  */
+import type { TypedScript } from '../../shared/keymap';
 import { disambiguatedKey, KITTY_DISAMBIGUATE } from './kitty-keys';
+import { letterOf, markOf } from './typed-key';
 
 /** The parts of a keyboard event the encoder reads. */
 export interface KeyInput {
@@ -28,6 +30,10 @@ export interface EncoderModes {
     readonly isMac: boolean;
     /** The kitty keyboard protocol flags the program asked for; only disambiguation is honored (D-30). */
     readonly kittyFlags: number;
+    /** Which script the layout in use types with this key, as far as is known. */
+    readonly typing?: TypedScript | undefined;
+    /** The ASCII mark this key types without Shift, as far as the system tells. */
+    readonly unshifted?: string | undefined;
 }
 
 /** What a key does in the terminal. */
@@ -69,6 +75,8 @@ const CONTROL_BY_CODE: Readonly<Record<string, string>> = {
     Backslash: '\u001c',
     BracketRight: '\u001d',
 };
+/** The marks with a control code, which go before the US key in a place. */
+const CONTROL_BY_MARK: Readonly<Record<string, string>> = { '[': ESC, '\\': '\u001c', ']': '\u001d' };
 const SHIFTED_BY_CODE: Readonly<Record<string, readonly [string, string]>> = {
     Digit0: ['0', ')'],
     Digit1: ['1', '!'],
@@ -163,10 +171,10 @@ function pageKey(input: KeyInput, modifiers: number): KeyAction {
 
 function combinationBytes(input: KeyInput, modes: EncoderModes): string | undefined {
     if (input.ctrlKey && !input.shiftKey && !input.altKey) {
-        return controlCharacter(input);
+        return controlCharacter(input, modes);
     }
     if (input.altKey && (!modes.isMac || modes.macOptionIsMeta)) {
-        return metaBytes(input);
+        return metaBytes(input, modes);
     }
     if (input.ctrlKey && input.key === '_') {
         return '\u001f';
@@ -174,22 +182,30 @@ function combinationBytes(input: KeyInput, modes: EncoderModes): string | undefi
     return input.ctrlKey && input.key === '@' ? '\u0000' : undefined;
 }
 
-function controlCharacter(input: KeyInput): string | undefined {
-    const letter = letterOf(input);
+function controlCharacter(input: KeyInput, modes: EncoderModes): string | undefined {
+    const letter = letterOf(input, modes.typing);
     if (letter !== undefined) {
         return String.fromCharCode(letter.toUpperCase().charCodeAt(0) - 64);
     }
-    return CONTROL_BY_CODE[input.code];
+    // In another script the user knows the key by its US mark: Hebrew's types ] where [ is.
+    const mark = modes.typing === 'latin' ? markOf(input) : undefined;
+    return CONTROL_BY_MARK[mark ?? ''] ?? CONTROL_BY_CODE[input.code];
 }
 
-function metaBytes(input: KeyInput): string | undefined {
-    const shifted = SHIFTED_BY_CODE[input.code];
-    if (shifted !== undefined) {
-        return `${ESC}${shifted[input.shiftKey ? 1 : 0]}`;
+function metaBytes(input: KeyInput, modes: EncoderModes): string | undefined {
+    // Option types other characters on macOS, so there the mark says nothing of the key.
+    const mark = modes.isMac || modes.typing !== 'latin' ? undefined : markOf(input);
+    if (mark !== undefined) {
+        return `${ESC}${mark}`;
     }
+    // A letter goes first: some layouts have one at the place of a US mark, as Dvorak has S at that of the semicolon.
     const letter = letterOf(input) ?? deadKeyLetter(input);
     if (letter !== undefined) {
         return `${ESC}${metaLetter(letter, input)}`;
+    }
+    const shifted = SHIFTED_BY_CODE[input.code];
+    if (shifted !== undefined) {
+        return `${ESC}${shifted[input.shiftKey ? 1 : 0]}`;
     }
     if (input.code !== 'Space') {
         return undefined;
@@ -206,19 +222,6 @@ function metaLetter(letter: string, input: KeyInput): string {
 
 function deadKeyLetter(input: KeyInput): string | undefined {
     return input.key === 'Dead' && input.code.startsWith('Key') ? input.code.slice(3, 4) : undefined;
-}
-
-/**
- * The letter a key press names: its key when that is a Latin letter, else the letter of the physical key it sits on, as
- * a non-Latin layout's shortcuts use.
- */
-export function letterOf(input: KeyInput): string | undefined {
-    if (/^[a-zA-Z]$/.test(input.key)) {
-        return input.key;
-    }
-    return /^Key[A-Z]$/.test(input.code) && input.key !== 'Dead' && input.key.length === 1
-        ? input.code.slice(3, 4)
-        : undefined;
 }
 
 /**
