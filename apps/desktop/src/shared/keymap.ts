@@ -65,6 +65,9 @@ export interface KeyInput {
 /** What each key types by itself on the user's layout, by its place; empty where the system does not tell. */
 export type LayoutMap = ReadonlyMap<string, string>;
 
+/** Whether the layout in use types Latin letters or those of another script, as far as typing has shown. */
+export type TypedScript = 'latin' | 'other';
+
 /**
  * Why a binding cannot be used (A11Y-05.5, A11Y-05.6). `control-alt` is Windows': Control with Alt types characters
  * (AltGr) on many layouts and is Magnifier's modifier.
@@ -229,14 +232,30 @@ export function displayChord(chord: Chord, platform: KeymapPlatform): string {
 /**
  * The chord a key press makes; a modifier key alone makes none. A letter is the one the key types on the user's layout
  * (docs/design/keymap.md, rule 8), as on AZERTY and Dvorak a key's place would name another command's. `layout` tells
- * it where the press itself does not, as with Option, which types other characters.
+ * it where the press itself does not, as with Option, which types other characters. It may be another layout than the
+ * one in use, which `typing` helps to tell.
  */
-export function chordFromKey(input: KeyInput, layout: LayoutMap = new Map()): Chord | undefined {
-    const key = namedKey(input.code) ?? printableKey(input, layout);
+export function chordFromKey(input: KeyInput, layout: LayoutMap = new Map(), typing?: TypedScript): Chord | undefined {
+    const key = namedKey(input.code) ?? printableKey(input, layout, typing);
     if (key === undefined) {
         return undefined;
     }
     return { ctrl: input.ctrlKey, option: input.altKey, shift: input.shiftKey, cmd: input.metaKey, key };
+}
+
+/**
+ * What a key press tells of the script the layout in use types; nothing for one with Control, Alt or Command, for marks
+ * and digits, and for Latin capitals, which Hebrew types with Shift.
+ */
+export function typedScript(input: KeyInput): TypedScript | undefined {
+    const typed = input.ctrlKey || input.altKey || input.metaKey ? undefined : character(input.key);
+    if (typed === undefined || !/^\p{L}$/u.test(typed)) {
+        return undefined;
+    }
+    if (/^\p{Script=Latin}$/u.test(typed)) {
+        return /^\p{Ll}$/u.test(typed) ? 'latin' : undefined;
+    }
+    return /^\p{Script=Common}$/u.test(typed) ? undefined : 'other';
 }
 
 /**
@@ -509,30 +528,63 @@ function namedKey(code: string): string | undefined {
  * key in its place counts where the layout has no key of its own for that one, and for marks and digits also where the
  * key types nothing a shortcut is named for.
  */
-function printableKey(input: KeyInput, layout: LayoutMap): string | undefined {
+function printableKey(input: KeyInput, layout: LayoutMap, typing: TypedScript | undefined): string | undefined {
     const typed = input.altKey ? undefined : character(input.key);
+    const place = usKeyAt(input.code);
+    const told = toldKey(input, typed, layout, typing);
     if (isLetter(typed) || (typed !== undefined && DIGIT.test(typed))) {
-        return typed.toUpperCase();
+        return isCapitalOfPlace(typed, place, typing) && isLetter(told) ? told.toUpperCase() : typed.toUpperCase();
     }
-    const place = keyAt(input.code);
-    return place === undefined || isControlDigit(input, place) ? place : keyInPlace(input, typed, place, layout);
+    return place === undefined || isControlDigit(input, place)
+        ? place
+        : keyInPlace(input, { typed, told }, place, layout);
 }
 
-/** The key at a `place` that `typed` no letter and no digit, or did not tell what. */
-function keyInPlace(input: KeyInput, typed: string | undefined, place: string, layout: LayoutMap): string | undefined {
+/**
+ * What `layout` has for the key of a press that `typed` something. A key that typed a mark while Latin letters are in use
+ * is not the letter `layout` has there: then that is another layout than the one in use, as Linux tells of the first. A
+ * character of another script says itself that the user has switched to that.
+ */
+function toldKey(
+    input: KeyInput,
+    typed: string | undefined,
+    layout: LayoutMap,
+    typing: TypedScript | undefined,
+): string | undefined {
+    const told = character(layout.get(input.code) ?? '');
+    const another = typing === 'latin' && typed !== undefined && !isOtherScript(typed);
+    return another && isLetter(told) ? undefined : told;
+}
+
+/** Whether a layout of another script typed the US capital of a place with Shift, as Hebrew does. */
+function isCapitalOfPlace(typed: string, place: string | undefined, typing: TypedScript | undefined): boolean {
+    return typing === 'other' && typed === place;
+}
+
+/** The key at a `place` that `typed` no letter and no digit, or did not tell what, and that is `told` in the layout map. */
+function keyInPlace(
+    input: KeyInput,
+    { typed, told }: { readonly typed: string | undefined; readonly told: string | undefined },
+    place: string,
+    layout: LayoutMap,
+): string | undefined {
     const mark = input.shiftKey ? undefined : markOf(typed);
-    if (isShortcutMark(mark)) {
+    if (isShortcutMark(mark) || isControlBackslash(input, mark)) {
         return mark;
     }
-    const alone = character(layout.get(input.code) ?? '');
-    if (isLetter(alone)) {
-        return alone.toUpperCase();
+    if (isLetter(told)) {
+        return told.toUpperCase();
     }
     if (isMissingElsewhere(place, typed, layout)) {
         return place;
     }
-    const told = markOf(alone);
-    return (isShortcutMark(told) ? told : (mark ?? told)) ?? (isLetter(place) ? undefined : place);
+    const own = markOf(told);
+    return (isShortcutMark(own) ? own : (mark ?? own)) ?? (isLetter(place) ? undefined : place);
+}
+
+/** Whether a press is Control with the backslash key, which quits a program, wherever the layout has that key. */
+function isControlBackslash(input: KeyInput, mark: string | undefined): boolean {
+    return mark === '\\' && isControlCode(input);
 }
 
 function isShortcutMark(text: string | undefined): text is string {
@@ -545,7 +597,12 @@ function isLetter(text: string | undefined): text is string {
 
 /** Whether Control is held with the digit row, whose control codes are the shell's whatever marks the layout has there. */
 function isControlDigit(input: KeyInput, place: string): boolean {
-    return DIGIT.test(place) && input.ctrlKey && !input.metaKey;
+    return DIGIT.test(place) && isControlCode(input);
+}
+
+/** Whether Control is held without Command, which makes a control code of a key that has one. */
+function isControlCode(input: KeyInput): boolean {
+    return input.ctrlKey && !input.metaKey;
 }
 
 /**
@@ -576,7 +633,7 @@ function isOtherScript(text: string): boolean {
 }
 
 /** The character of the US key at a place. */
-function keyAt(code: string): string | undefined {
+export function usKeyAt(code: string): string | undefined {
     return /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code)?.slice(1).find(Boolean) ?? CODE_KEYS[code];
 }
 

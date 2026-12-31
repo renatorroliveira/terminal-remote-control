@@ -1,7 +1,7 @@
 # Key map (E1 macOS, E6 Windows, E7 Linux)
 
-This document fixes the default app shortcuts on macOS, Windows and Linux and the rules every binding follows (A11Y-05). The
-defaults live in `apps/desktop/src/shared/keymap.ts`; these tables must match it.
+This document fixes the default app shortcuts on macOS, Windows and Linux and the rules every binding follows (A11Y-05).
+The defaults live in `apps/desktop/src/shared/keymap.ts`; these tables must match it.
 
 ## Rules
 
@@ -41,8 +41,30 @@ defaults live in `apps/desktop/src/shared/keymap.ts`; these tables must match it
       would clear the scrollback for Command+T.
     - Control with the digit row, without Command, is always the digit, whose control codes are the shell's (rule 3):
       Control with the 6 and minus key of AZERTY is vim's Control+^.
+    - Control alone with the key of `\` is always `\`, which quits a program (rule 3), also on Norwegian
+      keyboards, where that key is `=` with Command.
     - The Keyboard Map API tells what the layout's keys type. Under Option, which types other characters on macOS, it
-      tells the letter too. While another script is in use, it tells of the user's Latin layout.
+      tells the letter too. While another script is in use, it tells of the user's Latin layout, whose letter counts
+      then. On Linux it is the first Latin layout, not always the one in use. So the app compares what is typed with it.
+      Once the user typed a lower-case Latin letter, without Shift or AltGr, where the API has another, there is a
+      second layout with Latin letters: a key that types an ASCII mark is then not the letter the API has there.
+      Capitals do not tell, as Hebrew types them with Shift; after a Hebrew letter, and until a possible switch, they
+      are the letter the API has there. Someone who also types another script may have switched to that when the window
+      gets the focus, when a modifier key is released with no other key pressed, or with Caps Lock, Control+Space, the
+      Windows key or a key for that, so then the API's letter counts again until the next letter.
+    - The terminal goes by what the key types too, with Control and Alt and in the kitty keyboard protocol: always for
+      letters, and for ASCII marks on a layout with Latin letters, which the key shows when it types what the API has
+      there, or a letter typed on a second such layout. Otherwise the key is the US one in its place, as in another
+      script its marks may be elsewhere: Hebrew types `]` where `[` is. These are always the US key in their place:
+        - the digit row, and a key under Option on macOS;
+        - with Control and without the protocol, a mark that has no control code of its own, which sends nothing where
+          the US key is a letter;
+        - in the protocol, a mark with Shift, for which the program wants what the key types without it, as on Linux the
+          API may tell of another layout. Where the US key is a letter, the API's mark has to do.
+    - With Shift the API does not tell what a key types. Beside a Latin layout other than the US one, Alt+Shift with a
+      mark of another script therefore sends that mark, not the US one, where the API has no letter from A to Z, until a
+      letter of that script is typed. So does a mark without Shift that both layouts have on that key: beside a
+      Brazilian layout, Control with the US `]` key is Control+[ on Hebrew.
     - `keymap-layouts.fixture.ts` has 23 layouts, on which every default must have a key. Turkish has none for
       `=`, as it types `=` and `+` only with Shift and the minus sign in that place. Bépo and Turkish F, not among them,
       have none for some of the marks.
@@ -98,11 +120,12 @@ The rules above hold on Windows with Windows' keys:
 3. **No control codes.** Ctrl with a letter, digit, `[`, `]`, `\`, `/` or Space alone is the shell's, and so is
    Ctrl+Shift with 2, 6 or minus, which make `@`, `^` and `_` with Control (NUL, RS and readline's undo).
    Ctrl+Shift with any other key is free, as Windows Terminal binds its commands there.
-4. **No Ctrl+Alt chord**: Ctrl+Alt is AltGr on many layouts, which types characters, and Magnifier's modifier
-   by default (Ctrl+Alt+Enter starts reading at the cursor or selection, Ctrl+Alt+click reads from the pointer).
-   Alt with a printable key is refused too (rule 1). NVDA's and JAWS' Insert and Caps Lock chords are never bindable. Reserved: Alt+F4, Alt+Space (the window menu), Alt+Tab,
-   Alt+Shift+Tab, Alt+Esc, Ctrl+Esc, Ctrl+Shift+Esc (Task Manager), F10 and Shift+F10 (the menu bar outside the
-   terminal, and context menus), Alt+Shift+B and Alt+Shift+C (Voice Access's microphone), and the copy and paste keys.
+4. **No Ctrl+Alt chord**: Ctrl+Alt is AltGr on many layouts, which types characters, and Magnifier's modifier by default
+   (Ctrl+Alt+Enter starts reading at the cursor or selection, Ctrl+Alt+click reads from the pointer). Alt with a
+   printable key is refused too (rule 1). NVDA's and JAWS' Insert and Caps Lock chords are never bindable. Reserved:
+   Alt+F4, Alt+Space (the window menu), Alt+Tab, Alt+Shift+Tab, Alt+Esc, Ctrl+Esc, Ctrl+Shift+Esc (Task Manager), F10
+   and Shift+F10 (the menu bar outside the terminal, and context menus), Alt+Shift+B and Alt+Shift+C (Voice Access's
+   microphone), and the copy and paste keys.
 5. **Copy and paste are strict (P-86):** Ctrl+Shift+C and Ctrl+Insert copy, Ctrl+Shift+V and Shift+Insert paste;
    Ctrl+C and Ctrl+V always reach the shell. "Ctrl+C copies when text is selected" is a setting, off by default,
    since a selection a screen reader or magnifier user cannot see would turn an interrupt into a copy. Every copy

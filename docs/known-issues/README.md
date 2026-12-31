@@ -43,6 +43,7 @@ Upstream states were checked on 2026-12-22. We have reported none of these ourse
 | [Line calls treat a rich text editor as one line (macOS)](chromium/macos-line-numbers-in-rich-editors.md)                             | Accessibility | macOS    | Open                          |
 | [Text being composed lands in the row above, and can stay there](chromium/composition-lands-in-previous-row.md)                       | Input         | All      | Open, in part                 |
 | [AltGr isn't always reported as AltGr (Windows)](chromium/windows-altgraph-flag.md)                                                   | Input         | Windows  | Fixed, newer version (likely) |
+| [The keyboard map describes the first layout, not the one in use (Linux)](chromium/linux-layout-map-of-first-layout.md)               | Input         | Linux    | Declined                      |
 | [The PRIMARY selection loses line breaks or isn't written (Linux)](chromium/linux-primary-selection.md)                               | Input         | Linux    | Not reported                  |
 | [A canvas font that starts with a space is ignored](chromium/canvas-font-leading-space.md)                                            | Drawing       | All      | Fixed                         |
 | [A fully transparent window draws about once a second (X11)](chromium/x11-transparent-window-slow-frames.md)                          | Tests         | Linux    | Not reported                  |

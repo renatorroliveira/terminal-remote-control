@@ -16,6 +16,8 @@ import {
     menuAccelerator,
     parseChord,
     resolveKeymap,
+    type TypedScript,
+    typedScript,
     WINDOWS_KEYMAP,
 } from './keymap';
 import { LAYOUT_CODES, LAYOUTS } from './keymap-layouts.fixture';
@@ -80,14 +82,16 @@ function layoutMap(name: string): ReadonlyMap<string, string> {
     );
 }
 
-type Modifiers = Partial<Omit<KeyInput, 'key' | 'code'>>;
+/** The modifiers held, and the script typed before. */
+type Modifiers = Partial<Omit<KeyInput, 'key' | 'code'>> & { readonly typing?: TypedScript | undefined };
 
 /** The chord of a key pressed on a layout, while the system tells of `told`, or of the layout itself. */
 function press(layout: string, code: string, modifiers: Modifiers, told = layoutMap(layout)): string {
     const [alone = '', shifted = ''] = layoutKeys(layout).get(code) ?? [];
     // macOS' Option types other characters, which tell nothing.
     const types = modifiers.altKey === true ? '√' : modifiers.shiftKey === true ? shifted : alone;
-    const pressed = chordFromKey(key(code, { key: types, ...modifiers }), told);
+    const { typing, ...held } = modifiers;
+    const pressed = chordFromKey(key(code, { key: types, ...held }), told, typing);
     return pressed === undefined ? 'none' : formatChord(pressed);
 }
 
@@ -198,12 +202,82 @@ describe('shortcuts on the user’s keyboard layout (docs/design/keymap.md, rule
         expect(press('German', 'BracketRight', { metaKey: true, shiftKey: true })).toBe('Shift+Cmd+]');
     });
 
+    it.each([
+        // Linux tells of the first layout. These keys type a mark, so they are not the letter that layout has there.
+        { inUse: 'US', first: 'Dvorak', code: 'Comma', shiftKey: true, chord: 'Ctrl+Shift+,' },
+        { inUse: 'Dvorak', first: 'US', code: 'KeyW', shiftKey: true, chord: 'none' },
+        { inUse: 'Dvorak', first: 'US', code: 'KeyQ', shiftKey: false, chord: "Ctrl+'" },
+        { inUse: 'French AZERTY', first: 'US', code: 'KeyM', shiftKey: true, chord: 'none' },
+        { inUse: 'US', first: 'French AZERTY', code: 'Semicolon', shiftKey: true, chord: 'Ctrl+Shift+;' },
+    ])('takes no letter of another Latin layout: $inUse in use, $first told, $code', (given) => {
+        const { inUse, first, code, shiftKey, chord: expected } = given;
+        expect(press(inUse, code, { ctrlKey: true, shiftKey, typing: 'latin' }, layoutMap(first))).toBe(expected);
+    });
+
+    it('takes the letter of the user’s Latin layout for a key that types a mark in another script', () => {
+        const ctrlShift = { ctrlKey: true, shiftKey: true };
+        for (const typing of ['other', undefined] as const) {
+            expect(press('Arabic', 'KeyL', { ...ctrlShift, typing }, layoutMap('US'))).toBe('Ctrl+Shift+L');
+            expect(press('Hebrew', 'KeyW', { ctrlKey: true, typing }, layoutMap('US'))).toBe('Ctrl+W');
+        }
+    });
+
+    it.each(OTHER_SCRIPTS)('has a key for each default just after a switch from Latin typing: %s', (layout) => {
+        // Only a key that types an ASCII mark could be one of another Latin layout, until a letter tells.
+        const shift = { ctrlKey: true, shiftKey: true };
+        const dead = 'TWFPSKOG'.split('').filter((letter) => {
+            const code = `Key${letter}`;
+            const types = layoutKeys(layout).get(code)?.[1] ?? '';
+            const pressed = press(layout, code, { ...shift, typing: 'latin' }, layoutMap('US'));
+            return !/^[!-/:-@[-`{-~]$/.test(types) && pressed !== `Ctrl+Shift+${letter}`;
+        });
+        expect(dead).toEqual([]);
+    });
+
+    it('takes it too where another script types Latin capitals with Shift, as Hebrew does', () => {
+        const ctrlShift = { ctrlKey: true, shiftKey: true, typing: 'other' } as const;
+        expect(press('Hebrew', 'KeyQ', ctrlShift, layoutMap('French AZERTY'))).toBe('Ctrl+Shift+A');
+        // A third layout, Dvorak, came into use since: its T is where K is on the first.
+        expect(press('Dvorak', 'KeyK', ctrlShift, layoutMap('US'))).toBe('Ctrl+Shift+T');
+    });
+
+    it('leaves Control with the backslash key to the shell, also where that is the key of =', () => {
+        expect(press('Norwegian', 'Equal', { ctrlKey: true })).toBe('Ctrl+\\');
+        expect(press('Norwegian', 'Equal', { metaKey: true })).toBe('Cmd+=');
+        expect(press('Norwegian', 'Minus', { ctrlKey: true })).toBe('Ctrl+=');
+    });
+
     it('goes by what the press tells while the system tells of no layout', () => {
         const none = new Map<string, string>();
         expect(press('French AZERTY', 'KeyQ', { metaKey: true }, none)).toBe('Cmd+A');
         expect(press('French AZERTY', 'KeyM', { metaKey: true, shiftKey: true }, none)).toBe('none');
         expect(press('Russian', 'KeyP', { metaKey: true, shiftKey: true }, none)).toBe('Shift+Cmd+P');
         expect(press('US', 'KeyR', { metaKey: true, altKey: true }, none)).toBe('Option+Cmd+R');
+    });
+});
+
+describe('typedScript: which script the layout in use types', () => {
+    it.each([
+        { types: 'a', script: 'latin' },
+        { types: 'é', script: 'latin' },
+        { types: 'ф', script: 'other' },
+        { types: 'ש', script: 'other' },
+        { types: 'ก', script: 'other' },
+        // Hebrew types these with Shift or Caps Lock; marks and digits are on every layout.
+        { types: 'A', script: undefined },
+        { types: '/', script: undefined },
+        { types: '²', script: undefined },
+        { types: 'µ', script: undefined },
+        { types: 'Enter', script: undefined },
+        { types: 'Dead', script: undefined },
+    ])('$types tells $script', ({ types, script }) => {
+        expect(typedScript(key('KeyA', { key: types }))).toBe(script);
+    });
+
+    it('learns nothing from shortcuts, whose keys some systems report otherwise', () => {
+        for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+            expect(typedScript(key('KeyA', { key: 'a', [modifier]: true }))).toBeUndefined();
+        }
     });
 });
 
