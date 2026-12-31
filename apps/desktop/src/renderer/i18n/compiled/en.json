@@ -797,6 +797,24 @@
       "value": "."
     }
   ],
+  "announce.refusedFolder": [
+    {
+      "type": 1,
+      "value": "session"
+    },
+    {
+      "type": 0,
+      "value": ": the shell can’t start in "
+    },
+    {
+      "type": 1,
+      "value": "folder"
+    },
+    {
+      "type": 0,
+      "value": ", so it started in your home folder."
+    }
+  ],
   "announce.restored": [
     {
       "type": 1,

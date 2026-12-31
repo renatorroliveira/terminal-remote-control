@@ -217,6 +217,11 @@ pub struct SessionInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub integration: Option<ShellIntegration>,
+    /// The folder its shell could not start in, so it started in the home folder (US-1.7.2, US-3.1.7); absent from
+    /// daemons before 0.11.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub refused_folder: Option<String>,
 }
 
 #[cfg(test)]

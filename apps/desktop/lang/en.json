@@ -207,6 +207,10 @@
     "defaultMessage": "Scrollback of {session} on {host} can’t be saved: {reason}.",
     "description": "Announced and listed when the daemon cannot save a session’s scrollback to disk."
   },
+  "announce.refusedFolder": {
+    "defaultMessage": "{session}: the shell can’t start in {folder}, so it started in your home folder.",
+    "description": "Announced and listed when the folder a session’s shell was to start in is missing or not allowed."
+  },
   "announce.restored": {
     "defaultMessage": "{host}: {count, plural, one {# session} other {# sessions}} restored.",
     "description": "Announced and listed when the daemon restored sessions whose processes ended."

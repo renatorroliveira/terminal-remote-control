@@ -259,6 +259,14 @@ async fn starts_in_a_folder_below_the_home_folder_written_with_a_tilde() {
     stop(core);
 }
 
+/// Waits until the session's state names the folder its shell could not start in, which the app then says, as nothing
+/// speaks what the terminal shows when it attaches (US-1.7.2, US-3.1.7).
+async fn refused(client: &mut AppClient, folder: &str) {
+    client
+        .take(|m| matches!(m, ServerMessage::SessionEvent { change: SessionChange::Updated { session } } if session.refused_folder.as_deref().is_some_and(|refused| refused.ends_with(folder)) && session.started_at.is_some()))
+        .await;
+}
+
 async fn starts_in_the_home_folder_saying(cwd_reported: Option<bool>, note: impl Fn(&str) -> String) {
     let installed = Installed::new();
     let core = installed.start_core();
@@ -276,6 +284,7 @@ async fn starts_in_the_home_folder_saying(cwd_reported: Option<bool>, note: impl
     else {
         unreachable!()
     };
+    refused(&mut client, &gone).await;
     let stream = attach(&mut client, 2, &session.id).await;
     client.until(|c| prompted(&c.text(stream))).await;
     client.input(stream, "pwd\r");
@@ -370,6 +379,14 @@ async fn says_so_when_a_restart_finds_the_folder_gone() {
     done(&mut client, 4).await;
     let note = "trc-work no longer exists, so the shell starts in your home folder";
     client.until(|c| c.text(stream).contains(note)).await;
+    refused(&mut client, "trc-work").await;
+    client.send(&ClientMessage::Restart {
+        request_id: 5,
+        session: id.clone(),
+    });
+    client
+        .take(|m| matches!(m, ServerMessage::SessionEvent { change: SessionChange::Updated { session } } if session.state == SessionState::Running && session.refused_folder.is_none()))
+        .await;
     stop(core);
 }
 

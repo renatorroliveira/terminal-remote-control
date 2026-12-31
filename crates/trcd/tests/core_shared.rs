@@ -277,6 +277,7 @@ async fn serve_fake_holder(listener: UnixListener, home: String, proto: Option<u
                 size: SIZE,
                 persistence_failure: None,
                 integration: None,
+                refused_folder: None,
             },
         }));
         while let Ok(Some(frame)) = reader.next().await {

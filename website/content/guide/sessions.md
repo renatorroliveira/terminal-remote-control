@@ -56,7 +56,8 @@ restart](restore.md#what-each-session-keeps) and whether its scrollback is saved
 0.4.0 or later on the host.
 
 From version 0.11, the working folder can start with `~`, for your home folder on the host, as in `~/src`. If the folder
-isn't there, the session starts in your home folder, and its first line says so.
+isn't there, the session starts in your home folder, and its first line says so. From version 0.11, TRC also announces it
+and adds it to the [Notifications list](keyboard.md#notifications).
 
 ## Session states
 

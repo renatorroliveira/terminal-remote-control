@@ -80,4 +80,9 @@ persistenceFailure?: PersistenceFailure,
 /**
  * Whether its shell runs with shell integration (US-5.1, protocol 4); absent from older daemons.
  */
-integration?: ShellIntegration, };
+integration?: ShellIntegration, 
+/**
+ * The folder its shell could not start in, so it started in the home folder (US-1.7.2, US-3.1.7); absent from
+ * daemons before 0.11.
+ */
+refusedFolder?: string, };

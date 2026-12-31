@@ -40,7 +40,7 @@ import { clipboardWrittenMessage, copyCappedMessage } from './paste-messages';
 import { QuitFlow, type QuitFlowOptions } from './quit-flow';
 import { RegionCycler } from './regions';
 import { watchSessionDialog } from './session-dialog-watch';
-import { reportPersistenceFailures, reportRestores } from './session-reporter';
+import { reportPersistenceFailures, reportRefusedFolders, reportRestores } from './session-reporter';
 import { SETTINGS_SEARCH_ATTRIBUTE } from './settings/settings-catalog';
 import type { SettingsStore } from './settings/settings-store';
 import {
@@ -344,6 +344,7 @@ export class Shell {
         const stopFailures = reportActionFailures({ ...reporting, store: this.#options.workspace.store });
         const stopRestores = reportRestores({ ...reporting, store: this.#options.workspace.store });
         const stopPersistence = reportPersistenceFailures({ ...reporting, store: this.#options.workspace.store });
+        const stopFolders = reportRefusedFolders({ ...reporting, store: this.#options.workspace.store });
         const stopDialog = watchSessionDialog({
             ...reporting,
             workspace: this.#options.workspace.store,
@@ -368,6 +369,7 @@ export class Shell {
             stopFailures();
             stopRestores();
             stopPersistence();
+            stopFolders();
             stopDialog();
             stopSettingsFailures();
             stopScreenReader();

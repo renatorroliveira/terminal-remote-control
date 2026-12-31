@@ -48,6 +48,8 @@ export interface Workspace {
     readonly finished: ReadonlySet<SessionKey>;
     /** For each session, the restore it was last opened after, so its Restored badge clears (US-3.1.6, P-42). */
     readonly restoreSeen: ReadonlyMap<SessionKey, number>;
+    /** The starts in the home folder, by session, from before this run listed it, which are no news (US-1.7.2). */
+    readonly oldRefusals: ReadonlyMap<SessionKey, number>;
     /** The last session or host action that failed, for the shell to show and announce (WCAG 3.3.1). */
     readonly actionFailure: ActionFailure | undefined;
 }
@@ -132,6 +134,7 @@ export const EMPTY_WORKSPACE: Workspace = {
     ended: new Set(),
     finished: new Set(),
     restoreSeen: new Map(),
+    oldRefusals: new Map(),
     actionFailure: undefined,
 };
 
@@ -285,7 +288,15 @@ export function profilesListed(workspace: Workspace, hostId: string, profiles: r
 
 /** Replaces a host's sessions with the daemon's list. */
 export function sessionsListed(workspace: Workspace, hostId: string, sessions: readonly SessionInfo[]): Workspace {
-    return withSessions(workspace, hostId, sortByOrder(sessions));
+    const refused = sessions.flatMap(({ id, startedAt, refusedFolder, restored }) => {
+        const key = sessionKey(hostId, id);
+        // The cache of the last run holds no start, so one with a start was listed in this run.
+        const known = sessionOf(workspace, key)?.startedAt !== undefined;
+        const news = known || (restored !== undefined && workspace.restoreSeen.get(key) !== restored.at);
+        return refusedFolder === undefined || startedAt === undefined || news ? [] : [[key, startedAt] as const];
+    });
+    const oldRefusals = refused.length === 0 ? workspace.oldRefusals : new Map([...workspace.oldRefusals, ...refused]);
+    return withSessions({ ...workspace, oldRefusals }, hostId, sortByOrder(sessions));
 }
 
 /** Applies one daemon session event to a host's sessions; a closed session is no longer open. */

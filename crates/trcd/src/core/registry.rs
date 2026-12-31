@@ -38,6 +38,7 @@ impl SessionRecord {
             restored: None,
             persistence_failure: None,
             integration: None,
+            refused_folder: None,
         };
         Self {
             info,
@@ -59,6 +60,7 @@ impl SessionRecord {
         info.title.clone_from(&status.title);
         info.persistence_failure = status.persistence_failure;
         info.integration = status.integration;
+        info.refused_folder.clone_from(&status.refused_folder);
         if status.cwd.is_some() {
             info.cwd.clone_from(&status.cwd);
         }
@@ -203,6 +205,7 @@ mod tests {
                 restored: None,
                 persistence_failure: None,
                 integration: None,
+                refused_folder: None,
             },
             spec: HolderSpec {
                 profile,
@@ -289,6 +292,7 @@ mod tests {
             size: TerminalSize { cols: 100, rows: 30 },
             persistence_failure: None,
             integration: None,
+            refused_folder: None,
         };
         let info = registry.apply_status(&id("b"), &status).unwrap();
         assert_eq!(

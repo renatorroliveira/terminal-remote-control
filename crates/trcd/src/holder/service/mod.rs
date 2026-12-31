@@ -146,6 +146,7 @@ impl Holder {
                 size: TerminalSize { cols: 80, rows: 24 },
                 persistence_failure: None,
                 integration: None,
+                refused_folder: None,
             },
             stopping: None,
             after_exit: AfterExit::Report,
@@ -315,11 +316,11 @@ impl Holder {
             Err(error) => return self.fail(format!("terminal emulator: {error}")),
         }
         let starts_shell = restore.as_ref().is_none_or(|restore| restore.start_shell);
-        let note = if starts_shell { checked_folder(&mut spec) } else { None };
-        if note.is_some() {
-            self.status.cwd.clone_from(&spec.cwd);
-            self.status_dirty = true;
-        }
+        let note = if starts_shell {
+            self.settle_folder(&mut spec)
+        } else {
+            None
+        };
         self.spec = Some(spec);
         let Some(mut restore) = restore else {
             self.write_lines(&Vec::from_iter(note));
@@ -336,6 +337,20 @@ impl Holder {
         self.status.exit = restore.exit;
         self.status.failure = restore.failure;
         self.send_status();
+    }
+
+    /// Checks the folder `spec`'s shell is to start in. A folder refused gives way to the home folder, which the session
+    /// then reports, with the folder refused: the app announces it, as it does not speak what a terminal shows when it
+    /// attaches. Returns the line that says why.
+    fn settle_folder(&mut self, spec: &mut HolderSpec) -> Option<String> {
+        let asked = spec.cwd.clone();
+        let note = checked_folder(spec);
+        self.status.refused_folder = note.as_ref().and(asked);
+        if note.is_some() {
+            self.status.cwd.clone_from(&spec.cwd);
+            self.status_dirty = true;
+        }
+        note
     }
 
     fn spawn(&mut self) {
@@ -506,16 +521,15 @@ impl Holder {
             "\x1b[?1049l\x1b]133;D\x07\x1b[0m\r\n[Restarted at {}]\r\n",
             format_utc(now_millis())
         );
-        if let Some(spec) = &mut self.spec {
+        if let Some(mut spec) = self.spec.take() {
             if let Some(cwd) = &self.status.cwd {
                 spec.cwd = Some(cwd.clone());
                 spec.cwd_reported = true;
             }
-            if let Some(note) = checked_folder(spec) {
+            if let Some(note) = self.settle_folder(&mut spec) {
                 marker.push_str(&format!("{}\r\n", strip_controls(&note)));
-                self.status.cwd.clone_from(&spec.cwd);
-                self.status_dirty = true;
             }
+            self.spec = Some(spec);
         }
         self.on_output(Some(marker.into_bytes()));
         self.spawn();

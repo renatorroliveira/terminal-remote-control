@@ -56,6 +56,13 @@ export const persistenceFailedMessage = defineMessage<{ session: string; host: s
     description: 'Announced and listed when the daemon cannot save a session’s scrollback to disk.',
 });
 
+/** The open session's shell runs in the home folder instead of where it was to start (US-1.7.2, US-3.1.7). */
+export const refusedFolderMessage = defineMessage<{ session: string; folder: string }>({
+    id: 'announce.refusedFolder',
+    defaultMessage: '{session}: the shell can’t start in {folder}, so it started in your home folder.',
+    description: 'Announced and listed when the folder a session’s shell was to start in is missing or not allowed.',
+});
+
 /** Sessions a host brought back after their processes ended, announced once per host and restore (P-42). */
 export const restoreAnnouncements = {
     afterRestart: defineMessage<{ host: string; count: number }>({

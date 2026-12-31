@@ -1,9 +1,11 @@
 import type { PersistenceFailure } from '@trc/protocol';
 import type { IntlShape } from 'react-intl';
 import type { StoreApi } from 'zustand/vanilla';
+import { stripBidiControls, stripControlCharacters } from '../../shared/text';
 import {
     persistenceFailedMessage,
     persistenceFailureMessages,
+    refusedFolderMessage,
     restoreAnnouncements,
 } from '../sessions/restore-messages';
 import {
@@ -65,6 +67,39 @@ export function reportPersistenceFailures(options: SessionReporterOptions): () =
     };
     report(options.store.getState());
     return options.store.subscribe(report);
+}
+
+/**
+ * Announces assertively, and lists, that the open session's shell could not start in the folder it was to, so it runs in
+ * the home folder: commands meant for the other folder would run there. The terminal says it too, but for a new or a
+ * restored session in what it shows when it attaches, which is not spoken as output. It is said once for each start, when
+ * the session is open, and not for one from before this run, but for a restore the user has not seen (US-1.7.2,
+ * US-3.1.7). Returns the function that stops watching.
+ */
+export function reportRefusedFolders(options: SessionReporterOptions): () => void {
+    const told = new Map<SessionKey, number>();
+    return options.store.subscribe((state) => {
+        const open = hostGroups(state)
+            .flatMap((group) => group.sessions)
+            .find((item) => item.key === state.open);
+        const { refusedFolder, startedAt, state: running } = open?.session ?? {};
+        if (open === undefined || refusedFolder === undefined || startedAt === undefined) {
+            return;
+        }
+        // A start that failed keeps the time of the one before.
+        if (running === 'failedToStart') {
+            return;
+        }
+        if (told.get(open.key) === startedAt || state.oldRefusals.get(open.key) === startedAt) {
+            return;
+        }
+        told.set(open.key, startedAt);
+        // A program may have reported the folder, with characters that disguise it.
+        const folder = stripBidiControls(stripControlCharacters(refusedFolder));
+        const text = options.intl.formatMessage(refusedFolderMessage, { session: open.label, folder });
+        options.notifications.add({ text, level: 'error' });
+        options.announcer.announce(text, { group: `folder:${open.key}`, politeness: 'assertive' });
+    });
 }
 
 interface FailingSession {

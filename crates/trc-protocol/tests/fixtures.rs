@@ -58,6 +58,7 @@ fn session(id: &str, state: SessionState) -> SessionInfo {
         restored: None,
         persistence_failure: None,
         integration: None,
+        refused_folder: None,
     }
 }
 
@@ -586,6 +587,7 @@ fn server_messages_v4() -> Vec<(&'static str, ServerMessage)> {
                         .zip(integrations)
                         .map(|(info, integration)| SessionInfo {
                             integration: Some(integration),
+                            refused_folder: (info.id.0 == "s-4").then(|| "/srv/gone".into()),
                             ..info
                         })
                         .collect(),

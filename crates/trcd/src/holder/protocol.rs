@@ -184,6 +184,9 @@ pub struct HolderStatus {
     /// Whether the shell runs with shell integration (US-5.1, holder protocol 4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub integration: Option<ShellIntegration>,
+    /// The folder the shell could not start in, so it started in the home folder; absent from holders before 0.11.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused_folder: Option<String>,
 }
 
 /// A message from the holder.

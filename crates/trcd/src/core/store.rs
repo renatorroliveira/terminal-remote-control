@@ -403,6 +403,7 @@ pub(crate) fn sample_meta(id: &str, order: u32, state: trc_protocol::SessionStat
         restored: None,
         persistence_failure: None,
         integration: None,
+        refused_folder: None,
     };
     let mut meta = SessionMeta::of(&info, &spec, Some("boot-1"), false);
     meta.info.state = state;

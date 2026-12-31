@@ -603,6 +603,7 @@ fn old_status(state: SessionState, cwd: String) -> HolderStatus {
         size: SIZE,
         persistence_failure: None,
         integration: None,
+        refused_folder: None,
     }
 }
 

@@ -130,6 +130,7 @@ export const SessionInfoSchema: z.ZodType<SessionInfo> = z.object({
     restored: restoreInfo.exactOptional(),
     persistenceFailure: persistenceFailure.exactOptional(),
     integration: shellIntegration.exactOptional(),
+    refusedFolder: z.string().exactOptional(),
 });
 
 const sessionActivity: z.ZodType<SessionActivity> = z.discriminatedUnion('type', [

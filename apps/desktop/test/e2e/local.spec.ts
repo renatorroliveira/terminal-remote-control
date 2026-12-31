@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { forceKill } from '../test-platform';
+import { forceKill, shortcutKeys } from '../test-platform';
 import {
     alive,
     launchLocal,
@@ -13,7 +13,7 @@ import {
     scratchLocal,
     startLocal,
 } from './support/local-host';
-import { newSessionOn, rowTexts } from './support/test-host';
+import { newSessionOn, recordSpeech, rowTexts, spokenTexts } from './support/test-host';
 
 test.describe('This computer (US-4.1, US-4.2, US-6.2)', () => {
     const missingLocal = localMissing();
@@ -38,6 +38,24 @@ test.describe('This computer (US-4.1, US-4.2, US-6.2)', () => {
         await window.keyboard.type(localCommand({ sh: 'echo "local-$((6*7))"', powershell: '"local-$(6*7)"' }));
         await window.keyboard.press('Enter');
         await expect.poll(() => rowTexts(terminal), { timeout: 15_000 }).toContain('local-42');
+        await app.close();
+    });
+
+    test('says that a new session’s folder is not there, once, and starts in the home folder (US-1.7.2)', async () => {
+        const local = scratchLocal();
+        scratch.trcHome = local.trcHome;
+        const { app, window } = await launchLocal(local);
+        await recordSpeech(window);
+        const folder = join(local.trcHome, 'no-such-folder');
+        await window.keyboard.press(shortcutKeys('session.newWithOptions'));
+        const dialog = window.getByRole('dialog', { name: 'New session' });
+        await dialog.getByRole('textbox', { name: 'Working folder (optional)' }).fill(folder);
+        await dialog.getByRole('button', { name: 'Create' }).click();
+        await window.getByRole('textbox', { name: /, This computer$/ }).waitFor({ timeout: 30_000 });
+        const said = async (): Promise<readonly string[]> =>
+            (await spokenTexts(window)).filter((text) => text.includes(folder));
+        await expect.poll(said, { timeout: 15_000 }).toHaveLength(1);
+        expect((await said())[0]).toContain('so it started in your home folder');
         await app.close();
     });
 

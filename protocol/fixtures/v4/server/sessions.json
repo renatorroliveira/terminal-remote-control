@@ -127,7 +127,8 @@
       "pid": 4242,
       "startedAt": 1794400000000,
       "lastOutputAt": 1794400005000,
-      "integration": "unsupported"
+      "integration": "unsupported",
+      "refusedFolder": "/srv/gone"
     }
   ]
 }

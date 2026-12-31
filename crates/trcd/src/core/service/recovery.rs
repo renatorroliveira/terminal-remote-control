@@ -212,6 +212,7 @@ fn restoring(info: &mut SessionInfo, spec: &mut HolderSpec, after_host_restart: 
     info.pid = None;
     info.exit = None;
     info.failure = None;
+    info.refused_folder = None;
     info.restored = Some(RestoreInfo {
         at: now,
         after_host_restart,
